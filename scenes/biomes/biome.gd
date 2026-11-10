@@ -18,6 +18,8 @@ const CELL: int = 64
 @export var clue_min_distance_cells: int = 12
 
 var grid: AStarGrid2D = AStarGrid2D.new()
+## Bushes an animal can hide in.
+var bushes: Array[Obstacle] = []
 
 @onready var entities: Node2D = $Entities
 @onready var player: Player = $Entities/Player
@@ -132,6 +134,28 @@ func standoff_cell(target_world: Vector2, from_world: Vector2, cells: int) -> Ve
 	return nearest_walkable(world_to_cell(target_world + direction.normalized() * cells * CELL))
 
 
+## A bush for an animal to hide in: near the animal, away from whoever it
+## is running from. Null if no bush is far enough away.
+func hiding_bush(from_world: Vector2, avoid_world: Vector2, min_avoid_cells: float = 5.0) -> Obstacle:
+	var best: Obstacle = null
+	var best_score: float = INF
+	var avoid_direction: Vector2 = (avoid_world - from_world).normalized()
+	for bush: Obstacle in bushes:
+		if bush.rustling:
+			continue
+		if bush.position.distance_to(avoid_world) < min_avoid_cells * CELL:
+			continue
+		var offset: Vector2 = bush.position - from_world
+		if offset.length() < CELL * 1.5:
+			continue
+		# Running past the player to reach a bush costs extra.
+		var score: float = offset.length() + offset.normalized().dot(avoid_direction) * CELL * 6.0
+		if score < best_score:
+			best_score = score
+			best = bush
+	return best
+
+
 func _place_clue(rng: RandomNumberGenerator) -> void:
 	if clue_scene == null or species_pool.is_empty():
 		return
@@ -174,6 +198,9 @@ func _scatter_obstacles(rng: RandomNumberGenerator) -> void:
 		var obstacle: Obstacle = obstacle_scene.instantiate()
 		obstacle.kind = Obstacle.Kind.BUSH if rng.randf() < 0.65 else Obstacle.Kind.ROCK
 		obstacle.variation = rng.randf()
+		obstacle.cell = cell
 		obstacle.position = cell_to_world(cell) + Vector2(0, CELL * 0.3)
 		entities.add_child(obstacle)
+		if obstacle.kind == Obstacle.Kind.BUSH:
+			bushes.append(obstacle)
 		placed += 1

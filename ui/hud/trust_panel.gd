@@ -64,8 +64,13 @@ func _on_encounter_started(animal: Animal) -> void:
 	_animal = animal
 	_meter.value = animal.trust_encounter.trust / TrustEncounter.MAX_TRUST
 	_set_buttons_disabled(false)
+	# If its last reaction was unsure (it may have bolted), keep the hint up.
+	var encounter: TrustEncounter = animal.trust_encounter
 	for button: ActionButton in _buttons:
-		button.hinting = false
+		button.hinting = (
+			encounter.last_reaction == TrustEncounter.Reaction.UNSURE
+			and button.action == encounter.preferred
+		)
 	visible = true
 
 
@@ -78,8 +83,11 @@ func _on_encounter_ended(animal: Animal) -> void:
 func _on_action_pressed(button: ActionButton) -> void:
 	if not is_instance_valid(_animal):
 		return
-	var reaction: TrustEncounter.Reaction = _animal.apply_trust_action(button.action)
 	var encounter: TrustEncounter = _animal.trust_encounter
+	var reaction: TrustEncounter.Reaction = _animal.apply_trust_action(button.action)
+	if _animal == null:
+		# It bolted: the encounter is over and the panel is already hidden.
+		return
 	if _meter_tween:
 		_meter_tween.kill()
 	_meter_tween = create_tween()

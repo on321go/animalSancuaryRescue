@@ -10,6 +10,7 @@ display_name = "Bunny"
 size = 0
 temperament = 0
 care_days = 2
+skittishness = 1
 favourite_treat = &"clover"
 biomes = Array[StringName]([&"meadow"])
 visual_scene = ExtResource("2")

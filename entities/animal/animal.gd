@@ -4,10 +4,13 @@ extends Interactable
 ## from species.visual_scene so placeholder and final art can be swapped.
 ##
 ## A wild animal is skittish. It keeps a comfort distance from the player
-## that shrinks as trust grows, backs away if crowded, and only comes
-## close, by a roundabout route, when the player does something it likes.
+## that shrinks as trust grows, and only comes close, by a roundabout route,
+## when the player does something it likes. If it is crowded, kept waiting
+## or unsure while trust is low, it bolts to another bush and hides there
+## until the player finds it again. Trust is never lost, and it grows a
+## little more patient every time it bolts.
 
-enum State { WANDER, ENCOUNTER, FOLLOW }
+enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN }
 
 @export var species: SpeciesData
 @export var wander_radius_cells: int = 2
@@ -15,6 +18,20 @@ enum State { WANDER, ENCOUNTER, FOLLOW }
 @export var hop_speed: float = 185.0
 @export var flee_speed: float = 210.0
 @export var follow_speed: float = 250.0
+## Faster than the player walks, so it always reaches its bush.
+@export var bolt_speed: float = 330.0
+## Seconds it will wait for the player to do something, at zero and full trust.
+@export var patience_min: float = 5.0
+@export var patience_max: float = 10.0
+## Extra seconds of patience gained each time it has bolted.
+@export var patience_per_bolt: float = 1.5
+## Below this share of full trust, an unsure reaction or crowding makes it bolt.
+@export var bolt_trust_ratio: float = 0.5
+## After popping out of a bush it only backs away for this long, however
+## close the player is, so one chase cannot turn into an endless chain.
+@export var settle_seconds: float = 3.0
+## A hidden animal pops out when the player comes this close to its bush.
+@export var reveal_distance: float = 130.0
 ## Distance the animal keeps from the player, in cells, at zero and at full trust.
 @export var comfort_far_cells: float = 3.2
 @export var comfort_near_cells: float = 1.2
@@ -27,7 +44,12 @@ var visual: Node2D
 var uid: String
 var trust_encounter: TrustEncounter
 var befriended: bool = false
+## Dashes to a new bush still owed after being found (from species.skittishness).
+var bolts_left: int = 0
 
+var _bush: Obstacle
+var _bolt_count: int = 0
+var _settle_time: float = 0.0
 var _biome: Biome
 var _home: Vector2i
 var _state: State = State.WANDER
@@ -44,6 +66,7 @@ var _reaction_animation: StringName = &"idle"
 
 func _ready() -> void:
 	uid = "%s_%d" % [species.id, randi()]
+	bolts_left = species.skittishness
 	visual = species.visual_scene.instantiate()
 	add_child(visual)
 	visual.call(&"set_species", species)
@@ -66,7 +89,73 @@ func pop_out_from(world_pos: Vector2) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "position", target, 0.5).set_trans(Tween.TRANS_QUAD)
 	tween.tween_interval(0.4)
-	tween.tween_callback(func() -> void: _held = false)
+	tween.tween_callback(_after_pop_out)
+
+
+func _after_pop_out() -> void:
+	_held = false
+	_settle_time = settle_seconds
+	if bolts_left > 0:
+		bolts_left -= 1
+		bolt()
+
+
+## Run to another bush and hide in it. Ends any encounter; keeps all trust.
+func bolt() -> void:
+	var bush: Obstacle = _biome.hiding_bush(position, _biome.player.position)
+	if _state == State.ENCOUNTER:
+		_end_encounter()
+	_held = false
+	if bush == null:
+		# Nowhere to hide: just put some distance between them.
+		_home = _spot(_comfort_distance() + Biome.CELL, randf_range(-0.5, 0.5))
+		_go(_home, flee_speed)
+		return
+	_bolt_count += 1
+	_bush = bush
+	_state = State.BOLT
+	_go(_biome.approach_cell(bush.position, position), bolt_speed)
+
+
+func _hide() -> void:
+	_state = State.HIDDEN
+	highlighted = false
+	remove_from_group(&"interactable")
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "position", _bush.position + Vector2(0, -10), 0.18)
+	tween.tween_callback(
+		func() -> void:
+			visible = false
+			_bush.rustling = true
+	)
+
+
+func _leave_bush() -> void:
+	var bush_pos: Vector2 = _bush.position
+	_bush.rustling = false
+	_bush = null
+	var away: Vector2 = (bush_pos - _biome.player.position).normalized()
+	_home = _biome.nearest_walkable(_biome.world_to_cell(bush_pos + away * Biome.CELL * 2.0))
+	position = _biome.cell_to_world(_home)
+	visible = true
+	add_to_group(&"interactable")
+	_state = State.WANDER
+	_wait = 2.0
+	pop_out_from(bush_pos + Vector2(0, -10))
+
+
+func _patience() -> float:
+	return (
+		lerpf(patience_min, patience_max, _trust_ratio())
+		+ _bolt_count * patience_per_bolt
+		+ randf_range(0.0, 1.0)
+	)
+
+
+func _trust_ratio() -> float:
+	if trust_encounter == null:
+		return 0.0
+	return trust_encounter.trust / TrustEncounter.MAX_TRUST
 
 
 func standoff_cells() -> int:
@@ -90,11 +179,11 @@ func _on_interact(_by: Player) -> void:
 		_react(&"happy", 0.9)
 		_emote(Emote.Kind.HEART)
 		return
-	if _state == State.ENCOUNTER:
+	if _state != State.WANDER:
 		return
 	_state = State.ENCOUNTER
 	_stop()
-	_idle_timer = randf_range(5.0, 8.0)
+	_idle_timer = _patience()
 	if trust_encounter == null:
 		trust_encounter = TrustEncounter.new(species.temperament)
 	Events.encounter_started.emit(self)
@@ -106,11 +195,16 @@ func apply_trust_action(action: TrustEncounter.Action) -> TrustEncounter.Reactio
 	var distance: float = position.distance_to(_biome.player.position)
 	var reaction: TrustEncounter.Reaction = trust_encounter.apply(action)
 	var side: float = 1.0 if randf() < 0.5 else -1.0
-	_idle_timer = randf_range(5.0, 8.0)
+	_idle_timer = _patience()
 	if reaction == TrustEncounter.Reaction.UNSURE:
 		_emote(Emote.Kind.UNSURE)
-		var limit: float = (comfort_far_cells + 1.0) * Biome.CELL
-		_go(_spot(minf(distance + Biome.CELL, limit), 0.0), hop_speed)
+		Events.trust_changed.emit(uid, trust_encounter.trust)
+		if _trust_ratio() < bolt_trust_ratio:
+			bolt()
+		else:
+			var limit: float = (comfort_far_cells + 1.0) * Biome.CELL
+			_go(_spot(minf(distance + Biome.CELL, limit), 0.0), hop_speed)
+		return reaction
 	else:
 		var loved: bool = reaction == TrustEncounter.Reaction.LOVED
 		_emote(Emote.Kind.BIG_HEART if loved else Emote.Kind.HEART)
@@ -146,8 +240,17 @@ func _end_encounter() -> void:
 func _process(delta: float) -> void:
 	if _biome == null:
 		return
+	if _state == State.HIDDEN:
+		if visible:
+			return  # Still hopping into the bush.
+		if _biome.player.position.distance_to(_bush.position) <= reveal_distance:
+			_leave_bush()
+		return
 	var moving: bool = _advance(delta)
 	match _state:
+		State.BOLT:
+			if not moving:
+				_hide()
 		State.ENCOUNTER:
 			_process_encounter(delta, moving)
 		State.FOLLOW:
@@ -165,11 +268,16 @@ func _process_wander(delta: float, moving: bool) -> void:
 	if _held:
 		return
 	var distance: float = position.distance_to(_biome.player.position)
+	_settle_time -= delta
 	if distance < _comfort_distance() * 0.85:
-		# Too close for comfort: skitter away. Trust is not affected.
-		if not moving or _speed < flee_speed:
-			_home = _spot(_comfort_distance() + Biome.CELL, randf_range(-0.5, 0.5))
-			_go(_home, flee_speed)
+		# Too close for comfort. Trust is not affected.
+		if _settle_time > 0.0:
+			# Just came out of hiding: only edge away.
+			if not moving:
+				_home = _spot(_comfort_distance() + Biome.CELL * 0.5, randf_range(-0.5, 0.5))
+				_go(_home, flee_speed)
+		else:
+			bolt()
 		return
 	if moving:
 		return
@@ -192,16 +300,16 @@ func _process_encounter(delta: float, moving: bool) -> void:
 	if moving or befriended:
 		return
 	if distance < _comfort_distance() * 0.8:
-		# The player walked up too fast: back off to a comfortable distance.
-		_go(_spot(_comfort_distance(), randf_range(-0.4, 0.4)), flee_speed)
+		# The player walked up too fast.
+		if _trust_ratio() < bolt_trust_ratio:
+			bolt()
+		else:
+			_go(_spot(_comfort_distance(), randf_range(-0.4, 0.4)), flee_speed)
 		return
 	_idle_timer -= delta
 	if _idle_timer <= 0.0:
-		# Nothing is happening, so drift a little further off and wait.
-		_idle_timer = randf_range(5.0, 8.0)
-		var limit: float = (comfort_far_cells + 0.5) * Biome.CELL
-		var side: float = randf_range(0.4, 0.7) * (1.0 if randf() < 0.5 else -1.0)
-		_go(_spot(minf(distance + Biome.CELL * 0.7, limit), side), wander_speed * 1.3)
+		# Kept waiting too long: lose its nerve and run for a bush.
+		bolt()
 
 
 ## A befriended animal trots after the player. The wagon replaces this in M1.9.
@@ -216,10 +324,7 @@ func _process_follow(delta: float) -> void:
 
 
 func _comfort_distance() -> float:
-	var ratio: float = 0.0
-	if trust_encounter:
-		ratio = trust_encounter.trust / TrustEncounter.MAX_TRUST
-	return lerpf(comfort_far_cells, comfort_near_cells, ratio) * Biome.CELL
+	return lerpf(comfort_far_cells, comfort_near_cells, _trust_ratio()) * Biome.CELL
 
 
 ## A walkable cell at a distance from the player, on the animal's side of

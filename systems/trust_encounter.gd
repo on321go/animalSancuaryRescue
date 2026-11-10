@@ -14,6 +14,8 @@ const GAIN_UNSURE: float = 8.0
 
 var trust: float = 0.0
 var preferred: Action
+## How the animal took the most recent action, or -1 before the first one.
+var last_reaction: int = -1
 var _last_action: int = -1
 
 
@@ -46,4 +48,5 @@ func apply(action: Action) -> Reaction:
 		gain = GAIN_UNSURE
 	_last_action = action
 	trust = minf(trust + gain, MAX_TRUST)
+	last_reaction = reaction
 	return reaction

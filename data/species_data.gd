@@ -11,6 +11,9 @@ enum EarShape { NONE, LONG, POINTY }
 @export var size: Size = Size.SMALL
 @export var temperament: Temperament = Temperament.SHY
 @export_range(2, 4) var care_days: int = 2
+## How many times it dashes to another bush when first found, before it
+## will stand its ground and let the player try to befriend it.
+@export_range(0, 3) var skittishness: int = 1
 @export var favourite_treat: StringName
 @export var biomes: Array[StringName] = []
 ## Scene that draws this animal. Must implement set_species(), set_healing() and play().
