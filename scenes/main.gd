@@ -1,14 +1,37 @@
 extends Node
-## Root scene. Becomes the scene router (Sanctuary / Biome / Town) in M2.1.
+## Root scene and scene router. Exactly one world scene (Sanctuary, a biome,
+## later the Town) lives under World at a time; the HUD stays put.
+
+const SANCTUARY: String = "res://scenes/sanctuary/sanctuary.tscn"
+const MEADOW: String = "res://scenes/biomes/meadow.tscn"
 
 @onready var world: Node2D = $World
 
 
 func _ready() -> void:
 	Events.trip_finished.connect(_on_trip_finished)
+	Events.expedition_requested.connect(_on_expedition_requested)
+	show_world(SANCTUARY)
 
 
-## Until the Sanctuary exists (M2.1), going home starts a fresh expedition.
+func show_world(scene_path: String) -> void:
+	for child: Node in world.get_children():
+		# Out of the tree at once, so group lookups never find the old scene.
+		world.remove_child(child)
+		child.queue_free()
+	var scene: PackedScene = load(scene_path)
+	world.add_child(scene.instantiate())
+
+
+## Everyone riding in the wagon comes home and starts healing.
 func _on_trip_finished(_rescued: int) -> void:
+	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+	if wagon:
+		for rider: Animal in wagon.riders:
+			GameState.add_rescued(rider.species)
 	GameState.expeditions += 1
-	get_tree().reload_current_scene.call_deferred()
+	show_world.call_deferred(SANCTUARY)
+
+
+func _on_expedition_requested() -> void:
+	show_world.call_deferred(MEADOW)

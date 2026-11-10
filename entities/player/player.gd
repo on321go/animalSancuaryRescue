@@ -162,6 +162,11 @@ func target_animal() -> Animal:
 	return _biome.nearest_wild_animal(position, action_range_cells * Biome.CELL)
 
 
+## False in places with nothing wild to befriend, such as the sanctuary.
+func actions_allowed() -> bool:
+	return _biome != null and _biome.allow_actions
+
+
 ## True when this action's button should be live.
 func can_use(action: TrustEncounter.Action) -> bool:
 	if not input_enabled or _vehicle != null or _action_lock > 0.0:

@@ -1,0 +1,33 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scenes/sanctuary/sanctuary.gd" id="1"]
+[ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="2"]
+[ext_resource type="Script" path="res://entities/props/tap_marker.gd" id="3"]
+[ext_resource type="Script" path="res://entities/wagon/wagon.gd" id="4"]
+[ext_resource type="Script" path="res://entities/props/signpost.gd" id="5"]
+
+[node name="Sanctuary" type="Node2D"]
+script = ExtResource("1")
+size_cells = Vector2i(20, 15)
+obstacle_count = 0
+allow_actions = false
+ground_a = Color(0.6, 0.83, 0.47, 1)
+ground_b = Color(0.57, 0.8, 0.45, 1)
+
+[node name="TapMarker" type="Node2D" parent="."]
+script = ExtResource("3")
+
+[node name="Entities" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Player" parent="Entities" instance=ExtResource("2")]
+position = Vector2(672, 544)
+
+[node name="Wagon" type="Node2D" parent="Entities"]
+position = Vector2(992, 608)
+script = ExtResource("4")
+
+[node name="Signpost" type="Node2D" parent="Entities"]
+position = Vector2(1184, 480)
+script = ExtResource("5")
+destination = &"explore"

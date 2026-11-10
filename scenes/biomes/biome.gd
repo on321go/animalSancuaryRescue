@@ -10,6 +10,8 @@ const CELL: int = 64
 @export var layout_seed: int = 7
 @export var ground_a: Color = Color("8fcf6a")
 @export var ground_b: Color = Color("87c764")
+## False where there is nothing wild to befriend (the sanctuary): hides the action bar.
+@export var allow_actions: bool = true
 @export var obstacle_scene: PackedScene
 @export var clue_scene: PackedScene
 ## Animals that can be hiding here. One is picked for the day's clue.

@@ -35,7 +35,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
-	_row.visible = player != null and player.input_enabled and not player.is_driving()
+	_row.visible = (
+		player != null
+		and player.input_enabled
+		and not player.is_driving()
+		and player.actions_allowed()
+	)
 	if not _row.visible:
 		return
 	var animal: Animal = player.target_animal()

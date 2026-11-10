@@ -1,6 +1,9 @@
 class_name Signpost
 extends Interactable
-## The "go home" sign. Tapping it ends the expedition.
+## A sign that takes the player somewhere. "home" ends the expedition (via
+## the trip summary card); "explore" leaves the sanctuary for the meadow.
+
+@export var destination: StringName = &"home"
 
 
 func _init() -> void:
@@ -9,7 +12,10 @@ func _init() -> void:
 
 
 func _on_interact(_by: Player) -> void:
-	Events.trip_end_requested.emit()
+	if destination == &"home":
+		Events.trip_end_requested.emit()
+	else:
+		Events.expedition_requested.emit()
 
 
 func _draw() -> void:
@@ -20,4 +26,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-4, -52, 8, 54), Color("8a5a34"))
 	draw_rect(Rect2(-30, -84, 60, 40), Color("f3e2c0"))
 	draw_rect(Rect2(-30, -84, 60, 40), Color("8a5a34"), false, 3.0)
-	IconButton.draw_house(self, Vector2(0, -62), 0.55)
+	if destination == &"home":
+		IconButton.draw_house(self, Vector2(0, -62), 0.55)
+	else:
+		IconButton.draw_tree(self, Vector2(0, -66), 0.6)

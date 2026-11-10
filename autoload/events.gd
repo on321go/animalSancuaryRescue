@@ -6,6 +6,7 @@ extends Node
 signal animal_found(species_id: StringName)
 signal trust_changed(animal_uid: String, trust: float)
 signal trust_filled(animal_uid: String)
+signal expedition_requested
 signal trip_end_requested
 signal trip_finished(rescued: int)
 signal animal_rescued(animal_uid: String)

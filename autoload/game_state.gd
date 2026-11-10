@@ -9,6 +9,42 @@ var tokens: int = 0:
 		tokens = max(value, 0)
 		Events.tokens_changed.emit(tokens)
 var materials: Dictionary[StringName, int] = {}
-## AnimalInstance records keyed by uid. Filled from M2.2.
+## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
 var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
+
+var _next_animal_number: int = 1
+
+
+## Add a newly rescued animal. Returns its uid.
+func add_rescued(species: SpeciesData) -> String:
+	var uid: String = "%s_%d" % [species.id, _next_animal_number]
+	_next_animal_number += 1
+	animals[uid] = {
+		"uid": uid,
+		"species_id": String(species.id),
+		"nickname": "",
+		"traits": [],
+		"revealed": [],
+		"care_days_done": 0,
+		"needs_today": [],
+		"status": "healing",
+		"adopter_id": "",
+		"rescued_on_day": day,
+	}
+	return uid
+
+
+## Records with a status (wild, healing, ready, adopted, forever), oldest first.
+func animals_with_status(status: StringName) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for uid: String in animals:
+		if animals[uid].status == String(status):
+			result.append(animals[uid])
+	return result
+
+
+## Species are looked up by id, never by file path, so saves survive renames
+## as long as the file is named after the id.
+func species_by_id(species_id: String) -> SpeciesData:
+	return load("res://data/species/%s.tres" % species_id) as SpeciesData
