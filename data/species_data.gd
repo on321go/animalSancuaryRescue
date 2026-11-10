@@ -18,6 +18,8 @@ enum EarShape { NONE, LONG, POINTY }
 @export var biomes: Array[StringName] = []
 ## Scene that draws this animal. Must implement set_species(), set_healing() and play().
 @export var visual_scene: PackedScene
+## Drawn size relative to the visual scene's own size. Touch area is unaffected.
+@export_range(0.3, 2.0, 0.05) var visual_scale: float = 1.0
 
 @export_group("Placeholder look")
 @export var body_color: Color = Color("e9cba6")

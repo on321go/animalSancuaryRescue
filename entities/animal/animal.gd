@@ -93,12 +93,13 @@ func _ready() -> void:
 	add_to_group(&"animal")
 	visual = species.visual_scene.instantiate()
 	add_child(visual)
+	visual.scale = Vector2.ONE * species.visual_scale
 	visual.call(&"set_species", species)
 	visual.call(&"set_healing", 0.0)
 	visual.call(&"play", &"idle")
 	# Trust meter above its head.
 	_badge = Node2D.new()
-	_badge.position = Vector2(0, -92)
+	_badge.position = Vector2(0, -78.0 * species.visual_scale - 14.0)
 	_badge.z_index = 5
 	_badge.draw.connect(_draw_badge)
 	add_child(_badge)
@@ -307,7 +308,7 @@ func _go_to_food(food: Carrot) -> void:
 	# Then right up to the carrot, nose over it, rather than a cell away.
 	var last: Vector2 = _path[_path.size() - 1] if not _path.is_empty() else position
 	var side_x: float = -1.0 if last.x <= food.position.x else 1.0
-	_path.append(food.position + Vector2(side_x * 20.0, 1.0))
+	_path.append(food.position + Vector2(side_x * 20.0 * species.visual_scale, 1.0))
 
 
 func _finish_eating(food: Carrot) -> void:
@@ -546,7 +547,7 @@ func _react(animation: StringName, seconds: float) -> void:
 func _emote(kind: Emote.Kind) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
-	emote.position = Vector2(4, -110)
+	emote.position = Vector2(4, -78.0 * species.visual_scale - 32.0)
 	add_child(emote)
 
 
