@@ -8,6 +8,7 @@ extends Node2D
 var _biome: Biome
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_index: int = 0
+var _target: Interactable
 
 @onready var visual: PlayerVisual = $Visual
 @onready var camera: Camera2D = $Camera
@@ -29,21 +30,54 @@ func _unhandled_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
 		var world_pos: Vector2 = get_canvas_transform().affine_inverse() * click.position
-		move_to(world_pos)
+		var hit: Interactable = _biome.interactable_at(world_pos) if _biome else null
+		if hit:
+			approach(hit)
+		else:
+			move_to(world_pos)
 
 
 func move_to(world_pos: Vector2) -> void:
 	if _biome == null:
 		return
+	_clear_target()
 	_path = _biome.find_path(position, world_pos)
 	_path_index = 0
 	if not _path.is_empty():
 		_biome.tap_marker.show_at(_path[_path.size() - 1])
 
 
+## Walk next to an interactable, then use it.
+func approach(target: Interactable) -> void:
+	if _biome == null:
+		return
+	_clear_target()
+	_target = target
+	target.highlighted = true
+	target.on_targeted()
+	var cell: Vector2i = _biome.approach_cell(target.global_position, position)
+	_path = _biome.find_path(position, _biome.cell_to_world(cell))
+	_path_index = 0
+
+
 func stop() -> void:
+	_clear_target()
 	_path = PackedVector2Array()
 	_path_index = 0
+
+
+func _clear_target() -> void:
+	if is_instance_valid(_target):
+		_target.highlighted = false
+		_target.on_untargeted()
+	_target = null
+
+
+func _arrive() -> void:
+	var target: Interactable = _target
+	_target = null
+	if is_instance_valid(target) and target.is_inside_tree():
+		target.interact(self)
 
 
 func _process(delta: float) -> void:
@@ -54,6 +88,8 @@ func _process(delta: float) -> void:
 		_move_direct(stick * speed * delta)
 	else:
 		_follow_path(speed * delta)
+		if _target and _path_index >= _path.size():
+			_arrive()
 	visual.set_motion(position - before)
 
 

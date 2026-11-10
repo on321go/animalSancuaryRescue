@@ -11,6 +11,11 @@ const CELL: int = 64
 @export var ground_a: Color = Color("8fcf6a")
 @export var ground_b: Color = Color("87c764")
 @export var obstacle_scene: PackedScene
+@export var clue_scene: PackedScene
+## Animals that can be hiding here. One is picked for the day's clue.
+@export var species_pool: Array[SpeciesData] = []
+## The clue is placed at least this many cells from the player's start.
+@export var clue_min_distance_cells: int = 12
 
 var grid: AStarGrid2D = AStarGrid2D.new()
 
@@ -25,7 +30,10 @@ func _ready() -> void:
 	grid.offset = Vector2(CELL, CELL) / 2.0
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	_scatter_obstacles()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = layout_seed
+	_scatter_obstacles(rng)
+	_place_clue(rng)
 	player.setup(self)
 
 
@@ -84,11 +92,63 @@ func nearest_walkable(cell: Vector2i) -> Vector2i:
 	return clamped
 
 
-func _scatter_obstacles() -> void:
+## The topmost interactable under a tap, or null.
+func interactable_at(world_pos: Vector2) -> Interactable:
+	var best: Interactable = null
+	var best_dist: float = INF
+	for node: Node in get_tree().get_nodes_in_group(&"interactable"):
+		var candidate: Interactable = node as Interactable
+		if candidate == null or not is_ancestor_of(candidate) or not candidate.is_hit(world_pos):
+			continue
+		var dist: float = (candidate.global_position + candidate.pick_offset).distance_squared_to(world_pos)
+		if dist < best_dist:
+			best_dist = dist
+			best = candidate
+	return best
+
+
+## The walkable cell next to a target that is closest to where the walker is.
+func approach_cell(target_world: Vector2, from_world: Vector2) -> Vector2i:
+	var target_cell: Vector2i = world_to_cell(target_world)
+	var best: Vector2i = nearest_walkable(target_cell)
+	var best_dist: float = INF
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var cell: Vector2i = target_cell + Vector2i(dx, dy)
+			if cell == target_cell or not is_walkable(cell):
+				continue
+			var dist: float = cell_to_world(cell).distance_squared_to(from_world)
+			if dist < best_dist:
+				best_dist = dist
+				best = cell
+	return best
+
+
+func _place_clue(rng: RandomNumberGenerator) -> void:
+	if clue_scene == null or species_pool.is_empty():
+		return
+	var start_cell: Vector2i = world_to_cell(player.position)
+	for attempt: int in 200:
+		var cell: Vector2i = Vector2i(
+			rng.randi_range(1, size_cells.x - 2), rng.randi_range(1, size_cells.y - 2)
+		)
+		if grid.is_point_solid(cell):
+			continue
+		if (cell - start_cell).length() < clue_min_distance_cells:
+			continue
+		# The player must be able to walk there.
+		if grid.get_id_path(start_cell, cell).is_empty():
+			continue
+		grid.set_point_solid(cell, true)
+		var bush: RustlingBush = clue_scene.instantiate()
+		entities.add_child(bush)
+		bush.setup(self, cell, species_pool[rng.randi_range(0, species_pool.size() - 1)])
+		return
+
+
+func _scatter_obstacles(rng: RandomNumberGenerator) -> void:
 	if obstacle_scene == null:
 		return
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = layout_seed
 	var start_cell: Vector2i = world_to_cell(player.position)
 	var placed: int = 0
 	var attempts: int = 0

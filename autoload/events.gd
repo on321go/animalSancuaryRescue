@@ -3,6 +3,7 @@ extends Node
 ## Systems emit here; UI and other systems listen here.
 
 @warning_ignore_start("unused_signal")
+signal animal_found(species_id: StringName)
 signal trust_filled(animal_uid: String)
 signal animal_rescued(animal_uid: String)
 signal need_met(animal_uid: String, need: StringName)

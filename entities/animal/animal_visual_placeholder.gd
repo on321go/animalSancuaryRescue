@@ -1,0 +1,90 @@
+class_name AnimalVisualPlaceholder
+extends Node2D
+## Code-drawn animal. Final art replaces this scene and keeps the same
+## three calls: set_species(), set_healing(), play().
+
+var _species: SpeciesData
+var _healing: float = 1.0
+var _animation: StringName = &"idle"
+var _time: float = 0.0
+
+
+func set_species(species: SpeciesData) -> void:
+	_species = species
+	queue_redraw()
+
+
+## 0 = just rescued (grey), 1 = fully healed (full colour).
+## Becomes a saturation shader in M2.7.
+func set_healing(progress: float) -> void:
+	_healing = clampf(progress, 0.0, 1.0)
+	queue_redraw()
+
+
+## Animations: idle, hop, happy, sleep.
+func play(animation: StringName) -> void:
+	if animation != _animation:
+		_animation = animation
+		_time = 0.0
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+
+
+func _tint(color: Color) -> Color:
+	var grey: float = color.get_luminance()
+	return Color(grey, grey, grey, color.a).lerp(color, lerpf(0.12, 1.0, _healing))
+
+
+func _draw() -> void:
+	if _species == null:
+		return
+	var lift: float = 0.0
+	var squash: float = 1.0
+	match _animation:
+		&"idle":
+			squash = 1.0 + sin(_time * 2.5) * 0.03
+		&"hop":
+			lift = absf(sin(_time * 9.0)) * 8.0
+		&"happy":
+			lift = absf(sin(_time * 8.0)) * 18.0
+		&"sleep":
+			squash = 0.82 + sin(_time * 1.5) * 0.03
+
+	var body: Color = _tint(_species.body_color)
+	var dark: Color = _tint(Color("3a2e2a"))
+
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, 20.0, Color(0, 0, 0, 0.18))
+	draw_set_transform(Vector2(0, -lift), 0.0, Vector2(1.0, squash))
+
+	# Tail, body, head
+	draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
+	draw_circle(Vector2(0, -15), 17.0, body)
+	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
+
+	match _species.ear_shape:
+		SpeciesData.EarShape.LONG:
+			for x: float in [-3.0, 10.0]:
+				draw_line(Vector2(x, -44), Vector2(x - 2, -62), body, 7.0, true)
+				draw_circle(Vector2(x - 2, -62), 3.5, body)
+				draw_line(Vector2(x, -46), Vector2(x - 1.5, -58), _tint(Color("f3b6b6")), 3.0, true)
+		SpeciesData.EarShape.POINTY:
+			for x: float in [-4.0, 12.0]:
+				draw_colored_polygon(
+					PackedVector2Array(
+						[Vector2(x - 6, -42), Vector2(x, -56), Vector2(x + 6, -42)]
+					),
+					body
+				)
+
+	if _animation == &"sleep":
+		draw_line(Vector2(-3, -35), Vector2(2, -35), dark, 2.0)
+		draw_line(Vector2(8, -35), Vector2(13, -35), dark, 2.0)
+	else:
+		draw_circle(Vector2(0, -36), 2.2, dark)
+		draw_circle(Vector2(10, -36), 2.2, dark)
+	draw_circle(Vector2(5, -31), 1.8, _tint(Color("d9828a")))
+	draw_set_transform(Vector2.ZERO)
