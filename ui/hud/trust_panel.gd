@@ -63,8 +63,9 @@ func _build() -> void:
 func _process(_delta: float) -> void:
 	if not visible or not is_instance_valid(_animal):
 		return
-	var locked: bool = not _animal.can_act()
 	for button: ActionButton in _buttons:
+		button.cooldown = _animal.cooldown_ratio(button.action)
+		var locked: bool = not _animal.can_use(button.action)
 		if button.disabled != locked:
 			button.disabled = locked
 			button.queue_redraw()
@@ -86,7 +87,7 @@ func _on_encounter_ended(animal: Animal) -> void:
 
 
 func _on_action_pressed(button: ActionButton) -> void:
-	if is_instance_valid(_animal) and _animal.can_act():
+	if is_instance_valid(_animal) and _animal.can_use(button.action):
 		_animal.perform_action(button.action)
 
 

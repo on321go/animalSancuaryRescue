@@ -25,6 +25,7 @@ var _pointer_down: bool = false
 var _pointer_screen: Vector2
 var _hold_time: float = 0.0
 var _steering: bool = false
+var _vehicle: Wagon
 
 @onready var visual: PlayerVisual = $Visual
 @onready var camera: Camera2D = $Camera
@@ -74,6 +75,37 @@ func _screen_to_world(screen_pos: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * screen_pos
 
 
+func is_driving() -> bool:
+	return _vehicle != null
+
+
+## Get into the wagon. From now on the player's movement drives it.
+func enter_vehicle(vehicle: Wagon) -> void:
+	stop()
+	_vehicle = vehicle
+	vehicle.driver = self
+	position = vehicle.position
+	visual.visible = false
+
+
+## Park the wagon where it is and step out beside it.
+func exit_vehicle() -> void:
+	if _vehicle == null:
+		return
+	var vehicle: Wagon = _vehicle
+	stop()
+	_vehicle = null
+	vehicle.driver = null
+	visual.visible = true
+	position = _biome.cell_to_world(
+		_biome.approach_cell(vehicle.position, vehicle.position + Vector2(0, Biome.CELL))
+	)
+
+
+func _current_speed() -> float:
+	return _vehicle.current_speed() if _vehicle else speed
+
+
 func move_to(world_pos: Vector2) -> void:
 	if _biome == null:
 		return
@@ -88,6 +120,13 @@ func move_to(world_pos: Vector2) -> void:
 func approach(target: Interactable) -> void:
 	if _biome == null:
 		return
+	if _vehicle:
+		# Tapping the wagon parks it. Tapping anything else also means getting
+		# out first: animals and signs are for people on foot.
+		var was_vehicle: bool = target == _vehicle
+		exit_vehicle()
+		if was_vehicle:
+			return
 	_clear_target()
 	_target = target
 	target.highlighted = true
@@ -151,16 +190,18 @@ func _process(delta: float) -> void:
 	_update_hold(delta)
 	if stick != Vector2.ZERO:
 		stop()
-		_move_direct(stick * speed * delta)
+		_move_direct(stick * _current_speed() * delta)
 	elif _steering:
 		var to_finger: Vector2 = _screen_to_world(_pointer_screen) - position
 		if to_finger.length() > 14.0:
-			_move_direct(to_finger.normalized() * speed * delta)
+			_move_direct(to_finger.normalized() * _current_speed() * delta)
 	else:
-		_follow_path(speed * delta)
+		_follow_path(_current_speed() * delta)
 		if _target and _path_index >= _path.size():
 			_arrive()
 	visual.set_motion(position - before)
+	if _vehicle:
+		_vehicle.driven_to(position, position.distance_to(before))
 
 
 func _update_hold(delta: float) -> void:

@@ -7,6 +7,7 @@ var _species: SpeciesData
 var _healing: float = 1.0
 var _animation: StringName = &"idle"
 var _time: float = 0.0
+var _facing: float = 1.0
 
 
 func set_species(species: SpeciesData) -> void:
@@ -19,6 +20,12 @@ func set_species(species: SpeciesData) -> void:
 func set_healing(progress: float) -> void:
 	_healing = clampf(progress, 0.0, 1.0)
 	queue_redraw()
+
+
+## Optional for visuals: turn to look left (-1) or right (1).
+func face(direction_x: float) -> void:
+	if absf(direction_x) > 0.01:
+		_facing = signf(direction_x)
 
 
 ## Animations: idle, hop, happy, sleep, eat.
@@ -62,12 +69,12 @@ func _draw() -> void:
 
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, 20.0, Color(0, 0, 0, 0.18))
-	draw_set_transform(Vector2(0, -lift), 0.0, Vector2(1.0, squash))
+	draw_set_transform(Vector2(0, -lift), 0.0, Vector2(_facing, squash))
 
 	# Tail, body, head
 	draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
 	draw_circle(Vector2(0, -15), 17.0, body)
-	draw_set_transform(Vector2(0, -lift) + nibble, 0.0, Vector2(1.0, squash))
+	draw_set_transform(Vector2(0, -lift) + nibble * Vector2(_facing, 1.0), 0.0, Vector2(_facing, squash))
 	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
 
 	match _species.ear_shape:

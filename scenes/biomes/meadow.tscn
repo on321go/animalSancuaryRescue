@@ -28,6 +28,7 @@ y_sort_enabled = true
 position = Vector2(224, 544)
 
 [node name="Wagon" type="Node2D" parent="Entities"]
+position = Vector2(224, 672)
 script = ExtResource("8")
 
 [node name="Signpost" type="Node2D" parent="Entities"]

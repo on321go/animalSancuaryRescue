@@ -48,7 +48,7 @@ func _ready() -> void:
 	player.setup(self)
 	if wagon:
 		wagon.add_to_group(&"wagon")
-		wagon.setup(player)
+		wagon.position = cell_to_world(nearest_walkable(world_to_cell(wagon.position)))
 
 
 func _draw() -> void:

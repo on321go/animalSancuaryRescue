@@ -9,6 +9,13 @@ var hinting: bool = false:
 		hinting = value
 		queue_redraw()
 
+## 1 = just used, 0 = ready. Drawn as a shrinking shade over the button.
+var cooldown: float = 0.0:
+	set(value):
+		if not is_equal_approx(value, cooldown):
+			cooldown = clampf(value, 0.0, 1.0)
+			queue_redraw()
+
 var _time: float = 0.0
 
 
@@ -61,3 +68,11 @@ func _draw() -> void:
 			draw_circle(c + Vector2(-8, 18), 11.0, ink)
 			draw_line(c + Vector2(2, 18), c + Vector2(2, -28), ink, 5.0, true)
 			draw_line(c + Vector2(2, -28), c + Vector2(20, -18), ink, 7.0, true)
+	if cooldown > 0.0:
+		# A pie that empties clockwise as the action becomes ready again.
+		var points: PackedVector2Array = PackedVector2Array([c])
+		var steps: int = maxi(3, int(40 * cooldown))
+		for i: int in steps + 1:
+			var angle: float = -PI / 2.0 + TAU * (1.0 - cooldown) + TAU * cooldown * i / steps
+			points.append(c + Vector2.RIGHT.rotated(angle) * radius)
+		draw_colored_polygon(points, Color(0.2, 0.22, 0.25, 0.55))
