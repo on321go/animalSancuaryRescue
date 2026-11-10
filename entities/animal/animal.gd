@@ -8,8 +8,7 @@ extends Interactable
 ## a few seconds at low trust, much longer once it is mostly befriended
 ## (settle_trust_ratio). Every action has its own cooldown, so the player
 ## has to choose what to do while the clock runs. A carrot left on the ground
-## tempts it out once the player backs away. Trust is never lost, and it
-## grows more patient each time it bolts.
+## tempts it out once the player backs away. Trust is never lost.
 
 enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING, RIDING }
 
@@ -35,7 +34,7 @@ enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING, RIDING }
 ## Walking further than this from the animal ends a trust encounter.
 @export var leave_distance_cells: float = 6.5
 ## It notices a carrot on the ground within this range.
-@export var food_notice_cells: float = 12.0
+@export var food_notice_cells: float = 18.0
 ## A hidden animal pops out when the player comes this close to its bush (pixels).
 @export var reveal_distance: float = 130.0
 
@@ -43,22 +42,19 @@ enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING, RIDING }
 ## Below this share of full trust it bolts moments after every action.
 ## From here up, its nerve lasts longer and longer as the meter fills.
 @export var settle_trust_ratio: float = 0.75
-## Seconds of nerve after an action, at settle_trust_ratio and at full trust.
-@export var settled_nerve_min: float = 6.0
-@export var settled_nerve_max: float = 20.0
+## Seconds of nerve at settle_trust_ratio and at full trust.
+@export var settled_nerve_min: float = 4.0
+@export var settled_nerve_max: float = 10.0
 ## Seconds before the same action can be used again.
 @export var action_cooldown: float = 10.0
 ## A bush stays still this long after an animal dives in, before it rustles.
 @export var rustle_delay_min: float = 2.5
 @export var rustle_delay_max: float = 4.5
-## Seconds it will wait for the player to do something, at zero and full trust.
-@export var patience_min: float = 5.0
-@export var patience_max: float = 10.0
-## Extra seconds of patience gained each time it has bolted.
-@export var patience_per_bolt: float = 1.5
-## After something it likes, it stays curious this long before bolting again.
-@export var curious_min: float = 2.5
-@export var curious_max: float = 4.0
+## Below settle_trust_ratio its nerve lasts a random time in this range,
+## whether it is waiting for the player to act, waiting for them to back
+## away from a carrot, or lingering after something it liked.
+@export var curious_min: float = 0.5
+@export var curious_max: float = 3.5
 ## After popping out of a bush it only edges away for this long, however
 ## close the player is, so one chase cannot turn into an endless chain.
 @export var settle_seconds: float = 3.0
@@ -146,7 +142,7 @@ func _on_interact(_by: Player) -> void:
 	_waiting_for_food = false
 	_action_lock = 0.0
 	_bolt_timer = 0.0
-	_idle_timer = maxf(_patience(), _nerve_time()) if _is_settled() else _patience()
+	_idle_timer = _nerve_time()
 	Events.encounter_started.emit(self)
 
 
@@ -185,7 +181,7 @@ func perform_action(action: TrustEncounter.Action) -> void:
 		var toward: Vector2 = (position - player.position).normalized()
 		_biome.place_food(player.position + toward * Biome.CELL)
 		_waiting_for_food = true
-		_idle_timer = _patience() + 6.0
+		_idle_timer = _nerve_time()
 		return
 
 	var distance: float = position.distance_to(player.position)
@@ -560,24 +556,16 @@ func _is_settled() -> bool:
 	return _trust_ratio() >= settle_trust_ratio
 
 
-## How long its nerve holds after something it likes.
+## How long its nerve holds before it bolts.
 func _nerve_time() -> float:
 	if not _is_settled():
 		return randf_range(curious_min, curious_max)
 	var progress: float = inverse_lerp(settle_trust_ratio, 1.0, _trust_ratio())
-	return lerpf(settled_nerve_min, settled_nerve_max, progress) + randf_range(0.0, 1.0)
+	return lerpf(settled_nerve_min, settled_nerve_max, progress)
 
 
 func _crowded() -> bool:
 	return position.distance_to(_biome.player.position) < _comfort_distance() * 0.85
-
-
-func _patience() -> float:
-	return (
-		lerpf(patience_min, patience_max, _trust_ratio())
-		+ _bolt_count * patience_per_bolt
-		+ randf_range(0.0, 1.0)
-	)
 
 
 func _comfort_distance() -> float:
