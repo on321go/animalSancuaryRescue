@@ -1,0 +1,49 @@
+class_name TrustEncounter
+extends RefCounted
+## Rules for befriending one animal. Pure logic: no nodes, no signals.
+## Trust only ever goes up. The animal's temperament decides which action
+## it likes best; repeating an action it is unsure about gives the least.
+
+enum Action { WAIT, TREAT, HUM }
+enum Reaction { UNSURE, LIKED, LOVED }
+
+const MAX_TRUST: float = 100.0
+const GAIN_LOVED: float = 34.0
+const GAIN_LIKED: float = 20.0
+const GAIN_UNSURE: float = 8.0
+
+var trust: float = 0.0
+var preferred: Action
+var _last_action: int = -1
+
+
+func _init(temperament: SpeciesData.Temperament) -> void:
+	preferred = preferred_for(temperament)
+
+
+static func preferred_for(temperament: SpeciesData.Temperament) -> Action:
+	match temperament:
+		SpeciesData.Temperament.SHY:
+			return Action.WAIT
+		SpeciesData.Temperament.PLAYFUL:
+			return Action.HUM
+		_:
+			return Action.TREAT
+
+
+func is_full() -> bool:
+	return trust >= MAX_TRUST
+
+
+func apply(action: Action) -> Reaction:
+	var reaction: Reaction = Reaction.LIKED
+	var gain: float = GAIN_LIKED
+	if action == preferred:
+		reaction = Reaction.LOVED
+		gain = GAIN_LOVED
+	elif action == _last_action:
+		reaction = Reaction.UNSURE
+		gain = GAIN_UNSURE
+	_last_action = action
+	trust = minf(trust + gain, MAX_TRUST)
+	return reaction

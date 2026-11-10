@@ -1,0 +1,38 @@
+extends SceneTree
+## Run with: godot --headless -s tests/test_trust_encounter.gd
+
+var _failed: int = 0
+
+
+func _initialize() -> void:
+	var shy: TrustEncounter = TrustEncounter.new(SpeciesData.Temperament.SHY)
+	_check(shy.preferred == TrustEncounter.Action.WAIT, "shy animals prefer waiting")
+	_check(shy.apply(TrustEncounter.Action.WAIT) == TrustEncounter.Reaction.LOVED, "preferred is loved")
+	shy.apply(TrustEncounter.Action.WAIT)
+	shy.apply(TrustEncounter.Action.WAIT)
+	_check(shy.is_full(), "three preferred actions fill the meter")
+
+	var playful: TrustEncounter = TrustEncounter.new(SpeciesData.Temperament.PLAYFUL)
+	_check(playful.apply(TrustEncounter.Action.TREAT) == TrustEncounter.Reaction.LIKED, "other action is liked")
+	_check(playful.apply(TrustEncounter.Action.TREAT) == TrustEncounter.Reaction.UNSURE, "repeating it is unsure")
+	_check(playful.trust > TrustEncounter.GAIN_LIKED, "unsure still raises trust")
+
+	# The worst possible play still finishes: trust never drops or stalls.
+	var worst: TrustEncounter = TrustEncounter.new(SpeciesData.Temperament.CALM)
+	var presses: int = 0
+	var before: float = 0.0
+	while not worst.is_full() and presses < 100:
+		worst.apply(TrustEncounter.Action.HUM)
+		_check(worst.trust > before, "trust rises on every press")
+		before = worst.trust
+		presses += 1
+	_check(worst.is_full() and presses <= 12, "worst play fills within 12 presses")
+
+	print("trust encounter tests: %s" % ("FAILED" if _failed > 0 else "passed"))
+	quit(_failed)
+
+
+func _check(condition: bool, label: String) -> void:
+	if not condition:
+		_failed += 1
+		printerr("FAIL: " + label)

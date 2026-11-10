@@ -3,12 +3,19 @@ extends Node2D
 ## Tap (or click) to walk along a grid path. A controller stick or the
 ## arrow keys move directly. Logic only; the look lives in the Visual child.
 
+## Holding a finger down this long switches from tap-to-walk to steering.
+const HOLD_TO_STEER_DELAY: float = 0.22
+
 @export var speed: float = 280.0
 
 var _biome: Biome
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_index: int = 0
 var _target: Interactable
+var _pointer_down: bool = false
+var _pointer_screen: Vector2
+var _hold_time: float = 0.0
+var _steering: bool = false
 
 @onready var visual: PlayerVisual = $Visual
 @onready var camera: Camera2D = $Camera
@@ -28,13 +35,28 @@ func setup(biome: Biome) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Touches arrive as mouse events through Godot's touch-to-mouse emulation.
 	var click: InputEventMouseButton = event as InputEventMouseButton
-	if click and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
-		var world_pos: Vector2 = get_canvas_transform().affine_inverse() * click.position
+	if click and click.button_index == MOUSE_BUTTON_LEFT:
+		if not click.pressed:
+			_pointer_down = false
+			_steering = false
+			return
+		var world_pos: Vector2 = _screen_to_world(click.position)
 		var hit: Interactable = _biome.interactable_at(world_pos) if _biome else null
 		if hit:
 			approach(hit)
 		else:
 			move_to(world_pos)
+			_pointer_down = true
+			_pointer_screen = click.position
+			_hold_time = 0.0
+		return
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion and _pointer_down:
+		_pointer_screen = motion.position
+
+
+func _screen_to_world(screen_pos: Vector2) -> Vector2:
+	return get_canvas_transform().affine_inverse() * screen_pos
 
 
 func move_to(world_pos: Vector2) -> void:
@@ -83,14 +105,33 @@ func _arrive() -> void:
 func _process(delta: float) -> void:
 	var stick: Vector2 = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	var before: Vector2 = position
+	_update_hold(delta)
 	if stick != Vector2.ZERO:
 		stop()
 		_move_direct(stick * speed * delta)
+	elif _steering:
+		var to_finger: Vector2 = _screen_to_world(_pointer_screen) - position
+		if to_finger.length() > 14.0:
+			_move_direct(to_finger.normalized() * speed * delta)
 	else:
 		_follow_path(speed * delta)
 		if _target and _path_index >= _path.size():
 			_arrive()
 	visual.set_motion(position - before)
+
+
+func _update_hold(delta: float) -> void:
+	if not _pointer_down:
+		return
+	# The release can be missed if the finger lifts over a UI control.
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_pointer_down = false
+		_steering = false
+		return
+	_hold_time += delta
+	if not _steering and _hold_time >= HOLD_TO_STEER_DELAY:
+		_steering = true
+		stop()
 
 
 func _follow_path(step: float) -> void:
