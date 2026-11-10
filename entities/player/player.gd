@@ -8,6 +8,15 @@ const HOLD_TO_STEER_DELAY: float = 0.22
 
 @export var speed: float = 280.0
 
+## Off while a full-screen card is open.
+var input_enabled: bool = true:
+	set(value):
+		input_enabled = value
+		if not value:
+			stop()
+			_pointer_down = false
+			_steering = false
+
 var _biome: Biome
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_index: int = 0
@@ -19,6 +28,10 @@ var _steering: bool = false
 
 @onready var visual: PlayerVisual = $Visual
 @onready var camera: Camera2D = $Camera
+
+
+func _ready() -> void:
+	add_to_group(&"player")
 
 
 func setup(biome: Biome) -> void:
@@ -34,6 +47,8 @@ func setup(biome: Biome) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Touches arrive as mouse events through Godot's touch-to-mouse emulation.
+	if not input_enabled:
+		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click and click.button_index == MOUSE_BUTTON_LEFT:
 		if not click.pressed:
@@ -130,6 +145,8 @@ func _arrive() -> void:
 
 func _process(delta: float) -> void:
 	var stick: Vector2 = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	if not input_enabled:
+		stick = Vector2.ZERO
 	var before: Vector2 = position
 	_update_hold(delta)
 	if stick != Vector2.ZERO:

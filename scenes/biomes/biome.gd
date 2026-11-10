@@ -25,6 +25,8 @@ var bushes: Array[Obstacle] = []
 
 @onready var entities: Node2D = $Entities
 @onready var player: Player = $Entities/Player
+@onready var wagon: Wagon = get_node_or_null(^"Entities/Wagon")
+@onready var signpost: Signpost = get_node_or_null(^"Entities/Signpost")
 @onready var tap_marker: TapMarker = $TapMarker
 
 
@@ -35,10 +37,18 @@ func _ready() -> void:
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = layout_seed
+	# A different layout each expedition, but the same one every time for a given trip.
+	rng.seed = layout_seed + GameState.expeditions * 7919
+	if signpost:
+		var sign_cell: Vector2i = world_to_cell(signpost.position)
+		grid.set_point_solid(sign_cell, true)
+		signpost.position = cell_to_world(sign_cell) + Vector2(0, CELL * 0.3)
 	_scatter_obstacles(rng)
 	_place_clue(rng)
 	player.setup(self)
+	if wagon:
+		wagon.add_to_group(&"wagon")
+		wagon.setup(player)
 
 
 func _draw() -> void:

@@ -2,6 +2,8 @@ extends Node
 ## Everything that gets saved. See the Technical Plan, "Data model".
 
 var day: int = 1
+## Expeditions finished so far. Varies the biome layout between trips.
+var expeditions: int = 0
 var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)

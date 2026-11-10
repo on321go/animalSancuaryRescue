@@ -1,0 +1,44 @@
+class_name IconButton
+extends BaseButton
+## Big round picture button. Icons: "home", "tree".
+
+var icon: StringName = &"home"
+
+
+func _init() -> void:
+	custom_minimum_size = Vector2(132, 132)
+	focus_mode = Control.FOCUS_NONE
+
+
+func _draw() -> void:
+	var pressed_now: bool = get_draw_mode() == DRAW_PRESSED
+	var radius: float = minf(size.x, size.y) / 2.0 - 8.0
+	var center: Vector2 = size / 2.0
+	draw_circle(center + Vector2(0, 4), radius, Color(0, 0, 0, 0.15))
+	if pressed_now:
+		center += Vector2(0, 3)
+	draw_circle(center, radius, Color("ffe2a8") if pressed_now else Color("fff7e8"))
+	if icon == &"home":
+		draw_house(self, center, 1.0)
+	else:
+		draw_tree(self, center, 1.0)
+
+
+static func draw_house(canvas: CanvasItem, center: Vector2, scale_by: float) -> void:
+	var s: float = scale_by
+	canvas.draw_colored_polygon(
+		PackedVector2Array(
+			[center + Vector2(-34, -4) * s, center + Vector2(0, -36) * s, center + Vector2(34, -4) * s]
+		),
+		Color("e8674f")
+	)
+	canvas.draw_rect(Rect2(center + Vector2(-24, -4) * s, Vector2(48, 32) * s), Color("f3d9a4"))
+	canvas.draw_rect(Rect2(center + Vector2(-7, 8) * s, Vector2(14, 20) * s), Color("8a5a34"))
+
+
+static func draw_tree(canvas: CanvasItem, center: Vector2, scale_by: float) -> void:
+	var s: float = scale_by
+	canvas.draw_rect(Rect2(center + Vector2(-6, 6) * s, Vector2(12, 26) * s), Color("8a5a34"))
+	canvas.draw_circle(center + Vector2(-14, -4) * s, 18.0 * s, Color("3f8f4a"))
+	canvas.draw_circle(center + Vector2(14, -4) * s, 18.0 * s, Color("3f8f4a"))
+	canvas.draw_circle(center + Vector2(0, -20) * s, 22.0 * s, Color("4fa35a"))

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scenes/biomes/biome.gd" id="1"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="2"]
@@ -8,6 +8,9 @@
 [ext_resource type="PackedScene" path="res://entities/clues/rustling_bush.tscn" id="5"]
 [ext_resource type="Resource" path="res://data/species/bunny.tres" id="6"]
 [ext_resource type="Script" path="res://data/species_data.gd" id="7"]
+
+[ext_resource type="Script" path="res://entities/wagon/wagon.gd" id="8"]
+[ext_resource type="Script" path="res://entities/props/signpost.gd" id="9"]
 
 [node name="Meadow" type="Node2D"]
 script = ExtResource("1")
@@ -23,3 +26,10 @@ y_sort_enabled = true
 
 [node name="Player" parent="Entities" instance=ExtResource("2")]
 position = Vector2(224, 544)
+
+[node name="Wagon" type="Node2D" parent="Entities"]
+script = ExtResource("8")
+
+[node name="Signpost" type="Node2D" parent="Entities"]
+position = Vector2(96, 544)
+script = ExtResource("9")

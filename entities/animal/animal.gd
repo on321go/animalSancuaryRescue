@@ -9,7 +9,7 @@ extends Interactable
 ## again. A carrot left on the ground tempts it out once the player backs
 ## away. Trust is never lost, and it grows more patient each time it bolts.
 
-enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING }
+enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING, RIDING }
 
 @export var species: SpeciesData
 
@@ -353,7 +353,7 @@ func _finish_eating(food: Carrot) -> void:
 
 
 func _process(delta: float) -> void:
-	if _biome == null:
+	if _biome == null or _state == State.RIDING:
 		return
 	_action_lock -= delta
 	if _state == State.HIDDEN:
@@ -488,15 +488,35 @@ func _process_eating(delta: float) -> void:
 		_finish_eating(food)
 
 
-## A befriended animal trots after the player. The wagon replaces this in M1.9.
+## A befriended animal hops into the wagon if there is a seat. If the wagon
+## is full (or there is none) it trots after the player instead.
 func _process_follow(delta: float) -> void:
 	_follow_timer -= delta
 	if _follow_timer > 0.0:
 		return
 	_follow_timer = 0.3
+	var wagon: Wagon = _biome.wagon
+	if wagon and wagon.has_room():
+		if position.distance_to(wagon.position) <= Biome.CELL * 1.7:
+			_board(wagon)
+		else:
+			_go(_biome.approach_cell(wagon.position, position), follow_speed)
+		return
 	var player_pos: Vector2 = _biome.player.position
 	if position.distance_to(player_pos) > Biome.CELL * 1.6:
 		_go(_biome.approach_cell(player_pos, position), follow_speed)
+
+
+func _board(wagon: Wagon) -> void:
+	_stop()
+	_state = State.RIDING
+	highlighted = false
+	remove_from_group(&"interactable")
+	wagon.board(self)
+	visual.call(&"play", &"happy")
+	_emote(Emote.Kind.BIG_HEART)
+	get_tree().create_timer(1.2).timeout.connect(visual.call.bind(&"play", &"idle"))
+	Events.animal_rescued.emit(uid)
 
 
 # --- Helpers ----------------------------------------------------------------

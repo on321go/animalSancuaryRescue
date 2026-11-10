@@ -8,6 +8,8 @@ signal encounter_started(animal: Animal)
 signal encounter_ended(animal: Animal)
 signal trust_changed(animal_uid: String, trust: float)
 signal trust_filled(animal_uid: String)
+signal trip_end_requested
+signal trip_finished(rescued: int)
 signal animal_rescued(animal_uid: String)
 signal need_met(animal_uid: String, need: StringName)
 signal day_ended(day: int)
