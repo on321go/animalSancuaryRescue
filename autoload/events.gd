@@ -1,0 +1,15 @@
+extends Node
+## Global signal bus. Holds no state.
+## Systems emit here; UI and other systems listen here.
+
+@warning_ignore_start("unused_signal")
+signal trust_filled(animal_uid: String)
+signal animal_rescued(animal_uid: String)
+signal need_met(animal_uid: String, need: StringName)
+signal day_ended(day: int)
+signal healing_advanced(animal_uid: String, progress: float)
+signal animal_ready(animal_uid: String)
+signal adoption_completed(animal_uid: String, adopter_id: StringName, grade: int)
+signal tokens_changed(tokens: int)
+signal buildable_placed(buildable_id: StringName, cell: Vector2i)
+@warning_ignore_restore("unused_signal")
