@@ -146,6 +146,21 @@ func standoff_cell(target_world: Vector2, from_world: Vector2, cells: int) -> Ve
 	return nearest_walkable(world_to_cell(target_world + direction.normalized() * cells * CELL))
 
 
+## The nearest wild animal that is out in the open within a range, or null.
+func nearest_wild_animal(from_world: Vector2, max_distance: float) -> Animal:
+	var best: Animal = null
+	var best_distance: float = max_distance
+	for node: Node in get_tree().get_nodes_in_group(&"animal"):
+		var animal: Animal = node as Animal
+		if animal == null or not is_ancestor_of(animal) or not animal.is_wild_and_out():
+			continue
+		var distance: float = animal.position.distance_to(from_world)
+		if distance <= best_distance:
+			best_distance = distance
+			best = animal
+	return best
+
+
 ## Put a carrot on the ground, replacing any carrot already out.
 func place_food(world_pos: Vector2) -> Carrot:
 	if is_instance_valid(food):

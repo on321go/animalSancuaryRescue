@@ -1,0 +1,61 @@
+class_name ActionBar
+extends Control
+## The three things the player can do for a wild animal, always on screen
+## while on foot: sit quietly, put down a carrot, hum.
+## The player decides what is usable (Player.can_use()); this only draws it.
+
+var _buttons: Array[ActionButton] = []
+var _row: HBoxContainer
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row = HBoxContainer.new()
+	_row.add_theme_constant_override(&"separation", 14)
+	_row.anchor_left = 0.5
+	_row.anchor_right = 0.5
+	_row.anchor_top = 1.0
+	_row.anchor_bottom = 1.0
+	_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_row.offset_top = -18.0
+	_row.offset_bottom = -18.0
+	add_child(_row)
+	for action: TrustEncounter.Action in [
+		TrustEncounter.Action.WAIT, TrustEncounter.Action.TREAT, TrustEncounter.Action.HUM
+	]:
+		var button: ActionButton = ActionButton.new()
+		button.custom_minimum_size = Vector2(108, 108)
+		button.action = action
+		button.pressed.connect(_on_pressed.bind(button))
+		_row.add_child(button)
+		_buttons.append(button)
+
+
+func _process(_delta: float) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	_row.visible = player != null and player.input_enabled and not player.is_driving()
+	if not _row.visible:
+		return
+	var animal: Animal = player.target_animal()
+	for button: ActionButton in _buttons:
+		button.cooldown = player.cooldown_ratio(button.action)
+		var locked: bool = not player.can_use(button.action)
+		if button.disabled != locked:
+			button.disabled = locked
+			button.queue_redraw()
+		# Faded when it cannot be used: on cooldown, or no animal close enough.
+		button.modulate.a = 0.5 if locked else 1.0
+		# After an unsure reaction, ring the action that animal likes best.
+		button.hinting = (
+			animal != null
+			and animal.trust_encounter.last_reaction == TrustEncounter.Reaction.UNSURE
+			and button.action == animal.trust_encounter.preferred
+		)
+
+
+func _on_pressed(button: ActionButton) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player and player.can_use(button.action):
+		player.perform_action(button.action)

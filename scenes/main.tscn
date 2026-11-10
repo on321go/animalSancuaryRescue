@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scenes/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/biomes/meadow.tscn" id="2"]
 
-[ext_resource type="Script" path="res://ui/hud/trust_panel.gd" id="3"]
+[ext_resource type="Script" path="res://ui/hud/action_bar.gd" id="3"]
 
 [ext_resource type="Script" path="res://ui/hud/trip_summary.gd" id="4"]
 
@@ -16,7 +16,7 @@ script = ExtResource("1")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="TrustPanel" type="Control" parent="HUD"]
+[node name="ActionBar" type="Control" parent="HUD"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

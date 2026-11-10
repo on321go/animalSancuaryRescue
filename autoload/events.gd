@@ -4,8 +4,6 @@ extends Node
 
 @warning_ignore_start("unused_signal")
 signal animal_found(species_id: StringName)
-signal encounter_started(animal: Animal)
-signal encounter_ended(animal: Animal)
 signal trust_changed(animal_uid: String, trust: float)
 signal trust_filled(animal_uid: String)
 signal trip_end_requested

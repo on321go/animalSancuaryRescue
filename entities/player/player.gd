@@ -8,6 +8,14 @@ const HOLD_TO_STEER_DELAY: float = 0.22
 
 @export var speed: float = 280.0
 
+@export_group("Actions")
+## Sitting and humming reach a wild animal within this many cells.
+@export var action_range_cells: float = 5.0
+## Seconds before the same action can be used again.
+@export var action_cooldown: float = 10.0
+## All actions are locked this long after any one, so reactions can be seen.
+@export var action_pause: float = 2.0
+
 ## Off while a full-screen card is open.
 var input_enabled: bool = true:
 	set(value):
@@ -26,6 +34,9 @@ var _pointer_screen: Vector2
 var _hold_time: float = 0.0
 var _steering: bool = false
 var _vehicle: Wagon
+var _cooldowns: Dictionary[int, float] = {}
+var _action_lock: float = 0.0
+var _face_x: float = 1.0
 
 @onready var visual: PlayerVisual = $Visual
 @onready var camera: Camera2D = $Camera
@@ -144,7 +155,46 @@ func approach(target: Interactable) -> void:
 	_path_index = 0
 
 
-## Show what the player is doing in a trust encounter, facing the animal.
+## The wild animal that sitting or humming would reach right now, or null.
+func target_animal() -> Animal:
+	if _biome == null:
+		return null
+	return _biome.nearest_wild_animal(position, action_range_cells * Biome.CELL)
+
+
+## True when this action's button should be live.
+func can_use(action: TrustEncounter.Action) -> bool:
+	if not input_enabled or _vehicle != null or _action_lock > 0.0:
+		return false
+	if _cooldowns.get(action, 0.0) > 0.0:
+		return false
+	# A carrot can be put down anywhere. Sitting and humming need an audience.
+	return action == TrustEncounter.Action.TREAT or target_animal() != null
+
+
+## 1 = just used, 0 = ready again.
+func cooldown_ratio(action: TrustEncounter.Action) -> float:
+	return clampf(_cooldowns.get(action, 0.0) / action_cooldown, 0.0, 1.0)
+
+
+## Sit, hum, or offer a carrot. Called by the action bar.
+func perform_action(action: TrustEncounter.Action) -> void:
+	var animal: Animal = target_animal()
+	_cooldowns[action] = action_cooldown
+	_action_lock = action_pause
+	var toward: Vector2 = animal.position if animal else position + Vector2(_face_x, 0)
+	show_action(action, toward)
+	if action != TrustEncounter.Action.TREAT:
+		animal.receive_action(action)
+	elif animal and animal.will_hand_feed():
+		animal.receive_action(action)
+	else:
+		# Too nervous (or nobody about): the carrot goes on the ground, a
+		# step in front of the player.
+		_biome.place_food(position + (toward - position).normalized() * Biome.CELL)
+
+
+## Show what the player is doing for an animal, facing it.
 func show_action(action: TrustEncounter.Action, toward: Vector2) -> void:
 	stop()
 	_steering = false
@@ -183,6 +233,9 @@ func _arrive() -> void:
 
 
 func _process(delta: float) -> void:
+	_action_lock -= delta
+	for action: int in _cooldowns:
+		_cooldowns[action] = maxf(0.0, _cooldowns[action] - delta)
 	var stick: Vector2 = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	if not input_enabled:
 		stick = Vector2.ZERO
@@ -200,6 +253,8 @@ func _process(delta: float) -> void:
 		if _target and _path_index >= _path.size():
 			_arrive()
 	visual.set_motion(position - before)
+	if absf(position.x - before.x) > 0.01:
+		_face_x = signf(position.x - before.x)
 	if _vehicle:
 		_vehicle.driven_to(position, position.distance_to(before))
 
