@@ -18,6 +18,8 @@ const CELL: int = 64
 @export var clue_min_distance_cells: int = 12
 
 var grid: AStarGrid2D = AStarGrid2D.new()
+## The carrot currently on the ground, if any. Only one at a time.
+var food: Carrot
 ## Bushes an animal can hide in.
 var bushes: Array[Obstacle] = []
 
@@ -132,6 +134,17 @@ func standoff_cell(target_world: Vector2, from_world: Vector2, cells: int) -> Ve
 	if direction.length() < 1.0:
 		direction = Vector2.LEFT
 	return nearest_walkable(world_to_cell(target_world + direction.normalized() * cells * CELL))
+
+
+## Put a carrot on the ground, replacing any carrot already out.
+func place_food(world_pos: Vector2) -> Carrot:
+	if is_instance_valid(food):
+		food.queue_free()
+	food = Carrot.new()
+	food.player = player
+	food.position = cell_to_world(nearest_walkable(world_to_cell(world_pos)))
+	entities.add_child(food)
+	return food
 
 
 ## A bush for an animal to hide in: near the animal, away from whoever it

@@ -21,7 +21,7 @@ func set_healing(progress: float) -> void:
 	queue_redraw()
 
 
-## Animations: idle, hop, happy, sleep.
+## Animations: idle, hop, happy, sleep, eat.
 func play(animation: StringName) -> void:
 	if animation != _animation:
 		_animation = animation
@@ -43,6 +43,7 @@ func _draw() -> void:
 		return
 	var lift: float = 0.0
 	var squash: float = 1.0
+	var nibble: Vector2 = Vector2.ZERO
 	match _animation:
 		&"idle":
 			squash = 1.0 + sin(_time * 2.5) * 0.03
@@ -52,6 +53,9 @@ func _draw() -> void:
 			lift = absf(sin(_time * 8.0)) * 18.0
 		&"sleep":
 			squash = 0.82 + sin(_time * 1.5) * 0.03
+		&"eat":
+			# Head down, quick little nibbles.
+			nibble = Vector2(6, 9 + absf(sin(_time * 11.0)) * 4.0)
 
 	var body: Color = _tint(_species.body_color)
 	var dark: Color = _tint(Color("3a2e2a"))
@@ -63,6 +67,7 @@ func _draw() -> void:
 	# Tail, body, head
 	draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
 	draw_circle(Vector2(0, -15), 17.0, body)
+	draw_set_transform(Vector2(0, -lift) + nibble, 0.0, Vector2(1.0, squash))
 	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
 
 	match _species.ear_shape:

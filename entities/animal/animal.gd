@@ -3,16 +3,17 @@ extends Interactable
 ## An animal in the world. Logic only: the look is the Visual child, built
 ## from species.visual_scene so placeholder and final art can be swapped.
 ##
-## A wild animal is skittish. It keeps a comfort distance from the player
-## that shrinks as trust grows, and only comes close, by a roundabout route,
-## when the player does something it likes. If it is crowded, kept waiting
-## or unsure while trust is low, it bolts to another bush and hides there
-## until the player finds it again. Trust is never lost, and it grows a
-## little more patient every time it bolts.
+## A wild animal is skittish. Until it is mostly befriended (settle_trust_ratio)
+## every meeting is short: the player does one thing, the animal is curious
+## for a moment, then it bolts to another bush and hides until it is found
+## again. A carrot left on the ground tempts it out once the player backs
+## away. Trust is never lost, and it grows more patient each time it bolts.
 
-enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN }
+enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING }
 
 @export var species: SpeciesData
+
+@export_group("Movement")
 @export var wander_radius_cells: int = 2
 @export var wander_speed: float = 70.0
 @export var hop_speed: float = 185.0
@@ -20,25 +21,39 @@ enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN }
 @export var follow_speed: float = 250.0
 ## Faster than the player walks, so it always reaches its bush.
 @export var bolt_speed: float = 330.0
-## Seconds it will wait for the player to do something, at zero and full trust.
-@export var patience_min: float = 5.0
-@export var patience_max: float = 10.0
-## Extra seconds of patience gained each time it has bolted.
-@export var patience_per_bolt: float = 1.5
-## Below this share of full trust, an unsure reaction or crowding makes it bolt.
-@export var bolt_trust_ratio: float = 0.5
-## After popping out of a bush it only backs away for this long, however
-## close the player is, so one chase cannot turn into an endless chain.
-@export var settle_seconds: float = 3.0
-## A hidden animal pops out when the player comes this close to its bush.
-@export var reveal_distance: float = 130.0
-## Distance the animal keeps from the player, in cells, at zero and at full trust.
+
+@export_group("Distances (cells)")
+## Distance the animal keeps from the player at zero and at full trust.
 @export var comfort_far_cells: float = 3.2
 @export var comfort_near_cells: float = 1.2
 ## The player stops this many cells away when tapping a wild animal.
 @export var standoff_distance_cells: int = 3
 ## Walking further than this from the animal ends a trust encounter.
 @export var leave_distance_cells: float = 6.5
+## It notices a carrot on the ground within this range.
+@export var food_notice_cells: float = 12.0
+## A hidden animal pops out when the player comes this close to its bush (pixels).
+@export var reveal_distance: float = 130.0
+
+@export_group("Nerves")
+## Below this share of full trust it keeps running away between actions.
+## At or above it, the animal stays and lets the player finish.
+@export var settle_trust_ratio: float = 0.75
+## Seconds it will wait for the player to do something, at zero and full trust.
+@export var patience_min: float = 5.0
+@export var patience_max: float = 10.0
+## Extra seconds of patience gained each time it has bolted.
+@export var patience_per_bolt: float = 1.5
+## After something it likes, it stays curious this long before bolting again.
+@export var curious_min: float = 2.5
+@export var curious_max: float = 4.0
+## After popping out of a bush it only edges away for this long, however
+## close the player is, so one chase cannot turn into an endless chain.
+@export var settle_seconds: float = 3.0
+## How long a carrot takes to eat.
+@export var eat_seconds: float = 3.5
+## Buttons are locked this long after each action, so reactions can be seen.
+@export var action_pause: float = 0.9
 
 var visual: Node2D
 var uid: String
@@ -47,9 +62,6 @@ var befriended: bool = false
 ## Dashes to a new bush still owed after being found (from species.skittishness).
 var bolts_left: int = 0
 
-var _bush: Obstacle
-var _bolt_count: int = 0
-var _settle_time: float = 0.0
 var _biome: Biome
 var _home: Vector2i
 var _state: State = State.WANDER
@@ -58,8 +70,17 @@ var _path_index: int = 0
 var _speed: float = 0.0
 var _wait: float = 1.5
 var _held: bool = false
+var _bush: Obstacle
+var _bolt_count: int = 0
+var _settle_time: float = 0.0
 var _follow_timer: float = 0.0
 var _idle_timer: float = 0.0
+## Counts down to a bolt outside an encounter (after eating). Off when <= 0.
+var _bolt_timer: float = 0.0
+var _acted: bool = false
+var _waiting_for_food: bool = false
+var _action_lock: float = 0.0
+var _eat_time: float = 0.0
 var _reaction_time: float = 0.0
 var _reaction_animation: StringName = &"idle"
 
@@ -67,6 +88,7 @@ var _reaction_animation: StringName = &"idle"
 func _ready() -> void:
 	uid = "%s_%d" % [species.id, randi()]
 	bolts_left = species.skittishness
+	trust_encounter = TrustEncounter.new(species.temperament)
 	visual = species.visual_scene.instantiate()
 	add_child(visual)
 	visual.call(&"set_species", species)
@@ -80,82 +102,7 @@ func setup(biome: Biome, home_cell: Vector2i) -> void:
 	position = biome.cell_to_world(home_cell)
 
 
-## Hop out of a hiding place to the home cell.
-func pop_out_from(world_pos: Vector2) -> void:
-	var target: Vector2 = position
-	position = world_pos
-	_held = true
-	_react(&"happy", 0.9)
-	var tween: Tween = create_tween()
-	tween.tween_property(self, "position", target, 0.5).set_trans(Tween.TRANS_QUAD)
-	tween.tween_interval(0.4)
-	tween.tween_callback(_after_pop_out)
-
-
-func _after_pop_out() -> void:
-	_held = false
-	_settle_time = settle_seconds
-	if bolts_left > 0:
-		bolts_left -= 1
-		bolt()
-
-
-## Run to another bush and hide in it. Ends any encounter; keeps all trust.
-func bolt() -> void:
-	var bush: Obstacle = _biome.hiding_bush(position, _biome.player.position)
-	if _state == State.ENCOUNTER:
-		_end_encounter()
-	_held = false
-	if bush == null:
-		# Nowhere to hide: just put some distance between them.
-		_home = _spot(_comfort_distance() + Biome.CELL, randf_range(-0.5, 0.5))
-		_go(_home, flee_speed)
-		return
-	_bolt_count += 1
-	_bush = bush
-	_state = State.BOLT
-	_go(_biome.approach_cell(bush.position, position), bolt_speed)
-
-
-func _hide() -> void:
-	_state = State.HIDDEN
-	highlighted = false
-	remove_from_group(&"interactable")
-	var tween: Tween = create_tween()
-	tween.tween_property(self, "position", _bush.position + Vector2(0, -10), 0.18)
-	tween.tween_callback(
-		func() -> void:
-			visible = false
-			_bush.rustling = true
-	)
-
-
-func _leave_bush() -> void:
-	var bush_pos: Vector2 = _bush.position
-	_bush.rustling = false
-	_bush = null
-	var away: Vector2 = (bush_pos - _biome.player.position).normalized()
-	_home = _biome.nearest_walkable(_biome.world_to_cell(bush_pos + away * Biome.CELL * 2.0))
-	position = _biome.cell_to_world(_home)
-	visible = true
-	add_to_group(&"interactable")
-	_state = State.WANDER
-	_wait = 2.0
-	pop_out_from(bush_pos + Vector2(0, -10))
-
-
-func _patience() -> float:
-	return (
-		lerpf(patience_min, patience_max, _trust_ratio())
-		+ _bolt_count * patience_per_bolt
-		+ randf_range(0.0, 1.0)
-	)
-
-
-func _trust_ratio() -> float:
-	if trust_encounter == null:
-		return 0.0
-	return trust_encounter.trust / TrustEncounter.MAX_TRUST
+# --- Being approached -------------------------------------------------------
 
 
 func standoff_cells() -> int:
@@ -183,46 +130,84 @@ func _on_interact(_by: Player) -> void:
 		return
 	_state = State.ENCOUNTER
 	_stop()
+	_acted = false
+	_waiting_for_food = false
+	_action_lock = 0.0
+	_bolt_timer = 0.0
 	_idle_timer = _patience()
-	if trust_encounter == null:
-		trust_encounter = TrustEncounter.new(species.temperament)
 	Events.encounter_started.emit(self)
 
 
-## Called by the trust panel. Returns how the animal took it.
-func apply_trust_action(action: TrustEncounter.Action) -> TrustEncounter.Reaction:
-	_biome.player.show_action(action, position)
-	var distance: float = position.distance_to(_biome.player.position)
+# --- The trust encounter ----------------------------------------------------
+
+
+## True when the trust panel's buttons should be usable.
+func can_act() -> bool:
+	return (
+		_state == State.ENCOUNTER
+		and not befriended
+		and not _acted
+		and not _waiting_for_food
+		and _action_lock <= 0.0
+	)
+
+
+## Called by the trust panel when a button is pressed.
+func perform_action(action: TrustEncounter.Action) -> void:
+	var player: Player = _biome.player
+	player.show_action(action, position)
+	_action_lock = action_pause
+	if action == TrustEncounter.Action.TREAT and not _is_settled():
+		# Too nervous to eat from a hand: the carrot goes on the ground and
+		# the animal waits for the player to back away.
+		var toward: Vector2 = (position - player.position).normalized()
+		_biome.place_food(player.position + toward * Biome.CELL)
+		_waiting_for_food = true
+		_idle_timer = _patience() + 6.0
+		return
+
+	var distance: float = position.distance_to(player.position)
 	var reaction: TrustEncounter.Reaction = trust_encounter.apply(action)
 	var side: float = 1.0 if randf() < 0.5 else -1.0
-	_idle_timer = _patience()
+	Events.trust_changed.emit(uid, trust_encounter.trust)
 	if reaction == TrustEncounter.Reaction.UNSURE:
 		_emote(Emote.Kind.UNSURE)
-		Events.trust_changed.emit(uid, trust_encounter.trust)
-		if _trust_ratio() < bolt_trust_ratio:
-			bolt()
-		else:
+		if _is_settled():
 			var limit: float = (comfort_far_cells + 1.0) * Biome.CELL
 			_go(_spot(minf(distance + Biome.CELL, limit), 0.0), hop_speed)
-		return reaction
+			_idle_timer = _patience()
+		else:
+			bolt()
+		return
+
+	var loved: bool = reaction == TrustEncounter.Reaction.LOVED
+	_emote(Emote.Kind.BIG_HEART if loved else Emote.Kind.HEART)
+	if action == TrustEncounter.Action.TREAT:
+		_react(&"eat", 1.6)
 	else:
-		var loved: bool = reaction == TrustEncounter.Reaction.LOVED
-		_emote(Emote.Kind.BIG_HEART if loved else Emote.Kind.HEART)
 		_react(&"happy" if loved else &"hop", 0.5)
-		# Come closer, but circle round rather than walking straight in.
-		var target_distance: float = minf(distance, _comfort_distance())
-		_go(_spot(target_distance, side * 0.35), hop_speed, _spot(distance, side * 0.6))
-	Events.trust_changed.emit(uid, trust_encounter.trust)
+	# Come closer, but circle round rather than walking straight in.
+	var target_distance: float = minf(distance, _comfort_distance())
+	_go(_spot(target_distance, side * 0.35), hop_speed, _spot(distance, side * 0.6))
 	if trust_encounter.is_full():
 		_befriend()
-	return reaction
+	elif _is_settled():
+		_idle_timer = _patience()
+	else:
+		# Curious for a moment, then its nerve goes again.
+		_acted = true
+		_idle_timer = randf_range(curious_min, curious_max)
 
 
 func _befriend() -> void:
 	befriended = true
 	Events.trust_filled.emit(uid)
-	# Leave the full meter on screen for a moment before closing the panel.
-	get_tree().create_timer(1.2).timeout.connect(_end_encounter)
+	if _state == State.ENCOUNTER:
+		# Leave the full meter on screen for a moment before closing the panel.
+		get_tree().create_timer(1.2).timeout.connect(_end_encounter)
+	else:
+		_state = State.FOLLOW
+		_react(&"happy", 0.8)
 
 
 func _end_encounter() -> void:
@@ -231,20 +216,148 @@ func _end_encounter() -> void:
 	_state = State.FOLLOW if befriended else State.WANDER
 	_home = _biome.world_to_cell(position)
 	_wait = 2.0
+	_acted = false
+	_waiting_for_food = false
 	_biome.player.clear_action()
 	if befriended:
 		_react(&"happy", 0.8)
 	Events.encounter_ended.emit(self)
 
 
+# --- Bolting and hiding -----------------------------------------------------
+
+
+## Run to another bush and hide in it. Ends any encounter; keeps all trust.
+func bolt() -> void:
+	var bush: Obstacle = _biome.hiding_bush(position, _biome.player.position)
+	if _state == State.ENCOUNTER:
+		_end_encounter()
+	_held = false
+	_bolt_timer = 0.0
+	if bush == null:
+		# Nowhere to hide: just put some distance between them.
+		_state = State.WANDER
+		_home = _spot(_comfort_distance() + Biome.CELL, randf_range(-0.5, 0.5))
+		_go(_home, flee_speed)
+		return
+	_bolt_count += 1
+	_bush = bush
+	_state = State.BOLT
+	_go(_biome.approach_cell(bush.position, position), bolt_speed)
+
+
+func _hide() -> void:
+	_state = State.HIDDEN
+	highlighted = false
+	remove_from_group(&"interactable")
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "position", _bush.position + Vector2(0, -10), 0.18)
+	tween.tween_callback(
+		func() -> void:
+			visible = false
+			_bush.rustling = true
+	)
+
+
+## Found by the player: burst out of the far side of the bush.
+func _leave_bush() -> void:
+	var bush_pos: Vector2 = _bush.position
+	_unhide()
+	var away: Vector2 = (bush_pos - _biome.player.position).normalized()
+	_home = _biome.nearest_walkable(_biome.world_to_cell(bush_pos + away * Biome.CELL * 2.0))
+	position = _biome.cell_to_world(_home)
+	_state = State.WANDER
+	_wait = 2.0
+	pop_out_from(bush_pos + Vector2(0, -10))
+
+
+func _unhide() -> void:
+	_bush.rustling = false
+	_bush = null
+	visible = true
+	add_to_group(&"interactable")
+
+
+## Hop out of a hiding place to the home cell.
+func pop_out_from(world_pos: Vector2) -> void:
+	var target: Vector2 = position
+	position = world_pos
+	_held = true
+	_react(&"happy", 0.9)
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "position", target, 0.5).set_trans(Tween.TRANS_QUAD)
+	tween.tween_interval(0.4)
+	tween.tween_callback(_after_pop_out)
+
+
+func _after_pop_out() -> void:
+	_held = false
+	_settle_time = settle_seconds
+	if bolts_left > 0:
+		bolts_left -= 1
+		bolt()
+
+
+# --- Food -------------------------------------------------------------------
+
+
+## The carrot on the ground, if this animal can see it and the coast is clear.
+func _food_in_reach(from: Vector2) -> Carrot:
+	var food: Carrot = _biome.food
+	if befriended or not is_instance_valid(food) or food.is_queued_for_deletion():
+		return null
+	var player_distance: float = _biome.player.position.distance_to(food.position)
+	food.player_inside = player_distance < food.space_radius
+	if food.player_inside:
+		return null
+	if food.position.distance_to(from) > food_notice_cells * Biome.CELL:
+		return null
+	return food
+
+
+func _go_to_food(food: Carrot) -> void:
+	if _state == State.ENCOUNTER:
+		_end_encounter()
+	if _state == State.HIDDEN:
+		# Creep out of the bush on the side nearest the carrot.
+		var bush_pos: Vector2 = _bush.position
+		_unhide()
+		position = _biome.cell_to_world(_biome.approach_cell(bush_pos, food.position))
+	_held = false
+	_bolt_timer = 0.0
+	_state = State.TO_FOOD
+	# Not straight at it: swing out to one side first.
+	var to_food: Vector2 = food.position - position
+	var side: float = 1.0 if randf() < 0.5 else -1.0
+	var swing: Vector2 = position + to_food * 0.5 + to_food.orthogonal().normalized() * minf(to_food.length() * 0.35, Biome.CELL * 2.0) * side
+	var via: Vector2i = _biome.nearest_walkable(_biome.world_to_cell(swing))
+	_go(_biome.approach_cell(food.position, position), hop_speed * 0.8, via)
+
+
+func _finish_eating(food: Carrot) -> void:
+	food.queue_free()
+	_biome.food = null
+	trust_encounter.apply(TrustEncounter.Action.TREAT)
+	_emote(Emote.Kind.HEART)
+	Events.trust_changed.emit(uid, trust_encounter.trust)
+	_home = _biome.world_to_cell(position)
+	_wait = 1.5
+	_state = State.WANDER
+	if trust_encounter.is_full():
+		_befriend()
+	elif not _is_settled():
+		_bolt_timer = randf_range(curious_min, curious_max)
+
+
+# --- Every frame ------------------------------------------------------------
+
+
 func _process(delta: float) -> void:
 	if _biome == null:
 		return
+	_action_lock -= delta
 	if _state == State.HIDDEN:
-		if visible:
-			return  # Still hopping into the bush.
-		if _biome.player.position.distance_to(_bush.position) <= reveal_distance:
-			_leave_bush()
+		_process_hidden()
 		return
 	var moving: bool = _advance(delta)
 	match _state:
@@ -257,28 +370,53 @@ func _process(delta: float) -> void:
 			_process_follow(delta)
 		State.WANDER:
 			_process_wander(delta, moving)
+		State.TO_FOOD:
+			_process_to_food(moving)
+		State.EATING:
+			_process_eating(delta)
 	_reaction_time -= delta
-	if _reaction_time > 0.0:
+	if _state == State.EATING:
+		visual.call(&"play", &"eat")
+	elif _reaction_time > 0.0:
 		visual.call(&"play", _reaction_animation)
 	else:
 		visual.call(&"play", &"hop" if moving else &"idle")
 
 
+func _process_hidden() -> void:
+	if visible:
+		return  # Still hopping into the bush.
+	if _biome.player.position.distance_to(_bush.position) <= reveal_distance:
+		_leave_bush()
+		return
+	var food: Carrot = _food_in_reach(_bush.position)
+	if food:
+		_go_to_food(food)
+
+
 func _process_wander(delta: float, moving: bool) -> void:
 	if _held:
 		return
-	var distance: float = position.distance_to(_biome.player.position)
 	_settle_time -= delta
-	if distance < _comfort_distance() * 0.85:
+	if _crowded():
 		# Too close for comfort. Trust is not affected.
-		if _settle_time > 0.0:
-			# Just came out of hiding: only edge away.
+		if _settle_time > 0.0 or _is_settled():
+			# Just came out of hiding, or nearly a friend: only edge away.
 			if not moving:
 				_home = _spot(_comfort_distance() + Biome.CELL * 0.5, randf_range(-0.5, 0.5))
 				_go(_home, flee_speed)
 		else:
 			bolt()
 		return
+	var food: Carrot = _food_in_reach(position)
+	if food:
+		_go_to_food(food)
+		return
+	if _bolt_timer > 0.0:
+		_bolt_timer -= delta
+		if _bolt_timer <= 0.0:
+			bolt()
+			return
 	if moving:
 		return
 	_wait -= delta
@@ -297,19 +435,57 @@ func _process_encounter(delta: float, moving: bool) -> void:
 	if not befriended and distance > leave_distance_cells * Biome.CELL:
 		_end_encounter()
 		return
-	if moving or befriended:
+	if befriended:
+		return
+	if _waiting_for_food:
+		var food: Carrot = _food_in_reach(position)
+		if food:
+			_go_to_food(food)
+			return
+	if moving:
 		return
 	if distance < _comfort_distance() * 0.8:
 		# The player walked up too fast.
-		if _trust_ratio() < bolt_trust_ratio:
-			bolt()
-		else:
+		if _is_settled():
 			_go(_spot(_comfort_distance(), randf_range(-0.4, 0.4)), flee_speed)
+		else:
+			bolt()
 		return
 	_idle_timer -= delta
 	if _idle_timer <= 0.0:
-		# Kept waiting too long: lose its nerve and run for a bush.
+		if _is_settled():
+			_idle_timer = _patience()
+		else:
+			# Kept waiting, or its moment of curiosity is over: run for a bush.
+			bolt()
+
+
+func _process_to_food(moving: bool) -> void:
+	var food: Carrot = _biome.food
+	if not is_instance_valid(food) or food.is_queued_for_deletion():
+		_state = State.WANDER
+		return
+	food.player_inside = _biome.player.position.distance_to(food.position) < food.space_radius
+	if _crowded() and not _is_settled():
 		bolt()
+	elif not moving:
+		_state = State.EATING
+		_eat_time = eat_seconds * food.amount
+
+
+func _process_eating(delta: float) -> void:
+	var food: Carrot = _biome.food
+	if not is_instance_valid(food) or food.is_queued_for_deletion():
+		_state = State.WANDER
+		return
+	if _crowded() and not _is_settled():
+		# Interrupted: what is left of the carrot stays on the ground.
+		bolt()
+		return
+	_eat_time -= delta
+	food.amount = _eat_time / eat_seconds
+	if _eat_time <= 0.0:
+		_finish_eating(food)
 
 
 ## A befriended animal trots after the player. The wagon replaces this in M1.9.
@@ -321,6 +497,30 @@ func _process_follow(delta: float) -> void:
 	var player_pos: Vector2 = _biome.player.position
 	if position.distance_to(player_pos) > Biome.CELL * 1.6:
 		_go(_biome.approach_cell(player_pos, position), follow_speed)
+
+
+# --- Helpers ----------------------------------------------------------------
+
+
+func _trust_ratio() -> float:
+	return trust_encounter.trust / TrustEncounter.MAX_TRUST
+
+
+## Mostly befriended: it no longer runs away.
+func _is_settled() -> bool:
+	return _trust_ratio() >= settle_trust_ratio
+
+
+func _crowded() -> bool:
+	return position.distance_to(_biome.player.position) < _comfort_distance() * 0.85
+
+
+func _patience() -> float:
+	return (
+		lerpf(patience_min, patience_max, _trust_ratio())
+		+ _bolt_count * patience_per_bolt
+		+ randf_range(0.0, 1.0)
+	)
 
 
 func _comfort_distance() -> float:

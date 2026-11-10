@@ -10,11 +10,16 @@ func _initialize() -> void:
 	_check(shy.apply(TrustEncounter.Action.WAIT) == TrustEncounter.Reaction.LOVED, "preferred is loved")
 	shy.apply(TrustEncounter.Action.WAIT)
 	shy.apply(TrustEncounter.Action.WAIT)
-	_check(shy.is_full(), "three preferred actions fill the meter")
+	_check(not shy.is_full(), "three preferred actions are not enough")
+	shy.apply(TrustEncounter.Action.WAIT)
+	_check(shy.is_full(), "four preferred actions fill the meter")
+	shy = TrustEncounter.new(SpeciesData.Temperament.SHY)
+	shy.apply(TrustEncounter.Action.TREAT)
+	_check(shy.apply(TrustEncounter.Action.TREAT) == TrustEncounter.Reaction.LIKED, "food is never refused")
 
 	var playful: TrustEncounter = TrustEncounter.new(SpeciesData.Temperament.PLAYFUL)
-	_check(playful.apply(TrustEncounter.Action.TREAT) == TrustEncounter.Reaction.LIKED, "other action is liked")
-	_check(playful.apply(TrustEncounter.Action.TREAT) == TrustEncounter.Reaction.UNSURE, "repeating it is unsure")
+	_check(playful.apply(TrustEncounter.Action.WAIT) == TrustEncounter.Reaction.LIKED, "other action is liked")
+	_check(playful.apply(TrustEncounter.Action.WAIT) == TrustEncounter.Reaction.UNSURE, "repeating it is unsure")
 	_check(playful.trust > TrustEncounter.GAIN_LIKED, "unsure still raises trust")
 
 	# The worst possible play still finishes: trust never drops or stalls.
@@ -26,7 +31,7 @@ func _initialize() -> void:
 		_check(worst.trust > before, "trust rises on every press")
 		before = worst.trust
 		presses += 1
-	_check(worst.is_full() and presses <= 12, "worst play fills within 12 presses")
+	_check(worst.is_full() and presses <= 16, "worst play fills within 16 presses")
 
 	print("trust encounter tests: %s" % ("FAILED" if _failed > 0 else "passed"))
 	quit(_failed)

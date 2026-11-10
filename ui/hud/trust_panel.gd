@@ -3,8 +3,7 @@ extends Control
 ## The trust encounter controls: a meter and three picture buttons.
 ## Shown while the player is next to an animal they are befriending.
 ## Tapping the world outside the panel walks away, which ends the encounter.
-
-const REACTION_PAUSE: float = 0.9
+## The animal decides when the buttons can be used (Animal.can_act()).
 
 var _animal: Animal
 var _meter: TrustMeter
@@ -19,6 +18,7 @@ func _ready() -> void:
 	visible = false
 	Events.encounter_started.connect(_on_encounter_started)
 	Events.encounter_ended.connect(_on_encounter_ended)
+	Events.trust_changed.connect(_on_trust_changed)
 
 
 func _build() -> void:
@@ -60,17 +60,22 @@ func _build() -> void:
 		_buttons.append(button)
 
 
+func _process(_delta: float) -> void:
+	if not visible or not is_instance_valid(_animal):
+		return
+	var locked: bool = not _animal.can_act()
+	for button: ActionButton in _buttons:
+		if button.disabled != locked:
+			button.disabled = locked
+			button.queue_redraw()
+
+
 func _on_encounter_started(animal: Animal) -> void:
 	_animal = animal
+	if _meter_tween:
+		_meter_tween.kill()
 	_meter.value = animal.trust_encounter.trust / TrustEncounter.MAX_TRUST
-	_set_buttons_disabled(false)
-	# If its last reaction was unsure (it may have bolted), keep the hint up.
-	var encounter: TrustEncounter = animal.trust_encounter
-	for button: ActionButton in _buttons:
-		button.hinting = (
-			encounter.last_reaction == TrustEncounter.Reaction.UNSURE
-			and button.action == encounter.preferred
-		)
+	_update_hint()
 	visible = true
 
 
@@ -81,28 +86,25 @@ func _on_encounter_ended(animal: Animal) -> void:
 
 
 func _on_action_pressed(button: ActionButton) -> void:
-	if not is_instance_valid(_animal):
-		return
-	var encounter: TrustEncounter = _animal.trust_encounter
-	var reaction: TrustEncounter.Reaction = _animal.apply_trust_action(button.action)
-	if _animal == null:
-		# It bolted: the encounter is over and the panel is already hidden.
+	if is_instance_valid(_animal) and _animal.can_act():
+		_animal.perform_action(button.action)
+
+
+func _on_trust_changed(animal_uid: String, trust: float) -> void:
+	if not is_instance_valid(_animal) or _animal.uid != animal_uid:
 		return
 	if _meter_tween:
 		_meter_tween.kill()
 	_meter_tween = create_tween()
-	_meter_tween.tween_property(_meter, "value", encounter.trust / TrustEncounter.MAX_TRUST, 0.35)
-	# After an unsure reaction, point at the action this animal likes best.
-	for other: ActionButton in _buttons:
-		other.hinting = (
-			reaction == TrustEncounter.Reaction.UNSURE and other.action == encounter.preferred
-		)
-	_set_buttons_disabled(true)
-	if not encounter.is_full():
-		get_tree().create_timer(REACTION_PAUSE).timeout.connect(_set_buttons_disabled.bind(false))
+	_meter_tween.tween_property(_meter, "value", trust / TrustEncounter.MAX_TRUST, 0.35)
+	_update_hint()
 
 
-func _set_buttons_disabled(value: bool) -> void:
+## After an unsure reaction, ring the action this animal likes best.
+func _update_hint() -> void:
+	var encounter: TrustEncounter = _animal.trust_encounter
 	for button: ActionButton in _buttons:
-		button.disabled = value
-		button.queue_redraw()
+		button.hinting = (
+			encounter.last_reaction == TrustEncounter.Reaction.UNSURE
+			and button.action == encounter.preferred
+		)

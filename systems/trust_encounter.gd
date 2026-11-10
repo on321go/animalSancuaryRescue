@@ -3,14 +3,15 @@ extends RefCounted
 ## Rules for befriending one animal. Pure logic: no nodes, no signals.
 ## Trust only ever goes up. The animal's temperament decides which action
 ## it likes best; repeating an action it is unsure about gives the least.
+## Food is never refused: a treat is always at least liked.
 
 enum Action { WAIT, TREAT, HUM }
 enum Reaction { UNSURE, LIKED, LOVED }
 
 const MAX_TRUST: float = 100.0
-const GAIN_LOVED: float = 34.0
-const GAIN_LIKED: float = 20.0
-const GAIN_UNSURE: float = 8.0
+const GAIN_LOVED: float = 25.0
+const GAIN_LIKED: float = 15.0
+const GAIN_UNSURE: float = 6.0
 
 var trust: float = 0.0
 var preferred: Action
@@ -43,7 +44,7 @@ func apply(action: Action) -> Reaction:
 	if action == preferred:
 		reaction = Reaction.LOVED
 		gain = GAIN_LOVED
-	elif action == _last_action:
+	elif action == _last_action and action != Action.TREAT:
 		reaction = Reaction.UNSURE
 		gain = GAIN_UNSURE
 	_last_action = action
