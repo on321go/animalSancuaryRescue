@@ -44,7 +44,7 @@ enum State { WANDER, ENCOUNTER, FOLLOW, BOLT, HIDDEN, TO_FOOD, EATING, RIDING }
 @export var settle_trust_ratio: float = 0.75
 ## Seconds of nerve at settle_trust_ratio and at full trust.
 @export var settled_nerve_min: float = 4.0
-@export var settled_nerve_max: float = 10.0
+@export var settled_nerve_max: float = 4.0
 ## Seconds before the same action can be used again.
 @export var action_cooldown: float = 10.0
 ## A bush stays still this long after an animal dives in, before it rustles.
@@ -308,6 +308,9 @@ func _after_pop_out() -> void:
 	if bolts_left > 0:
 		bolts_left -= 1
 		bolt()
+	else:
+		# Out in the open it will not hang about: engage it soon or it is gone.
+		_bolt_timer = 1.0 + _nerve_time()
 
 
 # --- Food -------------------------------------------------------------------
@@ -417,6 +420,12 @@ func _process_hidden(delta: float) -> void:
 
 
 func _process_wander(delta: float, moving: bool) -> void:
+	# Its nerve keeps running out even while it watches the player walk over.
+	if _bolt_timer > 0.0:
+		_bolt_timer -= delta
+		if _bolt_timer <= 0.0:
+			bolt()
+			return
 	if _held:
 		return
 	_settle_time -= delta
@@ -434,11 +443,6 @@ func _process_wander(delta: float, moving: bool) -> void:
 	if food:
 		_go_to_food(food)
 		return
-	if _bolt_timer > 0.0:
-		_bolt_timer -= delta
-		if _bolt_timer <= 0.0:
-			bolt()
-			return
 	if moving:
 		return
 	_wait -= delta
