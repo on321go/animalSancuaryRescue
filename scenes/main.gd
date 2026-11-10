@@ -11,6 +11,7 @@ const MEADOW: String = "res://scenes/biomes/meadow.tscn"
 func _ready() -> void:
 	Events.trip_finished.connect(_on_trip_finished)
 	Events.expedition_requested.connect(_on_expedition_requested)
+	Events.morning_started.connect(_on_morning_started)
 	show_world(SANCTUARY)
 
 
@@ -30,6 +31,11 @@ func _on_trip_finished(_rescued: int) -> void:
 		for rider: Animal in wagon.riders:
 			GameState.add_rescued(rider.species)
 	GameState.expeditions += 1
+	show_world.call_deferred(SANCTUARY)
+
+
+## A fresh sanctuary for the new day: needs re-rolled, colours updated.
+func _on_morning_started(_day: int) -> void:
 	show_world.call_deferred(SANCTUARY)
 
 

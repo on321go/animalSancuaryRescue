@@ -1,19 +1,32 @@
 class_name Resident
 extends Interactable
-## A rescued animal living at the sanctuary. It rests in its bed while it
-## heals. Care (needs, feeding, brushing) arrives in M2.3 onward.
+## A rescued animal living at the sanctuary. Each morning it shows one or two
+## needs as picture bubbles. Tapping it walks the player over to meet the
+## next need. A day with every need met counts towards healing; colour comes
+## back as care days add up.
+
+const CARE_SECONDS: float = 1.6
 
 ## The saved record for this animal, owned by GameState.
 var record: Dictionary
-
 var species: SpeciesData
 var visual: Node2D
+## Where it may roam once it is well enough to play (world pixels).
+var roam_rect: Rect2
+
+var _bubbles: Node2D
+var _busy: bool = false
+var _home: Vector2
+var _roam_wait: float = 2.0
+var _time: float = 0.0
 
 
-func setup(animal_record: Dictionary, world_pos: Vector2) -> void:
+func setup(animal_record: Dictionary, world_pos: Vector2, roam: Rect2) -> void:
 	record = animal_record
 	species = GameState.species_by_id(record.species_id)
 	position = world_pos
+	_home = world_pos
+	roam_rect = roam
 
 
 func _ready() -> void:
@@ -22,21 +35,115 @@ func _ready() -> void:
 	add_child(visual)
 	visual.scale = Vector2.ONE * species.visual_scale
 	visual.call(&"set_species", species)
+	_bubbles = Node2D.new()
+	_bubbles.position = Vector2(0, -78.0 * species.visual_scale - 30.0)
+	_bubbles.z_index = 5
+	_bubbles.draw.connect(_draw_bubbles)
+	add_child(_bubbles)
 	refresh()
 
 
-## Match the look to the record: colour returns as care days are completed.
+func progress() -> float:
+	return CareSystem.progress(record, species.care_days)
+
+
+func is_playful() -> bool:
+	return progress() >= 0.66
+
+
+## Match the look to the record.
 func refresh() -> void:
-	var progress: float = float(record.care_days_done) / float(species.care_days)
-	visual.call(&"set_healing", progress)
-	visual.call(&"play", &"sleep" if progress < 0.34 else &"idle")
+	visual.call(&"set_healing", progress())
+	visual.call(&"play", _resting_animation())
+	_bubbles.queue_redraw()
 
 
-func _on_interact(_by: Player) -> void:
-	# A friendly hello for now.
+func _resting_animation() -> StringName:
+	return &"sleep" if progress() < 0.34 else &"idle"
+
+
+func _on_interact(by: Player) -> void:
+	if _busy:
+		return
+	if record.needs_today.is_empty():
+		# Nothing needed: a friendly hello.
+		_emote(Emote.Kind.HEART)
+		visual.call(&"play", &"happy")
+		get_tree().create_timer(0.9).timeout.connect(refresh)
+		return
+	_busy = true
+	var need: String = record.needs_today[0]
+	match need:
+		"hungry":
+			by.show_action(TrustEncounter.Action.TREAT, position)
+			visual.call(&"play", &"eat")
+		_:
+			# Lonely: sit together for a moment.
+			by.show_action(TrustEncounter.Action.WAIT, position)
+			visual.call(&"play", &"happy")
+	if visual.has_method(&"face"):
+		visual.call(&"face", by.position.x - position.x)
+	get_tree().create_timer(CARE_SECONDS).timeout.connect(_finish_care.bind(need, by))
+
+
+func _finish_care(need: String, by: Player) -> void:
+	_busy = false
+	CareSystem.clear_need(record, need)
+	Events.need_met.emit(record.uid, StringName(need))
+	_emote(Emote.Kind.BIG_HEART if record.needs_today.is_empty() else Emote.Kind.HEART)
+	if is_instance_valid(by):
+		by.clear_action()
+	refresh()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if not record.needs_today.is_empty() or record.status == "ready":
+		_bubbles.queue_redraw()
+	if _busy or not is_playful():
+		return
+	# Well enough to potter about the pen.
+	_roam_wait -= delta
+	if _roam_wait <= 0.0:
+		_roam_wait = randf_range(2.5, 5.0)
+		var target: Vector2 = Vector2(
+			randf_range(roam_rect.position.x + 24.0, roam_rect.end.x - 24.0),
+			randf_range(roam_rect.position.y + 40.0, roam_rect.end.y - 16.0)
+		)
+		if visual.has_method(&"face"):
+			visual.call(&"face", target.x - position.x)
+		visual.call(&"play", &"hop")
+		var tween: Tween = create_tween()
+		tween.tween_property(self, "position", target, position.distance_to(target) / 80.0)
+		tween.tween_callback(func() -> void: visual.call(&"play", _resting_animation()))
+
+
+func _emote(kind: Emote.Kind) -> void:
 	var emote: Emote = Emote.new()
-	emote.kind = Emote.Kind.HEART
-	emote.position = Vector2(4, -78.0 * species.visual_scale - 32.0)
+	emote.kind = kind
+	emote.position = Vector2(4, -78.0 * species.visual_scale - 62.0)
 	add_child(emote)
-	visual.call(&"play", &"happy")
-	get_tree().create_timer(0.9).timeout.connect(refresh)
+
+
+## Picture bubbles: one per unmet need, or a sparkling heart when ready.
+func _draw_bubbles() -> void:
+	var needs: Array = record.needs_today
+	var bob: float = sin(_time * 3.0) * 2.0
+	if record.status == "ready":
+		Emote.draw_heart(_bubbles, Vector2(0, bob - 4.0), 20.0, Color("ff6f8f"))
+		for i: int in 4:
+			var angle: float = _time * 1.5 + TAU * i / 4.0
+			var spark: Vector2 = Vector2(0, bob - 6.0) + Vector2.RIGHT.rotated(angle) * 24.0
+			_bubbles.draw_circle(spark, 2.5 + sin(_time * 6.0 + i) * 1.2, Color("ffe27a"))
+		return
+	for i: int in needs.size():
+		var center: Vector2 = Vector2((i - (needs.size() - 1) / 2.0) * 44.0, bob)
+		_bubbles.draw_circle(center + Vector2(0, 2), 20.0, Color(0, 0, 0, 0.12))
+		_bubbles.draw_circle(center, 20.0, Color(1, 1, 1, 0.97))
+		_bubbles.draw_colored_polygon(
+			PackedVector2Array(
+				[center + Vector2(-6, 17), center + Vector2(6, 17), center + Vector2(0, 28)]
+			),
+			Color(1, 1, 1, 0.97)
+		)
+		NeedIcons.draw(_bubbles, needs[i], center)

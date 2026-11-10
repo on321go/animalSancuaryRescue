@@ -1,6 +1,6 @@
 class_name IconButton
 extends BaseButton
-## Big round picture button. Icons: "home", "tree".
+## Big round picture button. Icons: "home", "tree", "moon", "sun", "back".
 
 var icon: StringName = &"home"
 
@@ -18,10 +18,17 @@ func _draw() -> void:
 	if pressed_now:
 		center += Vector2(0, 3)
 	draw_circle(center, radius, Color("ffe2a8") if pressed_now else Color("fff7e8"))
-	if icon == &"home":
-		draw_house(self, center, 1.0)
-	else:
-		draw_tree(self, center, 1.0)
+	match icon:
+		&"home":
+			draw_house(self, center, 1.0)
+		&"moon":
+			draw_moon(self, center, 1.0)
+		&"sun":
+			draw_sun(self, center, 1.0)
+		&"back":
+			draw_back(self, center, 1.0)
+		_:
+			draw_tree(self, center, 1.0)
 
 
 static func draw_house(canvas: CanvasItem, center: Vector2, scale_by: float) -> void:
@@ -42,3 +49,32 @@ static func draw_tree(canvas: CanvasItem, center: Vector2, scale_by: float) -> v
 	canvas.draw_circle(center + Vector2(-14, -4) * s, 18.0 * s, Color("3f8f4a"))
 	canvas.draw_circle(center + Vector2(14, -4) * s, 18.0 * s, Color("3f8f4a"))
 	canvas.draw_circle(center + Vector2(0, -20) * s, 22.0 * s, Color("4fa35a"))
+
+
+static func draw_moon(canvas: CanvasItem, center: Vector2, scale_by: float) -> void:
+	var s: float = scale_by
+	# A crescent as a filled polygon: outer arc, then the inner arc back.
+	var points: PackedVector2Array = PackedVector2Array()
+	for i: int in 25:
+		var a: float = lerpf(-PI * 0.5, PI * 0.5, i / 24.0) + PI
+		points.append(center + Vector2(cos(a), sin(a)) * 30.0 * s + Vector2(8, 0) * s)
+	for i: int in 25:
+		var a: float = lerpf(PI * 0.5, -PI * 0.5, i / 24.0) + PI
+		points.append(center + Vector2(cos(a) * 14.0, sin(a) * 30.0) * s + Vector2(8, 0) * s)
+	canvas.draw_colored_polygon(points, Color("f2c14a"))
+
+
+static func draw_sun(canvas: CanvasItem, center: Vector2, scale_by: float) -> void:
+	var s: float = scale_by
+	for i: int in 10:
+		var ray: Vector2 = Vector2.RIGHT.rotated(TAU * i / 10.0)
+		canvas.draw_line(center + ray * 26.0 * s, center + ray * 38.0 * s, Color("ffd23f"), 5.0 * s, true)
+	canvas.draw_circle(center, 20.0 * s, Color("ffd23f"))
+
+
+static func draw_back(canvas: CanvasItem, center: Vector2, scale_by: float) -> void:
+	var s: float = scale_by
+	var ink: Color = Color("5a4a42")
+	canvas.draw_line(center + Vector2(22, 0) * s, center + Vector2(-20, 0) * s, ink, 8.0 * s, true)
+	canvas.draw_line(center + Vector2(-20, 0) * s, center + Vector2(-2, -18) * s, ink, 8.0 * s, true)
+	canvas.draw_line(center + Vector2(-20, 0) * s, center + Vector2(-2, 18) * s, ink, 8.0 * s, true)

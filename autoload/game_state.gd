@@ -14,6 +14,11 @@ var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
 
 var _next_animal_number: int = 1
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
 
 
 ## Add a newly rescued animal. Returns its uid.
@@ -27,7 +32,8 @@ func add_rescued(species: SpeciesData) -> String:
 		"traits": [],
 		"revealed": [],
 		"care_days_done": 0,
-		"needs_today": [],
+		# A newcomer has needs straight away, so there is care to give on day one.
+		"needs_today": CareSystem.roll_needs(_rng),
 		"status": "healing",
 		"adopter_id": "",
 		"rescued_on_day": day,

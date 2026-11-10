@@ -17,6 +17,12 @@ func _ready() -> void:
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
 			grid.set_point_solid(Vector2i(x, y), true)
 	_place_residents()
+	# The way to bed: the cottage door.
+	var door: BedDoor = BedDoor.new()
+	door.position = Vector2(
+		(cottage_rect.position.x + cottage_rect.size.x / 2.0) * CELL, cottage_rect.end.y * CELL + 6.0
+	)
+	entities.add_child(door)
 
 
 func pen_capacity() -> int:
@@ -26,11 +32,15 @@ func pen_capacity() -> int:
 func _place_residents() -> void:
 	var spots: Array[Vector2i] = bed_cells + overflow_cells
 	var index: int = 0
-	for animal_record: Dictionary in GameState.animals_with_status(&"healing"):
+	var roam: Rect2 = Rect2(pen_rect.position * CELL, pen_rect.size * CELL)
+	# In rescue order, so every animal keeps the same bed from day to day.
+	for animal_record: Dictionary in GameState.animals.values():
+		if animal_record.status != "healing" and animal_record.status != "ready":
+			continue
 		if index >= spots.size():
 			break
 		var resident: Resident = Resident.new()
-		resident.setup(animal_record, cell_to_world(spots[index]) + Vector2(0, 10))
+		resident.setup(animal_record, cell_to_world(spots[index]) + Vector2(0, 10), roam)
 		entities.add_child(resident)
 		index += 1
 

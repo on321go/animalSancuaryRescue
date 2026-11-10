@@ -11,7 +11,9 @@ signal trip_end_requested
 signal trip_finished(rescued: int)
 signal animal_rescued(animal_uid: String)
 signal need_met(animal_uid: String, need: StringName)
+signal sleep_requested
 signal day_ended(day: int)
+signal morning_started(day: int)
 signal healing_advanced(animal_uid: String, progress: float)
 signal animal_ready(animal_uid: String)
 signal adoption_completed(animal_uid: String, adopter_id: StringName, grade: int)
