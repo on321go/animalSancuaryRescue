@@ -124,6 +124,14 @@ func approach_cell(target_world: Vector2, from_world: Vector2) -> Vector2i:
 	return best
 
 
+## A walkable cell a set number of cells from a target, on the walker's side of it.
+func standoff_cell(target_world: Vector2, from_world: Vector2, cells: int) -> Vector2i:
+	var direction: Vector2 = from_world - target_world
+	if direction.length() < 1.0:
+		direction = Vector2.LEFT
+	return nearest_walkable(world_to_cell(target_world + direction.normalized() * cells * CELL))
+
+
 func _place_clue(rng: RandomNumberGenerator) -> void:
 	if clue_scene == null or species_pool.is_empty():
 		return

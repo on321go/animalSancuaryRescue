@@ -29,6 +29,11 @@ func is_hit(world_pos: Vector2) -> bool:
 	return (global_position + pick_offset).distance_to(world_pos) <= pick_radius
 
 
+## How many cells away the player stops before interacting. 1 = right next to it.
+func standoff_cells() -> int:
+	return 1
+
+
 ## The player has started walking over.
 func on_targeted() -> void:
 	pass

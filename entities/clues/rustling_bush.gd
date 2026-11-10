@@ -47,7 +47,10 @@ func reveal() -> void:
 	var animal: Animal = animal_scene.instantiate()
 	animal.species = species
 	_biome.entities.add_child(animal)
-	animal.setup(_biome, _biome.approach_cell(position, _biome.player.position))
+	# Skittish: it bolts out of the far side of the bush, away from the player.
+	var away: Vector2 = (position - _biome.player.position).normalized()
+	var landing: Vector2 = position + away * Biome.CELL * 2.0
+	animal.setup(_biome, _biome.nearest_walkable(_biome.world_to_cell(landing)))
 	animal.pop_out_from(position + Vector2(0, -10))
 	revealed.emit(animal)
 	Events.animal_found.emit(species.id)

@@ -77,9 +77,35 @@ func approach(target: Interactable) -> void:
 	_target = target
 	target.highlighted = true
 	target.on_targeted()
-	var cell: Vector2i = _biome.approach_cell(target.global_position, position)
+	var cells: int = target.standoff_cells()
+	var cell: Vector2i
+	if cells <= 1:
+		cell = _biome.approach_cell(target.global_position, position)
+	elif position.distance_to(target.global_position) <= cells * Biome.CELL + 8.0:
+		# Already at a respectful distance: stay put.
+		cell = _biome.world_to_cell(position)
+	else:
+		cell = _biome.standoff_cell(target.global_position, position, cells)
 	_path = _biome.find_path(position, _biome.cell_to_world(cell))
 	_path_index = 0
+
+
+## Show what the player is doing in a trust encounter, facing the animal.
+func show_action(action: TrustEncounter.Action, toward: Vector2) -> void:
+	stop()
+	_steering = false
+	visual.face(toward.x - position.x)
+	match action:
+		TrustEncounter.Action.WAIT:
+			visual.play_pose(&"sit")
+		TrustEncounter.Action.TREAT:
+			visual.play_pose(&"offer")
+		TrustEncounter.Action.HUM:
+			visual.play_pose(&"hum")
+
+
+func clear_action() -> void:
+	visual.play_pose(&"")
 
 
 func stop() -> void:

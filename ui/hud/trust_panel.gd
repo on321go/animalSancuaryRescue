@@ -4,7 +4,7 @@ extends Control
 ## Shown while the player is next to an animal they are befriending.
 ## Tapping the world outside the panel walks away, which ends the encounter.
 
-const REACTION_PAUSE: float = 0.55
+const REACTION_PAUSE: float = 0.9
 
 var _animal: Animal
 var _meter: TrustMeter
