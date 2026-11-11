@@ -496,6 +496,10 @@ func _follow_to(target_world: Vector2) -> bool:
 		return true
 	_go(_biome.approach_cell(target_world, position), follow_speed)
 	if _path.is_empty():
+		# The nearest spot beside it may be a walled-in corner. Aim for the
+		# target itself instead.
+		_go(_biome.nearest_walkable(target_cell), follow_speed)
+	if _path.is_empty():
 		_follow_cell = Vector2i(-1, -1)
 		return false
 	_follow_cell = target_cell
