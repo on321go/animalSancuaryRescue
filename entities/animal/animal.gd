@@ -116,6 +116,12 @@ func setup(biome: Biome, home_cell: Vector2i) -> void:
 	position = biome.cell_to_world(home_cell)
 
 
+## Moved along with the player by a fast-travel sign.
+func teleport(world_pos: Vector2) -> void:
+	_stop()
+	position = world_pos
+
+
 # --- What the player can do to it ------------------------------------------
 
 

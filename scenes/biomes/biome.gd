@@ -46,19 +46,29 @@ func _ready() -> void:
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	# A different layout each expedition, but the same one every time for a given trip.
-	rng.seed = layout_seed + GameState.expeditions * 7919
+	rng.seed = layout_seed
 	if signpost:
 		var sign_cell: Vector2i = world_to_cell(signpost.position)
 		grid.set_point_solid(sign_cell, true)
 		signpost.position = cell_to_world(sign_cell) + Vector2(0, CELL * 0.3)
-	_scatter_obstacles(rng)
-	_place_clue(rng)
-	_place_berry_bushes(rng)
+	_build(rng)
 	player.setup(self)
 	if wagon:
 		wagon.add_to_group(&"wagon")
 		wagon.position = cell_to_world(nearest_walkable(world_to_cell(wagon.position)))
+
+
+## Fill the map: obstacles, hidden animals, berries. Maps with their own
+## geography override this.
+func _build(rng: RandomNumberGenerator) -> void:
+	_scatter_obstacles(rng)
+	_place_clue(rng)
+	_place_berry_bushes(rng)
+
+
+## Whether the wild-animal actions make sense where the player is standing.
+func actions_allowed_at(_world_pos: Vector2) -> bool:
+	return allow_actions
 
 
 func _draw() -> void:

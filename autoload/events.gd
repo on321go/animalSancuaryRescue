@@ -8,8 +8,7 @@ signal trust_changed(animal_uid: String, trust: float)
 signal trust_filled(animal_uid: String)
 signal animal_card_requested(animal_uid: String)
 signal expedition_requested
-signal town_requested
-signal home_requested
+signal fast_travel_requested(destination: StringName)
 signal board_requested
 signal mailbox_opened
 signal adopter_visited(adopter_id: StringName)

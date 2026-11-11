@@ -1,69 +1,72 @@
 class_name Town
-extends Biome
-## The town: three houses with yards, and an adopter outside each. Animals
-## that came along in the wagon wait in it; adopted ones live in the yards.
+extends Node2D
+## The town: one part of the island. House lots along two streets, with an
+## adopter outside the ones that are lived in, and the lighthouse out on the
+## point. Adopted animals live in their family's yard. Cells are map cells.
 
-## Top-left cell of each house, in the order of GameState.ADOPTER_IDS.
-@export var house_cells: Array[Vector2i] = [Vector2i(1, 1), Vector2i(8, 1), Vector2i(15, 1)]
+## Top-left cell of each adopter's house, in the order of GameState.ADOPTER_IDS.
+@export var house_cells: Array[Vector2i] = [Vector2i(73, 22), Vector2i(79, 22), Vector2i(92, 9)]
+## Lots with a house but nobody adopting yet: townsfolk to come.
+@export var empty_lots: Array[Vector2i] = [
+	Vector2i(85, 22), Vector2i(73, 30), Vector2i(79, 30), Vector2i(85, 30),
+]
 @export var house_size: Vector2i = Vector2i(4, 3)
 ## Rows of yard below each house.
 @export var yard_rows: int = 3
-@export var board_cell: Vector2i = Vector2i(17, 10)
+@export var board_cell: Vector2i = Vector2i(72, 35)
+@export var home_sign_cell: Vector2i = Vector2i(70, 35)
+## The built-up part, for hiding the wild-animal actions.
+@export var streets_rect: Rect2i = Rect2i(72, 21, 18, 18)
 
+var _biome: Biome
 var _adopters: Dictionary[String, AdopterData] = {}
 
 
-func _ready() -> void:
-	super._ready()
+func setup(biome: Biome) -> void:
+	_biome = biome
 	var ids: Array[String] = GameState.ADOPTER_IDS
 	for i: int in mini(ids.size(), house_cells.size()):
 		var adopter: AdopterData = GameState.adopter_by_id(ids[i])
 		_adopters[ids[i]] = adopter
-		var house: Rect2i = Rect2i(house_cells[i], house_size)
-		for y: int in range(house.position.y, house.end.y):
-			for x: int in range(house.position.x, house.end.x):
-				grid.set_point_solid(Vector2i(x, y), true)
+		_block_house(house_cells[i])
 		# The adopter waits at the front of the yard.
-		var spot: Vector2i = Vector2i(house.position.x + house.size.x / 2, house.end.y + yard_rows)
-		grid.set_point_solid(spot, true)
+		var spot: Vector2i = house_cells[i] + Vector2i(house_size.x / 2, house_size.y + yard_rows)
+		biome.grid.set_point_solid(spot, true)
 		var person: Adopter = Adopter.new()
-		person.setup(adopter, cell_to_world(spot) + Vector2(0, CELL * 0.3))
-		entities.add_child(person)
-	grid.set_point_solid(board_cell, true)
-	var board: NoticeBoard = NoticeBoard.new()
-	board.position = cell_to_world(board_cell) + Vector2(0, CELL * 0.3)
-	entities.add_child(board)
+		person.setup(adopter, biome.cell_to_world(spot) + Vector2(0, Biome.CELL * 0.3))
+		biome.entities.add_child(person)
+	for lot: Vector2i in empty_lots:
+		_block_house(lot)
+	_stand(NoticeBoard.new(), board_cell)
+	var home_sign: Signpost = Signpost.new()
+	home_sign.destination = &"home"
+	_stand(home_sign, home_sign_cell)
 	for record: Dictionary in GameState.animals_with_status(&"adopted"):
 		_add_yard_pet(record)
-	_seat_travellers()
 	Events.adoption_completed.connect(_on_adoption_completed)
 
 
-## Everyone who rode along sits in the wagon until they find a home.
-func _seat_travellers() -> void:
-	if wagon == null:
-		return
-	for uid: String in GameState.travelling:
-		var record: Dictionary = GameState.animals[uid]
-		var species: SpeciesData = GameState.species_by_id(record.species_id)
-		var visual: Node2D = species.visual_scene.instantiate()
-		visual.name = "Traveller_" + uid
-		visual.scale = Vector2.ONE * species.visual_scale
-		entities.add_child(visual)
-		visual.global_position = wagon.global_position
-		visual.call(&"set_species", species)
-		GameState.dress(visual, record)
-		visual.call(&"set_healing", 1.0)
-		visual.call(&"play", &"idle")
-		wagon.seat(visual, false)
+func contains(world_pos: Vector2) -> bool:
+	if Rect2(streets_rect.position * Biome.CELL, streets_rect.size * Biome.CELL).has_point(world_pos):
+		return true
+	# The lighthouse and its yard.
+	var lot: Rect2i = Rect2i(house_cells[house_cells.size() - 1], house_size + Vector2i(0, yard_rows + 1))
+	return Rect2(lot.position * Biome.CELL, lot.size * Biome.CELL).has_point(world_pos)
+
+
+func _block_house(cell: Vector2i) -> void:
+	for y: int in range(cell.y, cell.y + house_size.y):
+		for x: int in range(cell.x, cell.x + house_size.x):
+			_biome.grid.set_point_solid(Vector2i(x, y), true)
+
+
+func _stand(prop: Node2D, cell: Vector2i) -> void:
+	_biome.grid.set_point_solid(cell, true)
+	prop.position = _biome.cell_to_world(cell) + Vector2(0, Biome.CELL * 0.3)
+	_biome.entities.add_child(prop)
 
 
 func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade: int) -> void:
-	if wagon:
-		var traveller: Node2D = wagon.get_node_or_null("Traveller_" + animal_uid)
-		if traveller:
-			wagon.unseat(traveller)
-			traveller.queue_free()
 	_add_yard_pet(GameState.animals[animal_uid])
 
 
@@ -73,11 +76,11 @@ func _add_yard_pet(record: Dictionary) -> void:
 		return
 	# Count who already lives there, to find the next free patch of grass.
 	var living_here: int = 0
-	for node: Node in entities.get_children():
-		var pet: YardPet = node as YardPet
-		if pet and pet.record.adopter_id == record.adopter_id:
+	for node: Node in _biome.entities.get_children():
+		var other: YardPet = node as YardPet
+		if other and other.record.adopter_id == record.adopter_id:
 			living_here += 1
-	var yard: Rect2 = _yard_rect(index)
+	var yard: Rect2 = _yard_rect(house_cells[index])
 	var columns: int = 4
 	var slot: Vector2 = Vector2(
 		(living_here % columns + 0.5) / columns + (0.08 if (living_here / columns) % 2 == 1 else 0.0),
@@ -85,68 +88,68 @@ func _add_yard_pet(record: Dictionary) -> void:
 	)
 	var pet: YardPet = YardPet.new()
 	pet.setup(record, yard.position + yard.size * slot)
-	entities.add_child(pet)
+	_biome.entities.add_child(pet)
 
 
-func _yard_rect(index: int) -> Rect2:
-	var cell: Vector2i = house_cells[index] + Vector2i(0, house_size.y)
-	return Rect2(Vector2(cell * CELL), Vector2(house_size.x, yard_rows - 0.4) * CELL)
+func _yard_rect(house_cell: Vector2i) -> Rect2:
+	var cell: Vector2i = house_cell + Vector2i(0, house_size.y)
+	return Rect2(Vector2(cell * Biome.CELL), Vector2(house_size.x, yard_rows - 0.4) * Biome.CELL)
 
 
 func _draw() -> void:
-	super._draw()
-	# A lane running past the yards.
-	var lane_y: float = (house_cells[0].y + house_size.y + yard_rows + 1) * CELL
-	draw_rect(Rect2(0, lane_y, size_cells.x * CELL, CELL * 1.5), Color("e3d3a6"))
 	var ids: Array[String] = GameState.ADOPTER_IDS
 	for i: int in mini(ids.size(), house_cells.size()):
 		var adopter: AdopterData = _adopters.get(ids[i]) as AdopterData
 		if adopter == null:
 			continue
-		var yard: Rect2 = _yard_rect(i)
-		draw_rect(yard, Color("a9db7c"))
-		var post: Color = Color("f4efe4")
-		var gate_x: float = yard.position.x + yard.size.x / 2.0
-		for x: float in range(int(yard.position.x), int(yard.end.x) + 1, 32):
-			if absf(x - gate_x) > 40.0:
-				draw_rect(Rect2(x - 3, yard.end.y - 16, 6, 18), post)
-		for y: float in range(int(yard.position.y), int(yard.end.y) + 1, 32):
-			draw_rect(Rect2(yard.position.x - 3, y - 16, 6, 18), post)
-			draw_rect(Rect2(yard.end.x - 3, y - 16, 6, 18), post)
-		draw_rect(Rect2(yard.position.x, yard.end.y - 10, yard.size.x / 2.0 - 40.0, 4), post)
-		draw_rect(Rect2(gate_x + 40.0, yard.end.y - 10, yard.size.x / 2.0 - 40.0, 4), post)
-		_draw_house(Rect2(Vector2(house_cells[i] * CELL), Vector2(house_size * CELL)), adopter)
-
-
-func _draw_house(house: Rect2, adopter: AdopterData) -> void:
-	var mid: float = house.position.x + house.size.x / 2.0
-	if adopter.id == &"keeper":
-		# A striped lighthouse.
-		var tower: Rect2 = Rect2(mid - 46, house.position.y - 40, 92, house.size.y + 34)
-		draw_rect(tower, adopter.house_color)
-		for band: int in 3:
-			draw_rect(Rect2(tower.position.x, tower.position.y + 30 + band * 64, tower.size.x, 28), adopter.roof_color)
-		draw_rect(Rect2(mid - 54, tower.position.y - 8, 108, 12), Color("47606a"))
-		draw_rect(Rect2(mid - 30, tower.position.y - 40, 60, 34), Color("ffe27a"))
-		draw_colored_polygon(
-			PackedVector2Array([
-				Vector2(mid - 40, tower.position.y - 40), Vector2(mid, tower.position.y - 72),
-				Vector2(mid + 40, tower.position.y - 40),
-			]),
-			adopter.roof_color
+		_draw_yard(house_cells[i], Color("a9db7c"))
+		var house: Rect2 = Rect2(Vector2(house_cells[i] * Biome.CELL), Vector2(house_size * Biome.CELL))
+		if adopter.id == &"keeper":
+			_draw_lighthouse(house, adopter)
+		else:
+			_draw_house(house, adopter.house_color, adopter.roof_color)
+			_draw_emblem(house, adopter)
+	# Homes waiting for townsfolk: quieter colours, an empty yard.
+	var walls: Array[Color] = [Color("e9e4d8"), Color("e3e8ee"), Color("ece2e2"), Color("e2eadf")]
+	var roofs: Array[Color] = [Color("a89a8c"), Color("8f9bb0"), Color("b39a9a"), Color("93a890")]
+	for i: int in empty_lots.size():
+		_draw_yard(empty_lots[i], Color("b4dc92"))
+		_draw_house(
+			Rect2(Vector2(empty_lots[i] * Biome.CELL), Vector2(house_size * Biome.CELL)),
+			walls[i % walls.size()], roofs[i % roofs.size()]
 		)
-		draw_rect(Rect2(mid - 16, tower.end.y - 50, 32, 50), Color("8a5a34"))
-		return
-	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 76)), adopter.house_color)
+
+
+func _draw_yard(house_cell: Vector2i, grass: Color) -> void:
+	var yard: Rect2 = _yard_rect(house_cell)
+	draw_rect(yard, grass)
+	var post: Color = Color("f4efe4")
+	var gate_x: float = yard.position.x + yard.size.x / 2.0
+	for x: float in range(int(yard.position.x), int(yard.end.x) + 1, 32):
+		if absf(x - gate_x) > 40.0:
+			draw_rect(Rect2(x - 3, yard.end.y - 16, 6, 18), post)
+	for y: float in range(int(yard.position.y), int(yard.end.y) + 1, 32):
+		draw_rect(Rect2(yard.position.x - 3, y - 16, 6, 18), post)
+		draw_rect(Rect2(yard.end.x - 3, y - 16, 6, 18), post)
+	draw_rect(Rect2(yard.position.x, yard.end.y - 10, yard.size.x / 2.0 - 40.0, 4), post)
+	draw_rect(Rect2(gate_x + 40.0, yard.end.y - 10, yard.size.x / 2.0 - 40.0, 4), post)
+
+
+func _draw_house(house: Rect2, wall: Color, roof: Color) -> void:
+	var mid: float = house.position.x + house.size.x / 2.0
+	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 76)), wall)
 	draw_colored_polygon(
 		PackedVector2Array([
 			house.position + Vector2(-8, 76), Vector2(mid, house.position.y),
 			house.position + Vector2(house.size.x + 8, 76),
 		]),
-		adopter.roof_color
+		roof
 	)
 	draw_rect(Rect2(mid - 18, house.end.y - 60, 36, 54), Color("8a5a34"))
 	draw_rect(Rect2(house.position + Vector2(34, 96), Vector2(40, 34)), Color("bfe3f0"))
+
+
+func _draw_emblem(house: Rect2, adopter: AdopterData) -> void:
 	var sign_at: Vector2 = Vector2(house.end.x - 54, house.position.y + 112)
 	draw_circle(sign_at, 22.0, Color("fffaf0"))
 	if adopter.id == &"baker":
@@ -161,3 +164,22 @@ func _draw_house(house: Rect2, adopter: AdopterData) -> void:
 		for p: int in 6:
 			draw_circle(sign_at + Vector2.RIGHT.rotated(TAU * p / 6.0) * 9.0, 6.5, Color("ff8fb0"))
 		draw_circle(sign_at, 6.0, Color("ffd23f"))
+
+
+## A striped lighthouse.
+func _draw_lighthouse(house: Rect2, adopter: AdopterData) -> void:
+	var mid: float = house.position.x + house.size.x / 2.0
+	var tower: Rect2 = Rect2(mid - 46, house.position.y - 40, 92, house.size.y + 34)
+	draw_rect(tower, adopter.house_color)
+	for band: int in 3:
+		draw_rect(Rect2(tower.position.x, tower.position.y + 30 + band * 64, tower.size.x, 28), adopter.roof_color)
+	draw_rect(Rect2(mid - 54, tower.position.y - 8, 108, 12), Color("47606a"))
+	draw_rect(Rect2(mid - 30, tower.position.y - 40, 60, 34), Color("ffe27a"))
+	draw_colored_polygon(
+		PackedVector2Array([
+			Vector2(mid - 40, tower.position.y - 40), Vector2(mid, tower.position.y - 72),
+			Vector2(mid + 40, tower.position.y - 40),
+		]),
+		adopter.roof_color
+	)
+	draw_rect(Rect2(mid - 16, tower.end.y - 50, 32, 50), Color("8a5a34"))

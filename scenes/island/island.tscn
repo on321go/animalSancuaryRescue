@@ -1,25 +1,25 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=11 format=3]
 
-[ext_resource type="Script" path="res://scenes/biomes/biome.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/island/island.gd" id="1"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://entities/props/obstacle.tscn" id="3"]
 [ext_resource type="Script" path="res://entities/props/tap_marker.gd" id="4"]
-
 [ext_resource type="PackedScene" path="res://entities/clues/rustling_bush.tscn" id="5"]
 [ext_resource type="Resource" path="res://data/species/bunny.tres" id="6"]
+[ext_resource type="Script" path="res://data/species_data.gd" id="7"]
+[ext_resource type="Script" path="res://entities/wagon/wagon.gd" id="8"]
 [ext_resource type="Resource" path="res://data/species/kitten.tres" id="10"]
 [ext_resource type="Resource" path="res://data/species/duckling.tres" id="11"]
-[ext_resource type="Script" path="res://data/species_data.gd" id="7"]
 
-[ext_resource type="Script" path="res://entities/wagon/wagon.gd" id="8"]
-[ext_resource type="Script" path="res://entities/props/signpost.gd" id="9"]
-
-[node name="Meadow" type="Node2D"]
+[node name="Island" type="Node2D"]
 script = ExtResource("1")
+size_cells = Vector2i(104, 66)
 obstacle_scene = ExtResource("3")
 clue_scene = ExtResource("5")
 species_pool = Array[ExtResource("7")]([ExtResource("6"), ExtResource("10"), ExtResource("11")])
-berry_bush_count = 4
+animals_per_trip = 4
+clue_spacing_cells = 10
+berry_bush_count = 10
 
 [node name="TapMarker" type="Node2D" parent="."]
 script = ExtResource("4")
@@ -28,12 +28,8 @@ script = ExtResource("4")
 y_sort_enabled = true
 
 [node name="Player" parent="Entities" instance=ExtResource("2")]
-position = Vector2(224, 544)
+position = Vector2(3872, 2272)
 
 [node name="Wagon" type="Node2D" parent="Entities"]
-position = Vector2(224, 672)
+position = Vector2(4128, 2336)
 script = ExtResource("8")
-
-[node name="Signpost" type="Node2D" parent="Entities"]
-position = Vector2(96, 544)
-script = ExtResource("9")

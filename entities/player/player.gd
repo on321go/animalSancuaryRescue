@@ -164,7 +164,7 @@ func target_animal() -> Animal:
 
 ## False in places with nothing wild to befriend, such as the sanctuary.
 func actions_allowed() -> bool:
-	return _biome != null and _biome.allow_actions
+	return _biome != null and _biome.actions_allowed_at(position)
 
 
 ## True when this action's button should be live.

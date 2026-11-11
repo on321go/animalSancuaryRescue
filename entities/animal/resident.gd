@@ -48,6 +48,7 @@ func _ready() -> void:
 	_bubbles.draw.connect(_draw_bubbles)
 	add_child(_bubbles)
 	Events.brush_finished.connect(_on_brush_finished)
+	Events.adoption_completed.connect(_on_adoption_completed)
 	_rng.randomize()
 	refresh()
 
@@ -77,7 +78,11 @@ func _on_interact(by: Player) -> void:
 	if record.status == "ready":
 		by.reach(global_position, 0.5)
 		if _riding:
-			_hop_out()
+			# Only gets out at home; anywhere else it stays put for the ride.
+			if global_position.distance_to(_home) < Biome.CELL * 14.0:
+				_hop_out()
+			else:
+				_emote(Emote.Kind.HEART)
 			return
 		var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
 		if wagon and wagon.is_parked() and wagon.has_free_seat():
@@ -152,6 +157,23 @@ func _hop_out() -> void:
 	_yard.add_child(self)
 	global_position = from
 	_go_home()
+
+
+## A newcomer: start where it got out of the wagon and hop to its bed.
+func arrive_from(world_pos: Vector2) -> void:
+	position = world_pos
+	_go_home()
+	_emote(Emote.Kind.BIG_HEART)
+
+
+## Adopted: it lives in town now, so it leaves the wagon and the sanctuary.
+func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade: int) -> void:
+	if animal_uid != record.uid:
+		return
+	var wagon: Wagon = get_parent() as Wagon
+	if wagon:
+		wagon.unseat(self)
+	queue_free()
 
 
 func _go_home() -> void:

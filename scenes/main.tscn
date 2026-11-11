@@ -1,10 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1"]
 
 [ext_resource type="Script" path="res://ui/hud/action_bar.gd" id="3"]
-
-[ext_resource type="Script" path="res://ui/hud/trip_summary.gd" id="4"]
 
 [ext_resource type="Script" path="res://ui/journal/sleep_card.gd" id="5"]
 
@@ -26,15 +24,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3")
-
-[node name="TripSummary" type="Control" parent="HUD"]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("4")
 
 [node name="SleepCard" type="Control" parent="HUD"]
 layout_mode = 3
