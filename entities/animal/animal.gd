@@ -77,6 +77,9 @@ var _bush: Obstacle
 var _bolt_count: int = 0
 var _settle_time: float = 0.0
 var _follow_timer: float = 0.0
+## The cell of whatever it is following (wagon or player) when its current
+## route was worked out.
+var _follow_cell: Vector2i = Vector2i(-1, -1)
 ## Counts down to the next bolt while it is out in the open.
 var _bolt_timer: float = 0.0
 var _rustle_delay: float = 0.0
@@ -470,12 +473,33 @@ func _process_follow(delta: float) -> void:
 		if to_wagon <= Biome.CELL * 1.7:
 			_board(wagon)
 			return
-		if to_wagon <= board_range_cells * Biome.CELL:
-			_go(_biome.approach_cell(wagon.position, position), follow_speed)
-			return
+		# Once it has set off for the wagon it keeps going, even if the way
+		# round takes it out of range for a moment. Otherwise it would turn
+		# back for the player, come into range again, and dither for ever.
+		var on_its_way: bool = (
+			_follow_cell == _biome.world_to_cell(wagon.position) and _path_index < _path.size()
+		)
+		if on_its_way or to_wagon <= board_range_cells * Biome.CELL:
+			if _follow_to(wagon.position):
+				return
 	var player_pos: Vector2 = _biome.player.position
 	if position.distance_to(player_pos) > Biome.CELL * 1.6:
-		_go(_biome.approach_cell(player_pos, position), follow_speed)
+		_follow_to(player_pos)
+
+
+## Head for the cell beside a target. While the target stays in the same
+## cell it keeps the route it already has, so it never switches between two
+## ways round an obstacle. Returns false if there is no way there.
+func _follow_to(target_world: Vector2) -> bool:
+	var target_cell: Vector2i = _biome.world_to_cell(target_world)
+	if target_cell == _follow_cell and _path_index < _path.size():
+		return true
+	_go(_biome.approach_cell(target_world, position), follow_speed)
+	if _path.is_empty():
+		_follow_cell = Vector2i(-1, -1)
+		return false
+	_follow_cell = target_cell
+	return true
 
 
 func _board(wagon: Wagon) -> void:
@@ -531,6 +555,10 @@ func _go(cell: Vector2i, speed: float, via: Variant = null) -> void:
 	var destination: Vector2 = _biome.cell_to_world(cell)
 	if via == null:
 		_path = _biome.find_path(position, destination)
+		# The route starts at the middle of the cell it is standing in. Going
+		# back there first makes it step backwards every time it re-plans.
+		if _path.size() > 1:
+			_path.remove_at(0)
 	else:
 		var midpoint: Vector2 = _biome.cell_to_world(via as Vector2i)
 		_path = _biome.find_path(position, midpoint)
