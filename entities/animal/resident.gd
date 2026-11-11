@@ -89,6 +89,10 @@ func _on_interact(by: Player) -> void:
 		_emote(Emote.Kind.HEART)
 		visual.call(&"play", &"happy")
 		get_tree().create_timer(0.9).timeout.connect(refresh)
+		# Then a closer look: its card.
+		get_tree().create_timer(0.6).timeout.connect(
+			Events.animal_card_requested.emit.bind(record.uid)
+		)
 		return
 	_busy = true
 	var need: String = record.needs_today[0]

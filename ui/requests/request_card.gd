@@ -228,6 +228,13 @@ func _draw_tile(tile: BaseButton, uid: String) -> void:
 				TraitIcons.draw_tick(tile, at + Vector2(20, -20), 0.9)
 		else:
 			TraitIcons.draw_unknown(tile, at, 0.78)
+	var font: Font = get_theme_default_font()
+	var pet_name: String = String(record.get("nickname", ""))
+	var name_width: float = font.get_string_size(pet_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	tile.draw_string(
+		font, Vector2((TILE_SIZE.x - name_width) / 2.0, 26), pet_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
+		Color("8a7a6c")
+	)
 	if _wished(wishes, "species", record.species_id):
 		TraitIcons.draw_tick(tile, Vector2(TILE_SIZE.x - 26.0, 28.0), 1.0)
 

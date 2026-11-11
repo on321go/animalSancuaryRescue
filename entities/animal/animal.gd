@@ -83,8 +83,9 @@ var _rustle_delay: float = 0.0
 var _eat_time: float = 0.0
 var _reaction_time: float = 0.0
 var _reaction_animation: StringName = &"idle"
-## This individual's colour, kept when it is rescued.
-var coat: Color
+## This individual's coat, traits and name, kept when it is rescued.
+## See GameState.new_identity().
+var identity: Dictionary
 var _badge: Node2D
 
 
@@ -97,9 +98,8 @@ func _ready() -> void:
 	add_child(visual)
 	visual.scale = Vector2.ONE * species.visual_scale
 	visual.call(&"set_species", species)
-	coat = species.random_coat()
-	if visual.has_method(&"set_coat"):
-		visual.call(&"set_coat", coat)
+	identity = GameState.new_identity(species)
+	GameState.dress(visual, identity)
 	visual.call(&"set_healing", 0.0)
 	visual.call(&"play", &"idle")
 	# Trust meter above its head.
@@ -193,8 +193,12 @@ func _befriend() -> void:
 	befriended = true
 	_bolt_timer = 0.0
 	_state = State.FOLLOW
-	_react(&"happy", 1.0)
+	_react(&"happy", 1.2)
 	_badge.queue_redraw()
+	# Hearts and stars for the moment; the animal card follows.
+	var burst: Celebration = Celebration.new()
+	burst.position = position
+	get_parent().add_child(burst)
 	Events.trust_filled.emit(uid)
 
 

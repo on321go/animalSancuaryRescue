@@ -29,6 +29,7 @@ func _ready() -> void:
 	hud.move_child(tokens, 1)
 	hud.add_child(RequestCard.new())
 	hud.add_child(PostcardCard.new())
+	hud.add_child(AnimalCard.new())
 	show_world(SANCTUARY)
 
 
@@ -50,7 +51,7 @@ func _on_trip_finished(_rescued: int) -> void:
 	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
 	if wagon:
 		for rider: Animal in wagon.riders:
-			GameState.add_rescued(rider.species, rider.coat)
+			GameState.add_rescued(rider.species, rider.identity)
 	GameState.expeditions += 1
 	show_world.call_deferred(SANCTUARY)
 

@@ -49,18 +49,31 @@ func _process(delta: float) -> void:
 
 
 ## Add a newly rescued animal. Returns its uid.
-func add_rescued(species: SpeciesData, coat: Variant = null) -> String:
+## What makes one animal itself: decided the moment it is found in the wild,
+## and carried into its record when it is rescued.
+func new_identity(species: SpeciesData) -> Dictionary:
+	return {
+		# Its own colour, as a hex string so it saves as JSON.
+		"coat": species.random_coat().to_html(false),
+		# One value per axis; only the revealed axes are known to the player.
+		"traits": Matchmaking.roll_traits(_rng),
+		"revealed": Matchmaking.roll_revealed(_rng),
+		"nickname": AnimalNames.pick(_rng),
+	}
+
+
+func add_rescued(species: SpeciesData, identity: Dictionary = {}) -> String:
+	if identity.is_empty():
+		identity = new_identity(species)
 	var uid: String = "%s_%d" % [species.id, _next_animal_number]
 	_next_animal_number += 1
 	animals[uid] = {
 		"uid": uid,
 		"species_id": String(species.id),
-		"nickname": "",
-		# This individual's colour, as a hex string so it saves as JSON.
-		"coat": (species.random_coat() if coat == null else (coat as Color)).to_html(false),
-		# One value per axis; only the revealed axes are known to the player.
-		"traits": Matchmaking.roll_traits(_rng),
-		"revealed": Matchmaking.roll_revealed(_rng),
+		"nickname": identity.nickname,
+		"coat": identity.coat,
+		"traits": identity.traits,
+		"revealed": identity.revealed,
 		"care_days_done": 0,
 		"status": "healing",
 		"adopter_id": "",
