@@ -73,8 +73,6 @@ func reveal() -> void:
 		return
 	_revealed = true
 	_peek = -1.0
-	if is_instance_valid(trail):
-		trail.fade_out()
 	highlighted = false
 	remove_from_group(&"interactable")
 	var animal: Animal = animal_scene.instantiate()

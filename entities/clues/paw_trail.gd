@@ -2,18 +2,19 @@ class_name PawTrail
 extends Node2D
 ## Tracks on the ground that hint at where an animal went. They are a clue
 ## for a careful observer, never a line to follow: faint, in small groups
-## with long gaps, and stopping well short of the hiding place. Each species
-## leaves its own kind. Only shown when the paw-print helper is switched on.
+## with gaps, and stopping short of the hiding place. Each species leaves
+## its own kind. They stay all day, so they can still be read after the
+## animal has been found. Only shown when the paw-print helper is on.
 
 ## Pixels between one print and the next within a group.
 const STEP: float = 27.0
 ## Pixels of bare ground between groups: shortest and longest.
-const GAP: Vector2 = Vector2(150.0, 260.0)
+const GAP: Vector2 = Vector2(110.0, 200.0)
 ## The trail stops this many pixels short of the hiding place.
-const STOP_SHORT: float = Biome.CELL * 3.2
+const STOP_SHORT: float = Biome.CELL * 2.6
 const FADE_SECONDS: float = 2.5
 const INK: Color = Color(0.36, 0.3, 0.2)
-const STRENGTH: float = 0.2
+const STRENGTH: float = 0.36
 
 var species: SpeciesData
 
@@ -95,7 +96,7 @@ func _draw() -> void:
 	var fading: float = 1.0 if _fade < 0.0 else 1.0 - _fade / FADE_SECONDS
 	var ink: Color = Color(INK, STRENGTH * fading)
 	for print_mark: Dictionary in _prints:
-		draw_print(self, species.footprint, print_mark.at, float(print_mark.angle), float(print_mark.side), ink, 1.0)
+		draw_print(self, species.footprint, print_mark.at, float(print_mark.angle), float(print_mark.side), ink, 1.2)
 	draw_set_transform(Vector2.ZERO)
 
 
