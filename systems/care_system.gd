@@ -4,9 +4,9 @@ extends RefCounted
 ## A day on which every need was met is a care day. Enough care days and the
 ## animal is ready for a home. Nothing ever goes backwards.
 
-## Needs the game can currently resolve. "dirty" and "hurt" join this list
-## when their mini-games exist (M2.5 onward).
-const NEEDS_AVAILABLE: Array[String] = ["hungry", "lonely"]
+## Needs the game can currently resolve. "hurt" joins this list when the
+## Bandage mini-game exists.
+const NEEDS_AVAILABLE: Array[String] = ["hungry", "lonely", "dirty"]
 
 
 ## One or two different needs for the day.

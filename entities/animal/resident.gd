@@ -40,6 +40,7 @@ func _ready() -> void:
 	_bubbles.z_index = 5
 	_bubbles.draw.connect(_draw_bubbles)
 	add_child(_bubbles)
+	Events.brush_finished.connect(_on_brush_finished)
 	refresh()
 
 
@@ -73,6 +74,10 @@ func _on_interact(by: Player) -> void:
 		return
 	_busy = true
 	var need: String = record.needs_today[0]
+	if need == "dirty":
+		# Opens the Bath and Brush close-up; _on_brush_finished picks it up.
+		Events.brush_requested.emit(record.uid)
+		return
 	match need:
 		"hungry":
 			by.show_action(TrustEncounter.Action.TREAT, position)
@@ -84,6 +89,16 @@ func _on_interact(by: Player) -> void:
 	if visual.has_method(&"face"):
 		visual.call(&"face", by.position.x - position.x)
 	get_tree().create_timer(CARE_SECONDS).timeout.connect(_finish_care.bind(need, by))
+
+
+func _on_brush_finished(animal_uid: String, completed: bool) -> void:
+	if animal_uid != record.uid:
+		return
+	if completed:
+		_finish_care("dirty", null)
+	else:
+		_busy = false
+		refresh()
 
 
 func _finish_care(need: String, by: Player) -> void:

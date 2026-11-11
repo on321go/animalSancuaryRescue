@@ -10,6 +10,8 @@ signal expedition_requested
 signal trip_end_requested
 signal trip_finished(rescued: int)
 signal animal_rescued(animal_uid: String)
+signal brush_requested(animal_uid: String)
+signal brush_finished(animal_uid: String, completed: bool)
 signal need_met(animal_uid: String, need: StringName)
 signal sleep_requested
 signal day_ended(day: int)
