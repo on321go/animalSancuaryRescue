@@ -1,13 +1,17 @@
 extends Node
 ## Root scene. The island (sanctuary, town and wilds on one map) lives under
-## World and is rebuilt each morning; the HUD stays put.
+## World and is rebuilt each morning; the HUD stays put. Also decides when
+## the game is saved: at bedtime, after an adoption, every so often, and
+## whenever the app is closed or put in the background.
 
 const ISLAND: String = "res://scenes/island/island.tscn"
+const AUTOSAVE_SECONDS: float = 20.0
 
 @onready var world: Node2D = $World
 @onready var hud: CanvasLayer = $HUD
 
 var _light: CanvasModulate
+var _autosave: float = AUTOSAVE_SECONDS
 
 
 func _ready() -> void:
@@ -24,11 +28,52 @@ func _ready() -> void:
 	hud.add_child(RequestCard.new())
 	hud.add_child(PostcardCard.new())
 	hud.add_child(AnimalCard.new())
+	Events.day_ended.connect(func(_day: int) -> void: save_game())
+	Events.adoption_completed.connect(
+		func(_uid: String, _adopter: StringName, _grade: int) -> void: save_game()
+	)
+	# Carry on from a saved game if there is one, behind a title card that
+	# also offers a fresh start.
+	var resumed: bool = SaveSystem.load_game()
 	show_world(ISLAND)
+	if resumed:
+		var title: TitleCard = TitleCard.new()
+		title.new_game_chosen.connect(_start_new_game)
+		hud.add_child(title)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_light.color = DayClock.light()
+	_autosave -= delta
+	if _autosave <= 0.0:
+		save_game()
+
+
+func _notification(what: int) -> void:
+	if (
+		what == NOTIFICATION_WM_CLOSE_REQUEST
+		or what == NOTIFICATION_APPLICATION_PAUSED
+		or what == NOTIFICATION_WM_GO_BACK_REQUEST
+	):
+		save_game()
+
+
+func save_game() -> void:
+	_autosave = AUTOSAVE_SECONDS
+	var island: Island = _island()
+	SaveSystem.save(island.friends_not_home() if island else [])
+
+
+func _start_new_game() -> void:
+	SaveSystem.delete()
+	GameState.reset()
+	DayClock.reset()
+	show_world(ISLAND)
+	save_game()
+
+
+func _island() -> Island:
+	return world.get_child(0) as Island if world != null and world.get_child_count() > 0 else null
 
 
 func show_world(scene_path: String) -> void:
@@ -43,7 +88,7 @@ func show_world(scene_path: String) -> void:
 ## A fresh island for the new day: needs re-rolled, colours updated, new
 ## hiding places. Anyone still out in the wagon comes home first.
 func _on_morning_started(_day: int) -> void:
-	var island: Island = world.get_child(0) as Island if world.get_child_count() > 0 else null
+	var island: Island = _island()
 	if island:
 		island.bring_everyone_home()
 	show_world.call_deferred(ISLAND)

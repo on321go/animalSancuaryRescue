@@ -189,6 +189,17 @@ func bring_everyone_home() -> void:
 			_bring_home(animal)
 
 
+## Befriended animals that are not home yet, for the save file:
+## { species_id, identity } each.
+func friends_not_home() -> Array:
+	var friends: Array = []
+	for node: Node in get_tree().get_nodes_in_group(&"animal"):
+		var animal: Animal = node as Animal
+		if animal and animal.befriended and is_ancestor_of(animal):
+			friends.append({"species_id": String(animal.species.id), "identity": animal.identity})
+	return friends
+
+
 ## A befriended animal becomes a resident of the sanctuary.
 func _bring_home(animal: Animal) -> void:
 	if GameState.room_left() <= 0:

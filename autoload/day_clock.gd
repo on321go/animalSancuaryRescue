@@ -31,6 +31,21 @@ func _process(delta: float) -> void:
 	day_seconds += delta
 
 
+func to_save() -> Dictionary:
+	return {"day_seconds": day_seconds}
+
+
+func load_save(data: Dictionary) -> void:
+	last_night = []
+	day_seconds = float(data.get("day_seconds", 0.0))
+
+
+## The first morning of a new game.
+func reset() -> void:
+	last_night = []
+	day_seconds = 0.0
+
+
 ## 0 at sunrise, 1 at dusk and after.
 func day_ratio() -> float:
 	return clampf(day_seconds / DUSK_AT, 0.0, 1.0)

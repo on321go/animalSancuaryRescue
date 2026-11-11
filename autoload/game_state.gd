@@ -48,6 +48,89 @@ func _process(delta: float) -> void:
 	play_seconds += delta
 
 
+# --- Saving -----------------------------------------------------------------
+
+
+## Everything worth keeping, as plain data that survives JSON.
+func to_save() -> Dictionary:
+	var bag: Array[String] = []
+	for species_id: StringName in _species_bag:
+		bag.append(String(species_id))
+	var unlocked: Array[String] = []
+	for unlock: StringName in unlocks:
+		unlocked.append(String(unlock))
+	var stock: Dictionary = {}
+	for material: StringName in materials:
+		stock[String(material)] = materials[material]
+	return {
+		"day": day,
+		"play_seconds": play_seconds,
+		"expeditions": expeditions,
+		"pen_capacity": pen_capacity,
+		"waiting_capacity": waiting_capacity,
+		"berries": berries,
+		"tokens": tokens,
+		"materials": stock,
+		"animals": animals,
+		"unlocks": unlocked,
+		"requests": requests,
+		"mailbox": mailbox,
+		"next_animal_number": _next_animal_number,
+		"species_bag": bag,
+	}
+
+
+## Put a saved game back. Anything missing from the save keeps its default,
+## so an older save still loads after new things are added.
+func load_save(data: Dictionary) -> void:
+	reset()
+	day = int(data.get("day", day))
+	play_seconds = float(data.get("play_seconds", play_seconds))
+	expeditions = int(data.get("expeditions", expeditions))
+	pen_capacity = int(data.get("pen_capacity", pen_capacity))
+	waiting_capacity = int(data.get("waiting_capacity", waiting_capacity))
+	berries = int(data.get("berries", berries))
+	_next_animal_number = int(data.get("next_animal_number", _next_animal_number))
+	var stock: Dictionary = data.get("materials", {})
+	for material: String in stock:
+		materials[StringName(material)] = int(stock[material])
+	var saved_animals: Dictionary = data.get("animals", {})
+	for uid: String in saved_animals:
+		animals[uid] = saved_animals[uid]
+	for unlock: String in data.get("unlocks", []):
+		unlocks.append(StringName(unlock))
+	if data.has("requests"):
+		requests.clear()
+		var saved_requests: Dictionary = data.requests
+		for adopter_id: String in saved_requests:
+			requests[adopter_id] = saved_requests[adopter_id]
+	for card: Dictionary in data.get("mailbox", []):
+		mailbox.append(card)
+	for species_id: String in data.get("species_bag", []):
+		_species_bag.append(StringName(species_id))
+	tokens = int(data.get("tokens", 0))
+
+
+## A brand new game.
+func reset() -> void:
+	day = 1
+	play_seconds = 0.0
+	expeditions = 0
+	pen_capacity = 3
+	waiting_capacity = 3
+	berries = 0
+	materials.clear()
+	animals.clear()
+	unlocks.clear()
+	requests.clear()
+	mailbox.clear()
+	travelling.clear()
+	_next_animal_number = 1
+	_species_bag.clear()
+	tokens = 0
+	refresh_requests()
+
+
 ## Add a newly rescued animal. Returns its uid.
 ## What makes one animal itself: decided the moment it is found in the wild,
 ## and carried into its record when it is rescued.
