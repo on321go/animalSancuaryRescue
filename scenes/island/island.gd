@@ -97,6 +97,8 @@ var town: Town
 
 var _terrain: PackedByteArray = PackedByteArray()
 var _meadow_cells: Array[Vector2i] = []
+## Meadow cells of each kind of place a species can favour.
+var _habitats: Dictionary[StringName, Array] = {}
 var _deliver_wait: float = 0.0
 
 
@@ -327,35 +329,60 @@ func _free_meadow_cell(rng: RandomNumberGenerator) -> Vector2i:
 	return _meadow_cells[rng.randi_range(0, _meadow_cells.size() - 1)]
 
 
+## Sort the meadow into the kinds of place animals favour.
+func _map_habitats() -> void:
+	_habitats = {&"water": [], &"woods": [], &"flowers": []}
+	for cell: Vector2i in _meadow_cells:
+		var zone: Zone = zone_at(cell)
+		if zone == Zone.WOODS or zone == Zone.PINES:
+			_habitats[&"woods"].append(cell)
+		elif zone == Zone.FLOWERS:
+			_habitats[&"flowers"].append(cell)
+		# Within two cells of a bank.
+		var near_water: bool = false
+		for dy: int in range(-2, 3):
+			for dx: int in range(-2, 3):
+				near_water = near_water or terrain_at(cell + Vector2i(dx, dy)) == Terrain.WATER
+		if near_water:
+			_habitats[&"water"].append(cell)
+
+
+## Each animal hides in the kind of place its species favours, so the player
+## can learn where to look. If nowhere suitable is free it hides anywhere.
 func _hide_animals(rng: RandomNumberGenerator) -> void:
 	if clue_scene == null or species_pool.is_empty():
 		return
+	_map_habitats()
 	var start_cell: Vector2i = world_to_cell(player.position)
 	var placed: Array[Vector2i] = []
 	var out: Array[StringName] = []
-	for attempt: int in 600:
-		if placed.size() >= animals_per_trip:
-			return
-		var cell: Vector2i = _free_meadow_cell(rng)
-		if grid.is_point_solid(cell) or _beside_a_way(cell):
-			continue
-		if (cell - start_cell).length() < wild_min_distance_cells:
-			continue
-		var crowded: bool = false
-		for other: Vector2i in placed:
-			crowded = crowded or (cell - other).length() < clue_spacing_cells
-		if crowded:
-			continue
-		# The player must be able to walk there.
-		if grid.get_id_path(start_cell, cell).is_empty():
-			continue
-		grid.set_point_solid(cell, true)
+	for i: int in animals_per_trip:
 		var species: SpeciesData = GameState.next_species(species_pool, out)
-		var bush: RustlingBush = clue_scene.instantiate()
-		entities.add_child(bush)
-		bush.setup(self, cell, species)
-		placed.append(cell)
-		out.append(species.id)
+		var favoured: Array = _habitats.get(species.habitat, [])
+		for attempt: int in 400:
+			# Most tries in its own kind of place, then anywhere.
+			var cell: Vector2i = _free_meadow_cell(rng)
+			if attempt < 300 and not favoured.is_empty():
+				cell = favoured[rng.randi_range(0, favoured.size() - 1)]
+			if grid.is_point_solid(cell) or _beside_a_way(cell):
+				continue
+			if (cell - start_cell).length() < wild_min_distance_cells:
+				continue
+			var crowded: bool = false
+			for other: Vector2i in placed:
+				crowded = crowded or (cell - other).length() < clue_spacing_cells
+			if crowded:
+				continue
+			# The player must be able to walk there.
+			if grid.get_id_path(start_cell, cell).is_empty():
+				continue
+			grid.set_point_solid(cell, true)
+			var bush: RustlingBush = clue_scene.instantiate()
+			entities.add_child(bush)
+			bush.setup(self, cell, species)
+			placed.append(cell)
+			out.append(species.id)
+			break
 
 
 func _grow_berries(rng: RandomNumberGenerator) -> void:

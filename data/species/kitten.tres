@@ -13,6 +13,7 @@ care_days = 3
 skittishness = 2
 favourite_treat = &"berry"
 biomes = Array[StringName]([&"meadow"])
+habitat = &"woods"
 visual_scene = ExtResource("2")
 visual_scale = 0.7
 body_color = Color(0.94, 0.63, 0.31, 1)

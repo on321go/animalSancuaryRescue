@@ -17,6 +17,9 @@ enum TailShape { PUFF, LONG, TUFT }
 @export_range(0, 3) var skittishness: int = 1
 @export var favourite_treat: StringName
 @export var biomes: Array[StringName] = []
+## The kind of place it hides in: &"water", &"woods", &"flowers", or empty
+## for anywhere.
+@export var habitat: StringName = &""
 ## Scene that draws this animal. Must implement set_species(), set_healing() and play().
 @export var visual_scene: PackedScene
 ## Drawn size relative to the visual scene's own size. Touch area is unaffected.
