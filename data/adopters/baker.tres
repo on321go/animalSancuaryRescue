@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AdopterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/adopter_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"baker"
+display_name = "Baker"
+max_size = 2
+wish_pool = Array[String](["energy:calm", "social:friendly", "social:cuddly", "species:kitten", "species:bunny"])
+body_color = Color(0.95, 0.93, 0.88, 1)
+house_color = Color(0.96, 0.87, 0.68, 1)
+roof_color = Color(0.72, 0.45, 0.3, 1)

@@ -4,6 +4,7 @@ extends Node
 
 const SANCTUARY: String = "res://scenes/sanctuary/sanctuary.tscn"
 const MEADOW: String = "res://scenes/biomes/meadow.tscn"
+const TOWN: String = "res://scenes/town/town.tscn"
 
 @onready var world: Node2D = $World
 @onready var hud: CanvasLayer = $HUD
@@ -15,12 +16,18 @@ func _ready() -> void:
 	Events.trip_finished.connect(_on_trip_finished)
 	Events.expedition_requested.connect(_on_expedition_requested)
 	Events.morning_started.connect(_on_morning_started)
+	Events.town_requested.connect(show_world.call_deferred.bind(TOWN))
+	Events.home_requested.connect(show_world.call_deferred.bind(SANCTUARY))
 	# The day's light tints the world but not the HUD, which is on its own layer.
 	_light = CanvasModulate.new()
 	add_child(_light)
 	var dial: DayDial = DayDial.new()
 	hud.add_child(dial)
 	hud.move_child(dial, 0)
+	var tokens: TokenCounter = TokenCounter.new()
+	hud.add_child(tokens)
+	hud.move_child(tokens, 1)
+	hud.add_child(RequestCard.new())
 	show_world(SANCTUARY)
 
 

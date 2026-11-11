@@ -58,5 +58,6 @@ func sleep() -> void:
 				CareSystem.end_day(record, species.care_days, GameState.play_seconds, _rng)
 			)
 	GameState.day += 1
+	GameState.refresh_requests()
 	day_seconds = 0.0
 	Events.day_ended.emit(GameState.day)

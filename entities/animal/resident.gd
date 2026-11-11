@@ -17,6 +17,10 @@ var roam_rect: Rect2
 
 var _bubbles: Node2D
 var _busy: bool = false
+## Sitting in the wagon, ready to go to town.
+var _riding: bool = false
+var _roam_tween: Tween
+var _yard: Node
 var _home: Vector2
 var _roam_wait: float = 2.0
 var _time: float = 0.0
@@ -70,6 +74,15 @@ func _resting_animation() -> StringName:
 func _on_interact(by: Player) -> void:
 	if _busy:
 		return
+	if record.status == "ready":
+		by.reach(global_position, 0.5)
+		if _riding:
+			_hop_out()
+			return
+		var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+		if wagon and wagon.is_parked() and wagon.has_free_seat():
+			_hop_in(wagon)
+			return
 	if record.needs_today.is_empty():
 		# Nothing needed: a friendly hello.
 		by.reach(position)
@@ -94,6 +107,60 @@ func _on_interact(by: Player) -> void:
 	if visual.has_method(&"face"):
 		visual.call(&"face", by.position.x - position.x)
 	get_tree().create_timer(CARE_SECONDS).timeout.connect(_finish_care.bind(need, by))
+
+
+## Ready for a home: run to the wagon and jump in for the trip to town.
+func _hop_in(wagon: Wagon) -> void:
+	_busy = true
+	if _roam_tween:
+		_roam_tween.kill()
+	_yard = get_parent()
+	if visual.has_method(&"face"):
+		visual.call(&"face", wagon.position.x - position.x)
+	visual.call(&"play", &"hop")
+	var beside: Vector2 = wagon.position + Vector2(40.0 if position.x > wagon.position.x else -40.0, 6.0)
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "position", beside, maxf(0.2, position.distance_to(beside) / 220.0))
+	tween.tween_callback(_take_seat.bind(wagon))
+
+
+func _take_seat(wagon: Wagon) -> void:
+	_busy = false
+	visual.call(&"play", &"idle")
+	if not is_instance_valid(wagon) or not wagon.seat(self):
+		# Someone took the seat, or the wagon drove off: back to bed.
+		_go_home()
+		return
+	_riding = true
+	if not GameState.travelling.has(record.uid):
+		GameState.travelling.append(record.uid)
+	_emote(Emote.Kind.BIG_HEART)
+
+
+func _hop_out() -> void:
+	var wagon: Wagon = get_parent() as Wagon
+	_riding = false
+	GameState.travelling.erase(record.uid)
+	var from: Vector2 = global_position
+	if wagon:
+		wagon.unseat(self)
+	get_parent().remove_child(self)
+	_yard.add_child(self)
+	global_position = from
+	_go_home()
+
+
+func _go_home() -> void:
+	_busy = true
+	visual.call(&"play", &"hop")
+	if visual.has_method(&"face"):
+		visual.call(&"face", _home.x - position.x)
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "position", _home, maxf(0.2, position.distance_to(_home) / 220.0))
+	tween.tween_callback(func() -> void:
+		_busy = false
+		refresh()
+	)
 
 
 func _on_brush_finished(animal_uid: String, completed: bool) -> void:
@@ -122,7 +189,7 @@ func _process(delta: float) -> void:
 	if not _busy and CareSystem.update(record, GameState.play_seconds, _rng):
 		refresh()
 	_bubbles.queue_redraw()
-	if _busy or not is_playful():
+	if _busy or _riding or not is_playful():
 		return
 	# Well enough to potter about the pen.
 	_roam_wait -= delta
@@ -135,9 +202,9 @@ func _process(delta: float) -> void:
 		if visual.has_method(&"face"):
 			visual.call(&"face", target.x - position.x)
 		visual.call(&"play", &"hop")
-		var tween: Tween = create_tween()
-		tween.tween_property(self, "position", target, position.distance_to(target) / 80.0)
-		tween.tween_callback(func() -> void: visual.call(&"play", _resting_animation()))
+		_roam_tween = create_tween()
+		_roam_tween.tween_property(self, "position", target, position.distance_to(target) / 80.0)
+		_roam_tween.tween_callback(func() -> void: visual.call(&"play", _resting_animation()))
 
 
 func _emote(kind: Emote.Kind) -> void:

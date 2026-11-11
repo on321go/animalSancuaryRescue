@@ -1,0 +1,289 @@
+class_name RequestCard
+extends Control
+## The card for wishes and adoptions. From a notice board it shows what all
+## three adopters are wishing for beside the animals that are ready. From an
+## adopter it shows their wishes beside the animals in the wagon; tapping
+## one adopts it out and shows how good the match was.
+
+const PANEL_SIZE: Vector2 = Vector2(1040, 630)
+const TILE_SIZE: Vector2 = Vector2(150, 206)
+const MAX_TILES: int = 6
+
+var _panel: Control
+var _back: IconButton
+var _tiles: Array[BaseButton] = []
+var _adopter_ids: Array[String] = []
+var _animal_uids: Array[String] = []
+## True when opened from an adopter who can take an animal now.
+var _choosing: bool = false
+## Filled once an adoption is made: Matchmaking.grade() plus uid, adopter_id
+## and the wishes that were asked for.
+var _result: Dictionary = {}
+var _result_visual: Node2D
+var _time: float = 0.0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.1, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)  # Also blocks taps on the world behind the card.
+	dim.gui_input.connect(_on_dim_input)
+	_panel = Control.new()
+	_panel.custom_minimum_size = PANEL_SIZE
+	_panel.size = PANEL_SIZE
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.draw.connect(_draw_panel)
+	add_child(_panel)
+	_back = IconButton.new()
+	_back.icon = &"back"
+	_back.custom_minimum_size = Vector2(96, 96)
+	_back.size = Vector2(96, 96)
+	_back.position = Vector2(14, 14)
+	_back.pressed.connect(_close)
+	_panel.add_child(_back)
+	visible = false
+	Events.board_requested.connect(_open_board)
+	Events.adopter_visited.connect(_open_adopter)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_time += delta
+	_panel.position = ((size - PANEL_SIZE) / 2.0).round()
+	_panel.queue_redraw()
+
+
+func _open_board() -> void:
+	_adopter_ids = GameState.ADOPTER_IDS.duplicate()
+	_choosing = false
+	# In town, the animals in the wagon; at home, everyone who is ready.
+	var uids: Array[String] = GameState.travelling.duplicate()
+	if uids.is_empty():
+		for record: Dictionary in GameState.animals_with_status(&"ready"):
+			uids.append(record.uid)
+	_open(uids)
+
+
+func _open_adopter(adopter_id: StringName) -> void:
+	_adopter_ids = [String(adopter_id)]
+	_choosing = GameState.requests.has(String(adopter_id))
+	_open(GameState.travelling.duplicate())
+
+
+func _open(uids: Array[String]) -> void:
+	_result = {}
+	_animal_uids = uids.slice(0, MAX_TILES)
+	_build_tiles()
+	_set_player_input(false)
+	visible = true
+
+
+func _close() -> void:
+	visible = false
+	_clear_tiles()
+	_set_player_input(true)
+
+
+func _set_player_input(enabled: bool) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player:
+		player.input_enabled = enabled
+
+
+func _clear_tiles() -> void:
+	for tile: BaseButton in _tiles:
+		tile.queue_free()
+	_tiles.clear()
+	if is_instance_valid(_result_visual):
+		_result_visual.queue_free()
+	_result_visual = null
+
+
+func _build_tiles() -> void:
+	_clear_tiles()
+	var count: int = _animal_uids.size()
+	var gap: float = 16.0
+	var total: float = count * TILE_SIZE.x + (count - 1) * gap
+	for i: int in count:
+		var tile: BaseButton = BaseButton.new()
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.custom_minimum_size = TILE_SIZE
+		tile.size = TILE_SIZE
+		tile.position = Vector2((PANEL_SIZE.x - total) / 2.0 + i * (TILE_SIZE.x + gap), PANEL_SIZE.y - TILE_SIZE.y - 26.0)
+		tile.disabled = not _choosing
+		tile.mouse_filter = Control.MOUSE_FILTER_STOP if _choosing else Control.MOUSE_FILTER_IGNORE
+		tile.draw.connect(_draw_tile.bind(tile, _animal_uids[i]))
+		tile.pressed.connect(_adopt.bind(_animal_uids[i]))
+		tile.add_child(_animal_visual(_animal_uids[i], Vector2(TILE_SIZE.x / 2.0, 104), 1.0))
+		_panel.add_child(tile)
+		_tiles.append(tile)
+
+
+func _animal_visual(uid: String, at: Vector2, scale_by: float) -> Node2D:
+	var record: Dictionary = GameState.animals[uid]
+	var species: SpeciesData = GameState.species_by_id(record.species_id)
+	var visual: Node2D = species.visual_scene.instantiate()
+	visual.position = at
+	visual.scale = Vector2.ONE * species.visual_scale * 1.5 * scale_by
+	visual.call(&"set_species", species)
+	GameState.dress(visual, record)
+	visual.call(&"set_healing", 1.0)
+	visual.call(&"play", &"idle")
+	return visual
+
+
+func _adopt(uid: String) -> void:
+	if not _choosing or not _result.is_empty():
+		return
+	var adopter_id: String = _adopter_ids[0]
+	var wishes: Array = GameState.requests[adopter_id].wishes
+	var result: Dictionary = GameState.adopt(uid, adopter_id)
+	if result.is_empty():
+		return
+	result.uid = uid
+	result.adopter_id = adopter_id
+	result.wishes = wishes
+	_result = result
+	_clear_tiles()
+	_result_visual = _animal_visual(uid, Vector2(PANEL_SIZE.x / 2.0 + 110.0, 400), 1.5)
+	_result_visual.call(&"play", &"happy")
+	_panel.add_child(_result_visual)
+
+
+## After an adoption, a tap anywhere closes the card.
+func _on_dim_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if not _result.is_empty() and click and click.pressed:
+		_close()
+
+
+# --- Drawing ----------------------------------------------------------------
+
+
+func _draw_panel() -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("fffaf0")
+	style.set_corner_radius_all(32)
+	_panel.draw_style_box(style, Rect2(Vector2.ZERO, PANEL_SIZE))
+	if not _result.is_empty():
+		_draw_result()
+		return
+	var columns: int = _adopter_ids.size()
+	for i: int in columns:
+		var cx: float = PANEL_SIZE.x * (i + 0.5) / columns
+		if columns == 1:
+			cx = PANEL_SIZE.x / 2.0
+		_draw_adopter(_adopter_ids[i], Vector2(cx, 196), 1.5 if columns > 1 else 1.8)
+	# A shelf under the adopters, then the animals.
+	_panel.draw_line(Vector2(40, 372), Vector2(PANEL_SIZE.x - 40, 372), Color("eadfc8"), 3.0, true)
+	if _animal_uids.is_empty():
+		_draw_empty_wagon(Vector2(PANEL_SIZE.x / 2.0, 500))
+
+
+## An adopter with their wishes underneath, centred on `at` (their feet).
+func _draw_adopter(adopter_id: String, at: Vector2, scale_by: float) -> void:
+	var adopter: AdopterData = GameState.adopter_by_id(adopter_id)
+	Adopter.draw_person(_panel, at, scale_by, adopter, _time)
+	var font: Font = get_theme_default_font()
+	_centred(font, adopter.display_name, at + Vector2(0, 30), 20, Color("5a4a42"))
+	var request: Dictionary = GameState.requests.get(adopter_id, {})
+	if request.is_empty():
+		Emote.draw_heart(_panel, at + Vector2(0, 86), 34.0, Color("ff6f8f"))
+		return
+	var wishes: Array = request.wishes
+	for i: int in wishes.size():
+		var icon_at: Vector2 = at + Vector2((i - (wishes.size() - 1) / 2.0) * 92.0, 88)
+		TraitIcons.draw(_panel, wishes[i].axis, wishes[i].value, icon_at, 1.0)
+		_centred(font, TraitIcons.label(wishes[i].value), icon_at + Vector2(0, 52), 16, Color("8a7a6c"))
+
+
+func _draw_tile(tile: BaseButton, uid: String) -> void:
+	var record: Dictionary = GameState.animals.get(uid, {})
+	if record.is_empty():
+		return
+	var pressed_now: bool = tile.get_draw_mode() == BaseButton.DRAW_PRESSED
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("ffe2a8") if pressed_now else Color("f6eedb")
+	style.set_corner_radius_all(22)
+	if _choosing:
+		style.border_color = Color("e2c98f")
+		style.set_border_width_all(3)
+		style.shadow_color = Color(0, 0, 0, 0.12)
+		style.shadow_size = 4
+		style.shadow_offset = Vector2(0, 3)
+	tile.draw_style_box(style, Rect2(Vector2.ZERO, TILE_SIZE))
+	var wishes: Array = []
+	if _choosing:
+		wishes = GameState.requests.get(_adopter_ids[0], {}).get("wishes", [])
+	# The two traits: a picture if it is known, a question mark if not.
+	for i: int in Matchmaking.AXES.size():
+		var axis: String = Matchmaking.AXES[i]
+		var at: Vector2 = Vector2(TILE_SIZE.x / 2.0 + (i - 0.5) * 62.0, TILE_SIZE.y - 40.0)
+		if Matchmaking.is_known(record, axis):
+			TraitIcons.draw(tile, axis, record.traits[axis], at, 0.78)
+			if _wished(wishes, axis, record.traits[axis]):
+				TraitIcons.draw_tick(tile, at + Vector2(20, -20), 0.9)
+		else:
+			TraitIcons.draw_unknown(tile, at, 0.78)
+	if _wished(wishes, "species", record.species_id):
+		TraitIcons.draw_tick(tile, Vector2(TILE_SIZE.x - 26.0, 28.0), 1.0)
+
+
+func _wished(wishes: Array, axis: String, value: String) -> bool:
+	for wish: Dictionary in wishes:
+		if wish.axis == axis and wish.value == value:
+			return true
+	return false
+
+
+## Nobody to show: an empty wagon seat with a question mark.
+func _draw_empty_wagon(c: Vector2) -> void:
+	_panel.draw_rect(Rect2(c + Vector2(-60, -30), Vector2(120, 40)), Color("d7ecf1"))
+	_panel.draw_rect(Rect2(c + Vector2(-60, -30), Vector2(120, 8)), Color("b8dbe4"))
+	for x: float in [-38.0, 38.0]:
+		_panel.draw_circle(c + Vector2(x, 14), 16.0, Color("b9b4ac"))
+		_panel.draw_circle(c + Vector2(x, 14), 7.0, Color("e6e1d8"))
+	TraitIcons.draw_unknown(_panel, c + Vector2(0, -62), 0.8)
+
+
+func _draw_result() -> void:
+	var font: Font = get_theme_default_font()
+	var mid: float = PANEL_SIZE.x / 2.0
+	# One, two or three hearts: Good, Great, Perfect.
+	var hearts: int = int(_result.grade) + 1
+	for i: int in 3:
+		var at: Vector2 = Vector2(mid + (i - 1) * 110.0, 96)
+		var filled: bool = i < hearts
+		var pop: float = clampf(_time * 3.0 - i * 0.6, 0.0, 1.0) if filled else 1.0
+		var beat: float = 1.0 + (0.06 * sin(_time * 5.0 + i) if filled else 0.0)
+		Emote.draw_heart(_panel, at, 64.0 * pop * beat, Color("ff6f8f") if filled else Color("eadfd0"))
+	var adopter: AdopterData = GameState.adopter_by_id(_result.adopter_id)
+	Adopter.draw_person(_panel, Vector2(mid - 110.0, 400), 2.2, adopter, _time)
+	# What was wished for, each with a tick if it came true.
+	var record: Dictionary = GameState.animals[_result.uid]
+	var wishes: Array = _result.wishes
+	for i: int in wishes.size():
+		var at: Vector2 = Vector2(mid + (i - (wishes.size() - 1) / 2.0) * 96.0, 470)
+		TraitIcons.draw(_panel, wishes[i].axis, wishes[i].value, at, 1.0)
+		if Matchmaking.wish_met(record, wishes[i]):
+			TraitIcons.draw_tick(_panel, at + Vector2(24, -24), 1.1)
+			if (_result.surprises as Array).has(wishes[i].axis):
+				# A hidden trait turned out to fit: sparkles.
+				for k: int in 5:
+					var spark: Vector2 = at + Vector2.RIGHT.rotated(_time * 2.0 + TAU * k / 5.0) * 42.0
+					_panel.draw_circle(spark, 3.5 + sin(_time * 7.0 + k) * 1.5, Color("ffd23f"))
+		_centred(font, TraitIcons.label(wishes[i].value), at + Vector2(0, 52), 16, Color("8a7a6c"))
+	# The reward.
+	var reward: String = "+%d" % int(_result.tokens)
+	var width: float = font.get_string_size(reward, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	var start: float = mid - (width + 52.0) / 2.0
+	TraitIcons.draw_token(_panel, Vector2(start + 20.0, 572), 1.2)
+	_panel.draw_string(font, Vector2(start + 52.0, 586), reward, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("5a4a42"))
+
+
+func _centred(font: Font, text: String, at: Vector2, font_size: int, color: Color) -> void:
+	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_panel.draw_string(font, at + Vector2(-width / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

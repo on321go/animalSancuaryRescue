@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AdopterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/adopter_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"keeper"
+display_name = "Lighthouse Keeper"
+max_size = 2
+wish_pool = Array[String](["energy:zoomy", "energy:playful", "social:cuddly", "social:shy", "species:duckling", "species:kitten"])
+body_color = Color(0.2, 0.3, 0.52, 1)
+house_color = Color(0.96, 0.96, 0.94, 1)
+roof_color = Color(0.85, 0.3, 0.28, 1)

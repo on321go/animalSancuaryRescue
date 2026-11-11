@@ -21,6 +21,9 @@ extends Interactable
 var battery: float = 1.0
 var driver: Player
 var riders: Array[Animal] = []
+## Who is in each seat (null = free). Wild animals just befriended, and
+## Ready animals on their way to town, share the same seats.
+var _seats: Array[Node2D] = []
 
 var _front: Node2D
 var _roll: float = 0.0
@@ -42,7 +45,45 @@ func _ready() -> void:
 
 ## A free seat, and a place at the sanctuary for whoever takes it.
 func has_room() -> bool:
-	return riders.size() < capacity and riders.size() < GameState.room_left()
+	return has_free_seat() and riders.size() < GameState.room_left()
+
+
+func has_free_seat() -> bool:
+	return _free_seat() >= 0
+
+
+func _free_seat() -> int:
+	_seats.resize(capacity)
+	return _seats.find(null)
+
+
+## Put any animal's node in a free seat. It becomes a child of the wagon and
+## rides along. `hop` plays the little jump in.
+func seat(node: Node2D, hop: bool = true) -> bool:
+	var index: int = _free_seat()
+	if index < 0:
+		return false
+	_seats[index] = node
+	var from: Vector2 = node.global_position
+	node.get_parent().remove_child(node)
+	add_child(node)
+	move_child(_front, -1)
+	node.global_position = from
+	var place: Vector2 = Vector2(14.0 - 26.0 * index, -24)
+	if not hop:
+		node.position = place
+		return true
+	var tween: Tween = node.create_tween()
+	tween.tween_property(node, "position", Vector2(place.x, -70), 0.22).set_ease(Tween.EASE_OUT)
+	tween.tween_property(node, "position", place, 0.18).set_ease(Tween.EASE_IN)
+	return true
+
+
+## Free a seat. The node stays a child of the wagon; the caller moves it on.
+func unseat(node: Node2D) -> void:
+	var index: int = _seats.find(node)
+	if index >= 0:
+		_seats[index] = null
 
 
 func is_parked() -> bool:
@@ -71,16 +112,7 @@ func board(animal: Animal) -> bool:
 	if not has_room():
 		return false
 	riders.append(animal)
-	var from: Vector2 = animal.global_position
-	animal.get_parent().remove_child(animal)
-	add_child(animal)
-	move_child(_front, -1)
-	animal.global_position = from
-	var seat: Vector2 = Vector2(14.0 + 22.0 * (riders.size() - 1), -24)
-	var tween: Tween = animal.create_tween()
-	tween.tween_property(animal, "position", Vector2(seat.x, -70), 0.22).set_ease(Tween.EASE_OUT)
-	tween.tween_property(animal, "position", seat, 0.18).set_ease(Tween.EASE_IN)
-	return true
+	return seat(animal)
 
 
 func _process(delta: float) -> void:

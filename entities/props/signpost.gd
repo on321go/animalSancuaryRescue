@@ -1,7 +1,8 @@
 class_name Signpost
 extends Interactable
 ## A sign that takes the player somewhere. "home" ends the expedition (via
-## the trip summary card); "explore" leaves the sanctuary for the meadow.
+## the trip summary card); "explore" leaves the sanctuary for the meadow;
+## "town" leaves it for the town; "back" goes straight home from town.
 ##
 ## The explore sign is open all day, as often as the player likes. It closes
 ## only while the sanctuary has no room, and then it never just refuses: it
@@ -25,6 +26,12 @@ func _on_interact(_by: Player) -> void:
 	if destination == &"home":
 		Events.trip_end_requested.emit()
 		return
+	if destination == &"town":
+		Events.town_requested.emit()
+		return
+	if destination == &"back":
+		Events.home_requested.emit()
+		return
 	var answer: StringName = GameState.can_explore()
 	if answer == &"ok":
 		Events.expedition_requested.emit()
@@ -36,7 +43,7 @@ func _on_interact(_by: Player) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_hint_time -= delta
-	if destination != &"home":
+	if destination == &"explore":
 		queue_redraw()
 
 
@@ -48,8 +55,13 @@ func _draw() -> void:
 	draw_rect(Rect2(-4, -52, 8, 54), Color("8a5a34"))
 	draw_rect(Rect2(-30, -84, 60, 40), Color("f3e2c0"))
 	draw_rect(Rect2(-30, -84, 60, 40), Color("8a5a34"), false, 3.0)
-	if destination == &"home":
+	if destination == &"home" or destination == &"back":
 		IconButton.draw_house(self, Vector2(0, -62), 0.55)
+		return
+	if destination == &"town":
+		# A row of houses.
+		IconButton.draw_house(self, Vector2(-13, -60), 0.36)
+		IconButton.draw_house(self, Vector2(13, -60), 0.36)
 		return
 	var answer: StringName = GameState.can_explore()
 	if answer == &"ok":

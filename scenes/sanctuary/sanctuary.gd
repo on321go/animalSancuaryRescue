@@ -9,6 +9,8 @@ extends Biome
 ## Where animals wait if every bed is taken, so none is ever lost.
 @export var overflow_cells: Array[Vector2i] = [Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8)]
 @export var cottage_rect: Rect2i = Rect2i(12, 1, 4, 3)
+@export var town_sign_cell: Vector2i = Vector2i(18, 10)
+@export var board_cell: Vector2i = Vector2i(10, 4)
 
 
 func _ready() -> void:
@@ -23,6 +25,18 @@ func _ready() -> void:
 		(cottage_rect.position.x + cottage_rect.size.x / 2.0) * CELL, cottage_rect.end.y * CELL + 6.0
 	)
 	entities.add_child(door)
+	# The way to town, and the board of what people there are wishing for.
+	grid.set_point_solid(town_sign_cell, true)
+	var town_sign: Signpost = Signpost.new()
+	town_sign.destination = &"town"
+	town_sign.position = cell_to_world(town_sign_cell) + Vector2(0, CELL * 0.3)
+	entities.add_child(town_sign)
+	grid.set_point_solid(board_cell, true)
+	var board: NoticeBoard = NoticeBoard.new()
+	board.position = cell_to_world(board_cell) + Vector2(0, CELL * 0.3)
+	entities.add_child(board)
+	# Everyone is home again: nobody is left sitting in the wagon.
+	GameState.travelling.clear()
 
 
 func pen_capacity() -> int:

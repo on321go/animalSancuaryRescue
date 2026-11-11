@@ -1,6 +1,9 @@
 extends Node
 ## Everything that gets saved. See the Technical Plan, "Data model".
 
+## Adopters in town, in house order. Their data lives in data/adopters/<id>.tres.
+const ADOPTER_IDS: Array[String] = ["baker", "gardener", "keeper"]
+
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
 ## this, so nothing happens while the game is closed.
@@ -22,6 +25,11 @@ var materials: Dictionary[StringName, int] = {}
 ## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
 var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
+## What each adopter is wishing for: adopter id -> { wishes, posted_day }.
+## An adopter with no entry has just adopted and has no wish until morning.
+var requests: Dictionary[String, Dictionary] = {}
+## Uids of Ready animals sitting in the wagon for a trip to town.
+var travelling: Array[String] = []
 
 var _next_animal_number: int = 1
 ## Species ids still to turn up before any repeats.
@@ -31,6 +39,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	refresh_requests()
 
 
 func _process(delta: float) -> void:
@@ -47,8 +56,9 @@ func add_rescued(species: SpeciesData, coat: Variant = null) -> String:
 		"nickname": "",
 		# This individual's colour, as a hex string so it saves as JSON.
 		"coat": (species.random_coat() if coat == null else (coat as Color)).to_html(false),
-		"traits": [],
-		"revealed": [],
+		# One value per axis; only the revealed axes are known to the player.
+		"traits": Matchmaking.roll_traits(_rng),
+		"revealed": Matchmaking.roll_revealed(_rng),
 		"care_days_done": 0,
 		"status": "healing",
 		"adopter_id": "",
@@ -80,6 +90,51 @@ func next_species(pool: Array[SpeciesData], avoid: Array[StringName] = []) -> Sp
 		if species.id == wanted:
 			return species
 	return pool[0]
+
+
+func adopter_by_id(adopter_id: String) -> AdopterData:
+	return load("res://data/adopters/%s.tres" % adopter_id) as AdopterData
+
+
+## Called each morning (and at the start). Adopters with no wish get a new
+## one. If everyone still had one, the oldest is swapped for something new.
+func refresh_requests() -> void:
+	var any_empty: bool = false
+	var oldest: String = ""
+	for adopter_id: String in ADOPTER_IDS:
+		if not requests.has(adopter_id):
+			any_empty = true
+			_post_request(adopter_id)
+		elif oldest == "" or requests[adopter_id].posted_day < requests[oldest].posted_day:
+			oldest = adopter_id
+	if not any_empty and oldest != "":
+		_post_request(oldest)
+
+
+func _post_request(adopter_id: String) -> void:
+	requests[adopter_id] = {
+		"wishes": Matchmaking.roll_wishes(adopter_by_id(adopter_id).wish_pool, _rng),
+		"posted_day": day,
+	}
+
+
+## Give an animal a home. Always succeeds if that adopter has a wish today.
+## Returns Matchmaking.grade()'s result, or {} if they have none.
+func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
+	if not requests.has(adopter_id) or not animals.has(animal_uid):
+		return {}
+	var record: Dictionary = animals[animal_uid]
+	var result: Dictionary = Matchmaking.grade(record, requests[adopter_id].wishes)
+	record.status = "adopted"
+	record.adopter_id = adopter_id
+	record.adopted_on_day = day
+	# Its new family knows it through and through.
+	record.revealed = Matchmaking.AXES.duplicate()
+	requests.erase(adopter_id)
+	travelling.erase(animal_uid)
+	tokens += result.tokens
+	Events.adoption_completed.emit(animal_uid, StringName(adopter_id), result.grade)
+	return result
 
 
 ## Give a visual the look of one particular animal.
