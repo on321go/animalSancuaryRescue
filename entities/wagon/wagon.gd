@@ -13,9 +13,9 @@ extends Interactable
 ## Speed with a flat battery.
 @export var limp_speed: float = 120.0
 ## How far a full battery goes, in cells.
-@export var range_cells: float = 70.0
+@export var range_cells: float = 170.0
 ## Seconds of standing still to charge from empty to full.
-@export var recharge_seconds: float = 45.0
+@export var recharge_seconds: float = 90.0
 
 ## 0 = flat, 1 = full.
 var battery: float = 1.0
