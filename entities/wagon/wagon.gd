@@ -8,7 +8,7 @@ extends Interactable
 ## is standing still. A flat battery never strands the player: the wagon
 ## just crawls until it has had some sun.
 
-@export var capacity: int = 1
+@export var capacity: int = 2
 @export var drive_speed: float = 430.0
 ## Speed with a flat battery.
 @export var limp_speed: float = 120.0
@@ -40,8 +40,9 @@ func _ready() -> void:
 	add_child(_front)
 
 
+## A free seat, and a place at the sanctuary for whoever takes it.
 func has_room() -> bool:
-	return riders.size() < capacity
+	return riders.size() < capacity and riders.size() < GameState.room_left()
 
 
 func is_parked() -> bool:

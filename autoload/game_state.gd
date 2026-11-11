@@ -7,8 +7,6 @@ var day: int = 1
 var play_seconds: float = 0.0
 ## Expeditions finished so far. Varies the biome layout between trips.
 var expeditions: int = 0
-## Soft limit: one expedition a day. Cleared when the player sleeps.
-var expedition_taken_today: bool = false
 ## Beds in the pen, and waiting spots beside it. Until adoption exists
 ## (Milestone 3) animals cannot leave, so the limit that stops expeditions
 ## is beds plus waiting spots. Once they can be adopted it drops to beds.
@@ -60,8 +58,9 @@ func add_rescued(species: SpeciesData) -> String:
 
 
 ## Which animal is hiding out there this trip. Every species in the pool
-## turns up once, in a random order, before any comes round again.
-func next_species(pool: Array[SpeciesData]) -> SpeciesData:
+## turns up once, in a random order, before any comes round again. Species
+## in `avoid` (already out on this trip) are passed over where possible.
+func next_species(pool: Array[SpeciesData], avoid: Array[StringName] = []) -> SpeciesData:
 	if _species_bag.is_empty():
 		for species: SpeciesData in pool:
 			_species_bag.append(species.id)
@@ -71,7 +70,10 @@ func next_species(pool: Array[SpeciesData]) -> SpeciesData:
 			var swap: StringName = _species_bag[i]
 			_species_bag[i] = _species_bag[j]
 			_species_bag[j] = swap
-	var wanted: StringName = _species_bag.pop_back()
+	var pick: int = _species_bag.size() - 1
+	while pick > 0 and _species_bag[pick] in avoid:
+		pick -= 1
+	var wanted: StringName = _species_bag.pop_at(pick)
 	for species: SpeciesData in pool:
 		if species.id == wanted:
 			return species
@@ -82,14 +84,15 @@ func animals_in_care() -> int:
 	return animals_with_status(&"healing").size() + animals_with_status(&"ready").size()
 
 
-## Whether the player may set off: "ok", "rested" (already went out today)
-## or "full" (no room for another animal).
+## Room left at the sanctuary for newcomers.
+func room_left() -> int:
+	return maxi(0, pen_capacity + waiting_capacity - animals_in_care())
+
+
+## Whether the player may set off: "ok", or "full" (no room for another
+## animal). There is no limit on trips in a day.
 func can_explore() -> StringName:
-	if expedition_taken_today:
-		return &"rested"
-	if animals_in_care() >= pen_capacity + waiting_capacity:
-		return &"full"
-	return &"ok"
+	return &"ok" if room_left() > 0 else &"full"
 
 
 ## Records with a status (wild, healing, ready, adopted, forever), oldest first.

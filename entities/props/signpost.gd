@@ -3,9 +3,9 @@ extends Interactable
 ## A sign that takes the player somewhere. "home" ends the expedition (via
 ## the trip summary card); "explore" leaves the sanctuary for the meadow.
 ##
-## The explore sign follows the day's soft limits: one expedition a day, and
-## none while the sanctuary has no room. It never just refuses: it shows a
-## picture of why (a moon for "tomorrow", a full bed for "no room").
+## The explore sign is open all day, as often as the player likes. It closes
+## only while the sanctuary has no room, and then it never just refuses: it
+## shows a picture of why (a full bed).
 
 const HINT_SECONDS: float = 2.8
 
@@ -74,14 +74,9 @@ func _draw() -> void:
 		_draw_reason(_hint, bubble, 1.0)
 
 
-func _draw_reason(reason: StringName, at: Vector2, scale_by: float) -> void:
-	if reason == &"rested":
-		# Already been out today: sleep first.
-		draw_circle(at, 15.0 * scale_by, Color("2d3566"))
-		IconButton.draw_moon(self, at, 0.42 * scale_by)
-	else:
-		# No room at the sanctuary: every bed is taken.
-		draw_set_transform(at, 0.0, Vector2(1.0, 0.62))
-		draw_circle(Vector2.ZERO, 22.0 * scale_by, Color("c98f6b"))
-		draw_circle(Vector2.ZERO, 15.0 * scale_by, Color("e8674f"))
-		draw_set_transform(Vector2.ZERO)
+func _draw_reason(_reason: StringName, at: Vector2, scale_by: float) -> void:
+	# No room at the sanctuary: every bed is taken.
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.62))
+	draw_circle(Vector2.ZERO, 22.0 * scale_by, Color("c98f6b"))
+	draw_circle(Vector2.ZERO, 15.0 * scale_by, Color("e8674f"))
+	draw_set_transform(Vector2.ZERO)

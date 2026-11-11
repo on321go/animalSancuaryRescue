@@ -14,8 +14,13 @@ const CELL: int = 64
 @export var allow_actions: bool = true
 @export var obstacle_scene: PackedScene
 @export var clue_scene: PackedScene
-## Animals that can be hiding here. One is picked for the day's clue.
+## Animals that can be hiding here.
 @export var species_pool: Array[SpeciesData] = []
+## How many are hiding on each trip, each in its own rustling bush and of a
+## different species where the pool allows.
+@export var animals_per_trip: int = 2
+## Rustling bushes are kept at least this many cells from each other.
+@export var clue_spacing_cells: int = 7
 ## The clue is placed at least this many cells from the player's start.
 @export var clue_min_distance_cells: int = 12
 ## Bushes with berries to pick on each trip.
@@ -206,7 +211,11 @@ func _place_clue(rng: RandomNumberGenerator) -> void:
 	if clue_scene == null or species_pool.is_empty():
 		return
 	var start_cell: Vector2i = world_to_cell(player.position)
-	for attempt: int in 200:
+	var placed: Array[Vector2i] = []
+	var out: Array[StringName] = []
+	for attempt: int in 400:
+		if placed.size() >= animals_per_trip:
+			return
 		var cell: Vector2i = Vector2i(
 			rng.randi_range(1, size_cells.x - 2), rng.randi_range(1, size_cells.y - 2)
 		)
@@ -214,14 +223,21 @@ func _place_clue(rng: RandomNumberGenerator) -> void:
 			continue
 		if (cell - start_cell).length() < clue_min_distance_cells:
 			continue
+		var crowded: bool = false
+		for other: Vector2i in placed:
+			crowded = crowded or (cell - other).length() < clue_spacing_cells
+		if crowded:
+			continue
 		# The player must be able to walk there.
 		if grid.get_id_path(start_cell, cell).is_empty():
 			continue
 		grid.set_point_solid(cell, true)
+		var species: SpeciesData = GameState.next_species(species_pool, out)
 		var bush: RustlingBush = clue_scene.instantiate()
 		entities.add_child(bush)
-		bush.setup(self, cell, GameState.next_species(species_pool))
-		return
+		bush.setup(self, cell, species)
+		placed.append(cell)
+		out.append(species.id)
 
 
 ## Berry bushes stand on their own cells, anywhere the player can walk to.

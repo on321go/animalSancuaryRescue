@@ -55,5 +55,4 @@ func _on_morning_started(_day: int) -> void:
 func _on_expedition_requested() -> void:
 	if GameState.can_explore() != &"ok":
 		return
-	GameState.expedition_taken_today = true
 	show_world.call_deferred(MEADOW)
