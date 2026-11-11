@@ -40,6 +40,12 @@ func _ready() -> void:
 	hud.add_child(gear)
 	hud.move_child(gear, 2)
 	Events.helpers_changed.connect(save_game)
+	var bag_card: BagCard = BagCard.new()
+	hud.add_child(bag_card)
+	var bag: BagButton = BagButton.new()
+	bag.pressed.connect(bag_card.open)
+	hud.add_child(bag)
+	hud.move_child(bag, 3)
 	Events.day_ended.connect(func(_day: int) -> void: save_game())
 	Events.adoption_completed.connect(
 		func(_uid: String, _adopter: StringName, _grade: int) -> void: save_game()

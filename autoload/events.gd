@@ -12,6 +12,8 @@ signal fast_travel_requested(destination: StringName)
 signal board_requested
 signal mailbox_opened
 signal helpers_changed
+## Something went in the bag (added = true), or there was no room (false).
+signal bag_changed(added: bool)
 signal adopter_visited(adopter_id: StringName)
 signal trip_end_requested
 signal trip_finished(rescued: int)

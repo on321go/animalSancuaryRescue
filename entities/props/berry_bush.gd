@@ -3,8 +3,6 @@ extends Interactable
 ## A bush with ripe berries. Tap it to walk over and pick them: they go in
 ## the bag as a special treat for wild animals. Each bush is picked once a trip.
 
-## Berries one bush gives.
-const BERRIES: int = 1
 const SPOTS: Array[Vector2] = [Vector2(-16, -22), Vector2(12, -16), Vector2(2, -40), Vector2(-6, -8)]
 
 var picked: bool = false
@@ -28,10 +26,12 @@ func _on_interact(by: Player) -> void:
 	if picked:
 		return
 	by.reach(position)
+	# No room in the bag: the berries stay on the bush for another time.
+	if not GameState.add_item(&"berry"):
+		return
 	picked = true
 	_pop = 0.0
 	remove_from_group(&"interactable")
-	GameState.berries += BERRIES
 
 
 ## One shiny berry. Shared with the action button and food on the ground.

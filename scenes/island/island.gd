@@ -89,6 +89,10 @@ const COLOURS: Dictionary[int, Array] = {
 
 @export var sanctuary_origin: Vector2i = Vector2i(50, 27)
 @export var meadow_sign_cell: Vector2i = Vector2i(15, 38)
+## Things to gather that appear in the meadow each morning.
+@export var fallen_branches: int = 16
+@export var loose_stones: int = 12
+@export var dropped_feathers: int = 9
 ## Wild animals keep at least this far from the sanctuary.
 @export var wild_min_distance_cells: int = 14
 
@@ -132,6 +136,7 @@ func _build(rng: RandomNumberGenerator) -> void:
 	today.seed = layout_seed + GameState.day * 7919
 	_hide_animals(today)
 	_grow_berries(today)
+	_scatter_forage(today)
 	var life: AmbientLife = AmbientLife.new()
 	add_child(life)
 	life.setup(self, _habitats.get(&"flowers", []), _pond_cells, _tree_spots)
@@ -208,6 +213,37 @@ func friends_not_home() -> Array:
 		if animal and animal.befriended and is_ancestor_of(animal):
 			friends.append({"species_id": String(animal.species.id), "identity": animal.identity})
 	return friends
+
+
+## Things to gather, lying where they belong: branches in the woods, stones
+## on rocky ground and by the water, feathers in the flower fields and the
+## open meadow. They lie on the ground and do not block the way.
+func _scatter_forage(rng: RandomNumberGenerator) -> void:
+	var woods: Array = _habitats.get(&"woods", [])
+	var stony: Array = _habitats.get(&"water", []).duplicate()
+	var airy: Array = _habitats.get(&"flowers", []).duplicate()
+	for cell: Vector2i in _meadow_cells:
+		var zone: Zone = zone_at(cell)
+		if zone == Zone.ROCKY:
+			stony.append(cell)
+		elif zone == Zone.OPEN:
+			airy.append(cell)
+	var taken: Dictionary[Vector2i, bool] = {}
+	for batch: Array in [[&"wood", woods, fallen_branches], [&"stone", stony, loose_stones], [&"feather", airy, dropped_feathers]]:
+		var cells: Array = batch[1]
+		var placed: int = 0
+		for attempt: int in int(batch[2]) * 40:
+			if placed >= int(batch[2]) or cells.is_empty():
+				break
+			var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+			if taken.has(cell) or not is_walkable(cell) or _beside_a_way(cell):
+				continue
+			taken[cell] = true
+			var piece: Forage = Forage.new()
+			piece.item = batch[0]
+			piece.position = cell_to_world(cell) + Vector2(rng.randf_range(-14, 14), rng.randf_range(0, 18))
+			entities.add_child(piece)
+			placed += 1
 
 
 ## A befriended animal becomes a resident of the sanctuary.

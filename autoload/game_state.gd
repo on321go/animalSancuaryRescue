@@ -4,6 +4,10 @@ extends Node
 ## Adopters in town, in house order. Their data lives in data/adopters/<id>.tres.
 const ADOPTER_IDS: Array[String] = ["baker", "gardener", "keeper"]
 
+## The bag: how many slots it has, and how many of one thing fit in a slot.
+const BAG_SLOTS: int = 6
+const BAG_STACK: int = 10
+
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
 ## this, so nothing happens while the game is closed.
@@ -50,6 +54,50 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_seconds += delta
+
+
+# --- The bag ----------------------------------------------------------------
+
+
+## How many of something the player is carrying. Berries live in the bag
+## with the building materials.
+func item_count(item: StringName) -> int:
+	return berries if item == &"berry" else materials.get(item, 0)
+
+
+## The bag as it is laid out: one [item, count] per slot in use. A full
+## stack of something spills into another slot.
+func bag_stacks() -> Array[Array]:
+	var stacks: Array[Array] = []
+	for item: StringName in ItemIcons.ORDER:
+		var left: int = item_count(item)
+		while left > 0:
+			stacks.append([item, mini(left, BAG_STACK)])
+			left -= BAG_STACK
+	return stacks
+
+
+func slots_used() -> int:
+	return bag_stacks().size()
+
+
+## Whether one more of something fits: in a part-filled stack, or a free slot.
+func can_carry(item: StringName) -> bool:
+	return item_count(item) % BAG_STACK != 0 or slots_used() < BAG_SLOTS
+
+
+## Put something in the bag. Returns false, and changes nothing, if there
+## is no room.
+func add_item(item: StringName) -> bool:
+	if not can_carry(item):
+		Events.bag_changed.emit(false)
+		return false
+	if item == &"berry":
+		berries += 1
+	else:
+		materials[item] = materials.get(item, 0) + 1
+	Events.bag_changed.emit(true)
+	return true
 
 
 func helper_on(helper: StringName) -> bool:
