@@ -22,6 +22,7 @@ func _ready() -> void:
 	holder.add_child(visual)
 	visual.scale = Vector2.ONE * _species.visual_scale
 	visual.call(&"set_species", _species)
+	GameState.dress(visual, record)
 	visual.call(&"set_healing", CareSystem.progress(record, _species.care_days))
 
 

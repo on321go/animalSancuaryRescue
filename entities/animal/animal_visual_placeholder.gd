@@ -4,6 +4,8 @@ extends Node2D
 ## three calls: set_species(), set_healing(), play().
 
 var _species: SpeciesData
+## This individual's coat. Null until set, which means the species' own colour.
+var _coat: Variant = null
 var _healing: float = 1.0
 var _animation: StringName = &"idle"
 var _time: float = 0.0
@@ -12,6 +14,12 @@ var _facing: float = 1.0
 
 func set_species(species: SpeciesData) -> void:
 	_species = species
+	queue_redraw()
+
+
+## Optional for visuals: this individual's own colour.
+func set_coat(color: Color) -> void:
+	_coat = color
 	queue_redraw()
 
 
@@ -64,7 +72,7 @@ func _draw() -> void:
 			# Head down, quick little nibbles.
 			nibble = Vector2(6, 9 + absf(sin(_time * 11.0)) * 4.0)
 
-	var body: Color = _tint(_species.body_color)
+	var body: Color = _tint(_species.body_color if _coat == null else (_coat as Color))
 	var dark: Color = _tint(Color("3a2e2a"))
 
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))

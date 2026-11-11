@@ -37,6 +37,7 @@ func _ready() -> void:
 	add_child(visual)
 	visual.scale = Vector2.ONE * species.visual_scale
 	visual.call(&"set_species", species)
+	GameState.dress(visual, record)
 	_bubbles = Node2D.new()
 	_bubbles.position = Vector2(0, -78.0 * species.visual_scale - 30.0)
 	_bubbles.z_index = 5

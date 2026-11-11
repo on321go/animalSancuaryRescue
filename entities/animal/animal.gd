@@ -83,6 +83,8 @@ var _rustle_delay: float = 0.0
 var _eat_time: float = 0.0
 var _reaction_time: float = 0.0
 var _reaction_animation: StringName = &"idle"
+## This individual's colour, kept when it is rescued.
+var coat: Color
 var _badge: Node2D
 
 
@@ -95,6 +97,9 @@ func _ready() -> void:
 	add_child(visual)
 	visual.scale = Vector2.ONE * species.visual_scale
 	visual.call(&"set_species", species)
+	coat = species.random_coat()
+	if visual.has_method(&"set_coat"):
+		visual.call(&"set_coat", coat)
 	visual.call(&"set_healing", 0.0)
 	visual.call(&"play", &"idle")
 	# Trust meter above its head.

@@ -24,7 +24,15 @@ enum TailShape { PUFF, LONG, TUFT }
 
 @export_group("Placeholder look")
 @export var body_color: Color = Color("e9cba6")
+## Coats an individual can have. One is picked for each animal when it is
+## found and stays with it for life. Empty means every one is body_color.
+@export var coat_colors: Array[Color] = []
 @export var ear_shape: EarShape = EarShape.NONE
 @export var tail_shape: TailShape = TailShape.PUFF
 ## A beak instead of a nose.
 @export var beak: bool = false
+
+
+## A coat for a new individual.
+func random_coat() -> Color:
+	return body_color if coat_colors.is_empty() else coat_colors.pick_random()

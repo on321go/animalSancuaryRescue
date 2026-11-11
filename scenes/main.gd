@@ -42,7 +42,7 @@ func _on_trip_finished(_rescued: int) -> void:
 	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
 	if wagon:
 		for rider: Animal in wagon.riders:
-			GameState.add_rescued(rider.species)
+			GameState.add_rescued(rider.species, rider.coat)
 	GameState.expeditions += 1
 	show_world.call_deferred(SANCTUARY)
 

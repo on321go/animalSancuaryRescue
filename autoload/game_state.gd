@@ -38,13 +38,15 @@ func _process(delta: float) -> void:
 
 
 ## Add a newly rescued animal. Returns its uid.
-func add_rescued(species: SpeciesData) -> String:
+func add_rescued(species: SpeciesData, coat: Variant = null) -> String:
 	var uid: String = "%s_%d" % [species.id, _next_animal_number]
 	_next_animal_number += 1
 	animals[uid] = {
 		"uid": uid,
 		"species_id": String(species.id),
 		"nickname": "",
+		# This individual's colour, as a hex string so it saves as JSON.
+		"coat": (species.random_coat() if coat == null else (coat as Color)).to_html(false),
 		"traits": [],
 		"revealed": [],
 		"care_days_done": 0,
@@ -78,6 +80,12 @@ func next_species(pool: Array[SpeciesData], avoid: Array[StringName] = []) -> Sp
 		if species.id == wanted:
 			return species
 	return pool[0]
+
+
+## Give a visual the look of one particular animal.
+func dress(visual: Node, record: Dictionary) -> void:
+	if record.has("coat") and visual.has_method(&"set_coat"):
+		visual.call(&"set_coat", Color(String(record.coat)))
 
 
 func animals_in_care() -> int:

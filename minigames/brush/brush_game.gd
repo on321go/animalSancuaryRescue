@@ -62,6 +62,7 @@ func open(animal_uid: String) -> void:
 	_holder.scale = Vector2.ONE * CLOSE_UP_SCALE
 	_holder.position = _animal_feet()
 	_visual.call(&"set_species", _species)
+	GameState.dress(_visual, _record)
 	_visual.call(&"set_healing", CareSystem.progress(_record, _species.care_days))
 	_visual.call(&"play", &"idle")
 	_place_smudges()

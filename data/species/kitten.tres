@@ -16,6 +16,7 @@ biomes = Array[StringName]([&"meadow"])
 visual_scene = ExtResource("2")
 visual_scale = 0.7
 body_color = Color(0.94, 0.63, 0.31, 1)
+coat_colors = Array[Color]([Color(0.94, 0.63, 0.31, 1), Color(0.95, 0.86, 0.72, 1), Color(0.45, 0.43, 0.5, 1), Color(0.6, 0.65, 0.74, 1), Color(0.69, 0.48, 0.3, 1)])
 ear_shape = 2
 tail_shape = 1
 beak = false
