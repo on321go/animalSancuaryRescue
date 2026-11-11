@@ -3,7 +3,9 @@ extends Control
 ## A close-up card about one animal: its name, species, what is known of its
 ## traits, and what it needs to get healthy. It opens just after an animal is
 ## befriended (with a dice to pick another name), and again at the sanctuary
-## whenever the player says hello.
+## whenever the player says hello. For an animal that is ready for a home it
+## also carries the ride button: tapping the animal only ever opens this card,
+## and the button sends it to the wagon (or back out again at home).
 
 const PANEL_SIZE: Vector2 = Vector2(880, 560)
 ## Seconds between trust filling and the card opening, for the celebration.
@@ -12,6 +14,9 @@ const CELEBRATION_SECONDS: float = 1.2
 var _panel: Control
 var _dice: BaseButton
 var _ok: BaseButton
+var _ride: BaseButton
+## The animal in the world this card is about, if it lives at the sanctuary.
+var _resident: Resident
 var _visual: Node2D
 ## The animal's identity: { coat, traits, revealed, nickname } and, for a
 ## resident, the rest of its record. A live reference, so a new name sticks.
@@ -40,6 +45,8 @@ func _ready() -> void:
 	_dice.pressed.connect(_rename)
 	_ok = _button(Vector2(PANEL_SIZE.x - 136, PANEL_SIZE.y - 136), Vector2(104, 104), _draw_ok)
 	_ok.pressed.connect(_close)
+	_ride = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_ride)
+	_ride.pressed.connect(_on_ride_pressed)
 	visible = false
 	Events.trust_filled.connect(_on_trust_filled)
 	Events.animal_card_requested.connect(_on_card_requested)
@@ -73,6 +80,12 @@ func _on_card_requested(animal_uid: String) -> void:
 
 
 func _enqueue(entry: Dictionary) -> void:
+	# A double tap asks twice: one card per animal is plenty.
+	if visible and is_same(entry.who, _who):
+		return
+	for waiting: Dictionary in _waiting:
+		if is_same(waiting.who, entry.who):
+			return
 	_waiting.append(entry)
 	if not visible:
 		_show_next()
@@ -92,6 +105,8 @@ func _show_next() -> void:
 	_new_friend = entry.new
 	_time = 0.0
 	_dice.visible = _new_friend
+	_resident = null if _new_friend else _find_resident(String(_who.get("uid", "")))
+	_ride.visible = _resident != null and String(_who.get("status", "")) == "ready"
 	_visual = _species.visual_scene.instantiate()
 	_visual.position = Vector2(232, 430)
 	_visual.scale = Vector2.ONE * _species.visual_scale * 4.4
@@ -106,6 +121,27 @@ func _show_next() -> void:
 
 func _close() -> void:
 	_show_next()
+
+
+func _find_resident(animal_uid: String) -> Resident:
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		var resident: Resident = node as Resident
+		if resident and resident.record.uid == animal_uid:
+			return resident
+	return null
+
+
+func _ride_possible() -> bool:
+	if not is_instance_valid(_resident):
+		return false
+	return _resident.can_hop_out() if _resident.is_riding() else _resident.can_hop_in()
+
+
+func _on_ride_pressed() -> void:
+	if not _ride_possible():
+		return
+	_resident.toggle_ride()
+	_close()
 
 
 func _rename() -> void:
@@ -125,6 +161,7 @@ func _process(delta: float) -> void:
 	_panel.queue_redraw()
 	_dice.queue_redraw()
 	_ok.queue_redraw()
+	_ride.queue_redraw()
 
 
 func _set_player_input(enabled: bool) -> void:
@@ -191,7 +228,10 @@ func _draw_panel() -> void:
 	_panel.draw_line(arrow + Vector2(10, 0), arrow + Vector2(2, -8), Color("cdbf9f"), 4.0, true)
 	_panel.draw_line(arrow + Vector2(10, 0), arrow + Vector2(2, 8), Color("cdbf9f"), 4.0, true)
 	Emote.draw_heart(_panel, arrow + Vector2(44, -6), 30.0, Color("ff6f8f") if done >= days else Color("f1c7d1"))
-	# The care it will ask for.
+	# The care it will ask for. A ready animal is past that, and the ride
+	# button takes the room.
+	if _ride.visible:
+		return
 	var needs: Array[String] = ["hungry", "lonely", "dirty"]
 	for i: int in needs.size():
 		var at: Vector2 = Vector2(left + 26 + i * 64.0, 474)
@@ -214,6 +254,53 @@ func _draw_dice(button: BaseButton) -> void:
 	var c: Vector2 = button.size / 2.0
 	for pip: Vector2 in [Vector2(-15, -15), Vector2(15, -15), Vector2(0, 0), Vector2(-15, 15), Vector2(15, 15)]:
 		button.draw_circle(c + pip, 5.5, Color("e8574f"))
+
+
+## The ride button: a wagon with an arrow in, or a house when it is aboard.
+## Greyed when it cannot be used (wagon full or away, or not at home).
+func _draw_ride(button: BaseButton) -> void:
+	if not is_instance_valid(_resident):
+		return
+	var possible: bool = _ride_possible()
+	var pressed_now: bool = possible and button.get_draw_mode() == BaseButton.DRAW_PRESSED
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("ffe2a8") if pressed_now else Color.WHITE
+	style.border_color = Color("e2c98f")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(24)
+	style.shadow_color = Color(0, 0, 0, 0.14)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 3)
+	button.draw_style_box(style, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+	var c: Vector2 = button.size / 2.0 + (Vector2(0, 2) if pressed_now else Vector2.ZERO)
+	if _resident.is_riding():
+		# Aboard: an arrow out towards home.
+		_draw_arrow(button, c + Vector2(-34, 4), c + Vector2(-8, 4))
+		IconButton.draw_house(button, c + Vector2(20, 10), 0.6)
+	else:
+		_draw_arrow(button, c + Vector2(-40, -22), c + Vector2(-16, -6))
+		var w: Vector2 = c + Vector2(10, 14)
+		button.draw_rect(Rect2(w + Vector2(-30, -36), Vector2(60, 6)), Color("243b6b"))
+		for x: float in [-26.0, 26.0]:
+			button.draw_line(w + Vector2(x, -30), w + Vector2(x, -10), Color("47606a"), 3.0)
+		button.draw_rect(Rect2(w + Vector2(-30, -12), Vector2(60, 18)), Color("5fb7c9"))
+		for x: float in [-18.0, 18.0]:
+			button.draw_circle(w + Vector2(x, 8), 9.0, Color("3d3a3a"))
+			button.draw_circle(w + Vector2(x, 8), 4.0, Color("d5d0c8"))
+	if not possible:
+		# Washed out, so it reads as "not right now".
+		var veil: StyleBoxFlat = StyleBoxFlat.new()
+		veil.bg_color = Color(1.0, 0.98, 0.94, 0.72)
+		veil.set_corner_radius_all(24)
+		button.draw_style_box(veil, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+
+
+func _draw_arrow(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
+	var colour: Color = Color("ff8a3d")
+	var along: Vector2 = (to - from).normalized()
+	canvas.draw_line(from, to, colour, 6.0, true)
+	canvas.draw_line(to, to - along.rotated(0.6) * 13.0, colour, 6.0, true)
+	canvas.draw_line(to, to - along.rotated(-0.6) * 13.0, colour, 6.0, true)
 
 
 func _draw_ok(button: BaseButton) -> void:

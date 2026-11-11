@@ -37,6 +37,7 @@ func setup(animal_record: Dictionary, world_pos: Vector2, roam: Rect2) -> void:
 
 func _ready() -> void:
 	pick_offset = Vector2(0, -20)
+	add_to_group(&"resident")
 	visual = species.visual_scene.instantiate()
 	add_child(visual)
 	visual.scale = Vector2.ONE * species.visual_scale
@@ -75,21 +76,15 @@ func _resting_animation() -> StringName:
 func _on_interact(by: Player) -> void:
 	if _busy:
 		return
-	if record.status == "ready":
+	if _riding:
+		# In the wagon: a tap is still just a closer look. Getting out again
+		# is a button on its card.
 		by.reach(global_position, 0.5)
-		if _riding:
-			# Only gets out at home; anywhere else it stays put for the ride.
-			if global_position.distance_to(_home) < Biome.CELL * 14.0:
-				_hop_out()
-			else:
-				_emote(Emote.Kind.HEART)
-			return
-		var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
-		if wagon and wagon.is_parked() and wagon.has_free_seat():
-			_hop_in(wagon)
-			return
-	if record.needs_today.is_empty():
-		# Nothing needed: a friendly hello.
+		_emote(Emote.Kind.HEART)
+		Events.animal_card_requested.emit(record.uid)
+		return
+	if record.needs_today.is_empty() or record.status == "ready":
+		# Nothing needed: a friendly hello. Tapping never sends it anywhere.
 		by.reach(position)
 		_emote(Emote.Kind.HEART)
 		visual.call(&"play", &"happy")
@@ -116,6 +111,31 @@ func _on_interact(by: Player) -> void:
 	if visual.has_method(&"face"):
 		visual.call(&"face", by.position.x - position.x)
 	get_tree().create_timer(CARE_SECONDS).timeout.connect(_finish_care.bind(need, by))
+
+
+func is_riding() -> bool:
+	return _riding
+
+
+## Ready for a home, with a parked wagon that has a seat to spare.
+func can_hop_in() -> bool:
+	if _busy or _riding or record.status != "ready":
+		return false
+	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+	return wagon != null and wagon.is_parked() and wagon.has_free_seat()
+
+
+## Only gets out at home; anywhere else it stays put for the ride.
+func can_hop_out() -> bool:
+	return _riding and not _busy and global_position.distance_to(_home) < Biome.CELL * 14.0
+
+
+## The ride button on the animal card: into the wagon, or back out at home.
+func toggle_ride() -> void:
+	if can_hop_out():
+		_hop_out()
+	elif can_hop_in():
+		_hop_in(get_tree().get_first_node_in_group(&"wagon") as Wagon)
 
 
 ## Ready for a home: run to the wagon and jump in for the trip to town.
