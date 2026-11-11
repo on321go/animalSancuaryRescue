@@ -6,13 +6,26 @@ const SANCTUARY: String = "res://scenes/sanctuary/sanctuary.tscn"
 const MEADOW: String = "res://scenes/biomes/meadow.tscn"
 
 @onready var world: Node2D = $World
+@onready var hud: CanvasLayer = $HUD
+
+var _light: CanvasModulate
 
 
 func _ready() -> void:
 	Events.trip_finished.connect(_on_trip_finished)
 	Events.expedition_requested.connect(_on_expedition_requested)
 	Events.morning_started.connect(_on_morning_started)
+	# The day's light tints the world but not the HUD, which is on its own layer.
+	_light = CanvasModulate.new()
+	add_child(_light)
+	var dial: DayDial = DayDial.new()
+	hud.add_child(dial)
+	hud.move_child(dial, 0)
 	show_world(SANCTUARY)
+
+
+func _process(_delta: float) -> void:
+	_light.color = DayClock.light()
 
 
 func show_world(scene_path: String) -> void:
@@ -40,4 +53,7 @@ func _on_morning_started(_day: int) -> void:
 
 
 func _on_expedition_requested() -> void:
+	if GameState.can_explore() != &"ok":
+		return
+	GameState.expedition_taken_today = true
 	show_world.call_deferred(MEADOW)

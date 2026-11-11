@@ -7,6 +7,13 @@ var day: int = 1
 var play_seconds: float = 0.0
 ## Expeditions finished so far. Varies the biome layout between trips.
 var expeditions: int = 0
+## Soft limit: one expedition a day. Cleared when the player sleeps.
+var expedition_taken_today: bool = false
+## Beds in the pen, and waiting spots beside it. Until adoption exists
+## (Milestone 3) animals cannot leave, so the limit that stops expeditions
+## is beds plus waiting spots. Once they can be adopted it drops to beds.
+var pen_capacity: int = 3
+var waiting_capacity: int = 3
 var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)
@@ -46,6 +53,20 @@ func add_rescued(species: SpeciesData) -> String:
 	# A newcomer asks for something within seconds, so there is care to give on day one.
 	CareSystem.start_care(animals[uid], play_seconds, _rng)
 	return uid
+
+
+func animals_in_care() -> int:
+	return animals_with_status(&"healing").size() + animals_with_status(&"ready").size()
+
+
+## Whether the player may set off: "ok", "rested" (already went out today)
+## or "full" (no room for another animal).
+func can_explore() -> StringName:
+	if expedition_taken_today:
+		return &"rested"
+	if animals_in_care() >= pen_capacity + waiting_capacity:
+		return &"full"
+	return &"ok"
 
 
 ## Records with a status (wild, healing, ready, adopted, forever), oldest first.
