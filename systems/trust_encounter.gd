@@ -3,9 +3,10 @@ extends RefCounted
 ## Rules for befriending one animal. Pure logic: no nodes, no signals.
 ## Trust only ever goes up. The animal's temperament decides which action
 ## it likes best; repeating an action it is unsure about gives the least.
-## Food is never refused: a treat is always at least liked.
+## Food is never refused: a treat is always at least liked. A foraged berry
+## is a special treat that every animal loves.
 
-enum Action { WAIT, TREAT, HUM }
+enum Action { WAIT, TREAT, HUM, BERRY }
 enum Reaction { UNSURE, LIKED, LOVED }
 
 const MAX_TRUST: float = 100.0
@@ -34,6 +35,11 @@ static func preferred_for(temperament: SpeciesData.Temperament) -> Action:
 			return Action.TREAT
 
 
+## Carrots and berries: things the animal eats.
+static func is_food(action: Action) -> bool:
+	return action == Action.TREAT or action == Action.BERRY
+
+
 func is_full() -> bool:
 	return trust >= MAX_TRUST
 
@@ -41,10 +47,10 @@ func is_full() -> bool:
 func apply(action: Action) -> Reaction:
 	var reaction: Reaction = Reaction.LIKED
 	var gain: float = GAIN_LIKED
-	if action == preferred:
+	if action == preferred or action == Action.BERRY:
 		reaction = Reaction.LOVED
 		gain = GAIN_LOVED
-	elif action == _last_action and action != Action.TREAT:
+	elif action == _last_action and not is_food(action):
 		reaction = Reaction.UNSURE
 		gain = GAIN_UNSURE
 	_last_action = action

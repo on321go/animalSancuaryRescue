@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scenes/biomes/biome.gd" id="1"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="2"]
@@ -7,6 +7,8 @@
 
 [ext_resource type="PackedScene" path="res://entities/clues/rustling_bush.tscn" id="5"]
 [ext_resource type="Resource" path="res://data/species/bunny.tres" id="6"]
+[ext_resource type="Resource" path="res://data/species/kitten.tres" id="10"]
+[ext_resource type="Resource" path="res://data/species/duckling.tres" id="11"]
 [ext_resource type="Script" path="res://data/species_data.gd" id="7"]
 
 [ext_resource type="Script" path="res://entities/wagon/wagon.gd" id="8"]
@@ -16,7 +18,8 @@
 script = ExtResource("1")
 obstacle_scene = ExtResource("3")
 clue_scene = ExtResource("5")
-species_pool = Array[ExtResource("7")]([ExtResource("6")])
+species_pool = Array[ExtResource("7")]([ExtResource("6"), ExtResource("10"), ExtResource("11")])
+berry_bush_count = 4
 
 [node name="TapMarker" type="Node2D" parent="."]
 script = ExtResource("4")

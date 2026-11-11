@@ -93,9 +93,16 @@ func _place_smudges() -> void:
 	rng.randomize()
 	# Spots on the placeholder, in the visual's own coordinates: chest, belly,
 	# back, tail and ears. Nothing over the face, so its eyes stay visible.
+	# The top spot sits on the ears, or on the crown of the head without long ears.
+	var top: Vector2 = Vector2(3, -56)
+	match _species.ear_shape:
+		SpeciesData.EarShape.POINTY:
+			top = Vector2(4, -47)
+		SpeciesData.EarShape.NONE:
+			top = Vector2(2, -44)
 	var patches: Array[Array] = [
 		[Vector2(6, -20), 5.0], [Vector2(-2, -7), 6.0], [Vector2(-10, -18), 5.0],
-		[Vector2(-17, -11), 3.0], [Vector2(3, -56), 4.0],
+		[Vector2(-17, -11), 3.0], [top, 3.0 if top.y > -50.0 else 4.0],
 	]
 	var attempts: int = 0
 	while _smudges.size() < SMUDGE_COUNT and attempts < 400:

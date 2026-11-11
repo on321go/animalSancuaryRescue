@@ -5,6 +5,7 @@ extends Resource
 enum Size { SMALL, MEDIUM, LARGE }
 enum Temperament { SHY, CALM, PLAYFUL }
 enum EarShape { NONE, LONG, POINTY }
+enum TailShape { PUFF, LONG, TUFT }
 
 @export var id: StringName
 @export var display_name: String
@@ -24,3 +25,6 @@ enum EarShape { NONE, LONG, POINTY }
 @export_group("Placeholder look")
 @export var body_color: Color = Color("e9cba6")
 @export var ear_shape: EarShape = EarShape.NONE
+@export var tail_shape: TailShape = TailShape.PUFF
+## A beak instead of a nose.
+@export var beak: bool = false

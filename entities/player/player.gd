@@ -173,6 +173,8 @@ func can_use(action: TrustEncounter.Action) -> bool:
 		return false
 	if _cooldowns.get(action, 0.0) > 0.0:
 		return false
+	if action == TrustEncounter.Action.BERRY:
+		return GameState.berries > 0
 	# A carrot can be put down anywhere. Sitting and humming need an audience.
 	return action == TrustEncounter.Action.TREAT or target_animal() != null
 
@@ -189,14 +191,16 @@ func perform_action(action: TrustEncounter.Action) -> void:
 	_action_lock = action_pause
 	var toward: Vector2 = animal.position if animal else position + Vector2(_face_x, 0)
 	show_action(action, toward)
-	if action != TrustEncounter.Action.TREAT:
+	if action == TrustEncounter.Action.BERRY:
+		GameState.berries -= 1
+	if not TrustEncounter.is_food(action):
 		animal.receive_action(action)
 	elif animal and animal.will_hand_feed():
 		animal.receive_action(action)
 	else:
-		# Too nervous (or nobody about): the carrot goes on the ground, a
+		# Too nervous (or nobody about): the food goes on the ground, a
 		# step in front of the player.
-		_biome.place_food(position + (toward - position).normalized() * Biome.CELL)
+		_biome.place_food(position + (toward - position).normalized() * Biome.CELL, action)
 
 
 ## Show what the player is doing for an animal, facing it.
@@ -207,7 +211,7 @@ func show_action(action: TrustEncounter.Action, toward: Vector2) -> void:
 	match action:
 		TrustEncounter.Action.WAIT:
 			visual.play_pose(&"sit")
-		TrustEncounter.Action.TREAT:
+		TrustEncounter.Action.TREAT, TrustEncounter.Action.BERRY:
 			visual.play_pose(&"offer")
 		TrustEncounter.Action.HUM:
 			visual.play_pose(&"hum")

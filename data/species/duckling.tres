@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpeciesData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/species_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://entities/animal/animal_visual_placeholder.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"duckling"
+display_name = "Duckling"
+size = 0
+temperament = 1
+care_days = 3
+skittishness = 0
+favourite_treat = &"berry"
+biomes = Array[StringName]([&"meadow"])
+visual_scene = ExtResource("2")
+visual_scale = 0.55
+body_color = Color(0.97, 0.84, 0.3, 1)
+ear_shape = 0
+tail_shape = 2
+beak = true

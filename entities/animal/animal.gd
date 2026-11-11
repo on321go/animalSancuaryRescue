@@ -169,7 +169,7 @@ func receive_action(action: TrustEncounter.Action) -> TrustEncounter.Reaction:
 
 	var loved: bool = reaction == TrustEncounter.Reaction.LOVED
 	_emote(Emote.Kind.BIG_HEART if loved else Emote.Kind.HEART)
-	if action == TrustEncounter.Action.TREAT:
+	if TrustEncounter.is_food(action):
 		_react(&"eat", 1.6)
 	else:
 		_react(&"happy" if loved else &"hop", 0.5)
@@ -314,8 +314,8 @@ func _go_to_food(food: Carrot) -> void:
 func _finish_eating(food: Carrot) -> void:
 	food.queue_free()
 	_biome.food = null
-	trust_encounter.apply(TrustEncounter.Action.TREAT)
-	_emote(Emote.Kind.HEART)
+	var reaction: TrustEncounter.Reaction = trust_encounter.apply(food.kind)
+	_emote(Emote.Kind.BIG_HEART if reaction == TrustEncounter.Reaction.LOVED else Emote.Kind.HEART)
 	_trust_changed()
 	_home = _biome.world_to_cell(position)
 	_wait = 1.5

@@ -18,6 +18,8 @@ const CELL: int = 64
 @export var species_pool: Array[SpeciesData] = []
 ## The clue is placed at least this many cells from the player's start.
 @export var clue_min_distance_cells: int = 12
+## Bushes with berries to pick on each trip.
+@export var berry_bush_count: int = 0
 
 var grid: AStarGrid2D = AStarGrid2D.new()
 ## The carrot currently on the ground, if any. Only one at a time.
@@ -47,6 +49,7 @@ func _ready() -> void:
 		signpost.position = cell_to_world(sign_cell) + Vector2(0, CELL * 0.3)
 	_scatter_obstacles(rng)
 	_place_clue(rng)
+	_place_berry_bushes(rng)
 	player.setup(self)
 	if wagon:
 		wagon.add_to_group(&"wagon")
@@ -163,11 +166,14 @@ func nearest_wild_animal(from_world: Vector2, max_distance: float) -> Animal:
 	return best
 
 
-## Put a carrot on the ground, replacing any carrot already out.
-func place_food(world_pos: Vector2) -> Carrot:
+## Put food on the ground (a carrot or a berry), replacing any already out.
+func place_food(
+	world_pos: Vector2, kind: TrustEncounter.Action = TrustEncounter.Action.TREAT
+) -> Carrot:
 	if is_instance_valid(food):
 		food.queue_free()
 	food = Carrot.new()
+	food.kind = kind
 	food.player = player
 	food.position = cell_to_world(nearest_walkable(world_to_cell(world_pos)))
 	entities.add_child(food)
@@ -214,8 +220,29 @@ func _place_clue(rng: RandomNumberGenerator) -> void:
 		grid.set_point_solid(cell, true)
 		var bush: RustlingBush = clue_scene.instantiate()
 		entities.add_child(bush)
-		bush.setup(self, cell, species_pool[rng.randi_range(0, species_pool.size() - 1)])
+		bush.setup(self, cell, GameState.next_species(species_pool))
 		return
+
+
+## Berry bushes stand on their own cells, anywhere the player can walk to.
+func _place_berry_bushes(rng: RandomNumberGenerator) -> void:
+	var start_cell: Vector2i = world_to_cell(player.position)
+	var placed: int = 0
+	for attempt: int in berry_bush_count * 60:
+		if placed >= berry_bush_count:
+			return
+		var cell: Vector2i = Vector2i(
+			rng.randi_range(1, size_cells.x - 2), rng.randi_range(1, size_cells.y - 2)
+		)
+		if grid.is_point_solid(cell) or (cell - start_cell).length() < 4.0:
+			continue
+		if grid.get_id_path(start_cell, cell).is_empty():
+			continue
+		grid.set_point_solid(cell, true)
+		var bush: BerryBush = BerryBush.new()
+		bush.position = cell_to_world(cell) + Vector2(0, CELL * 0.3)
+		entities.add_child(bush)
+		placed += 1
 
 
 func _scatter_obstacles(rng: RandomNumberGenerator) -> void:

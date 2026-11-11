@@ -1,7 +1,7 @@
 class_name ActionBar
 extends Control
-## The three things the player can do for a wild animal, always on screen
-## while on foot: sit quietly, put down a carrot, hum.
+## The things the player can do for a wild animal, always on screen while on
+## foot: sit quietly, put down a carrot, hum, and offer a foraged berry.
 ## The player decides what is usable (Player.can_use()); this only draws it.
 
 var _buttons: Array[ActionButton] = []
@@ -23,7 +23,10 @@ func _ready() -> void:
 	_row.offset_bottom = -18.0
 	add_child(_row)
 	for action: TrustEncounter.Action in [
-		TrustEncounter.Action.WAIT, TrustEncounter.Action.TREAT, TrustEncounter.Action.HUM
+		TrustEncounter.Action.WAIT,
+		TrustEncounter.Action.TREAT,
+		TrustEncounter.Action.HUM,
+		TrustEncounter.Action.BERRY,
 	]:
 		var button: ActionButton = ActionButton.new()
 		button.custom_minimum_size = Vector2(108, 108)
@@ -46,6 +49,8 @@ func _process(_delta: float) -> void:
 	var animal: Animal = player.target_animal()
 	for button: ActionButton in _buttons:
 		button.cooldown = player.cooldown_ratio(button.action)
+		if button.action == TrustEncounter.Action.BERRY:
+			button.count = GameState.berries
 		var locked: bool = not player.can_use(button.action)
 		if button.disabled != locked:
 			button.disabled = locked

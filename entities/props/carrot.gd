@@ -1,11 +1,14 @@
 class_name Carrot
 extends Node2D
-## A carrot left on the ground for a wild animal. The animal will only come
-## for it once the player has stepped outside the ring drawn around it.
+## Food left on the ground for a wild animal: a carrot, or a foraged berry.
+## The animal will only come for it once the player has stepped outside the
+## ring drawn around it.
 
 ## How far the player must back away before an animal dares to approach.
 @export var space_radius: float = Biome.CELL * 3.0
 
+## What it is: Action.TREAT (a carrot) or Action.BERRY.
+var kind: TrustEncounter.Action = TrustEncounter.Action.TREAT
 ## 1 = whole, 0 = eaten. Set by the animal as it eats.
 var amount: float = 1.0:
 	set(value):
@@ -52,6 +55,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.15))
 	draw_set_transform(Vector2.ZERO)
+	if kind == TrustEncounter.Action.BERRY:
+		BerryBush.draw_berry(self, Vector2(-7, -8), 8.0 * sqrt(amount))
+		BerryBush.draw_berry(self, Vector2(7, -7), 7.0 * sqrt(amount))
+		BerryBush.draw_berry(self, Vector2(0, -15), 7.0 * sqrt(amount))
+		return
 	draw_colored_polygon(
 		PackedVector2Array([Vector2(-8, -12), Vector2(-8, 0), Vector2(-8 + length, -5)]),
 		Color("f28c38")

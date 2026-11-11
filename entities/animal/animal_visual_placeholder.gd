@@ -72,7 +72,24 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, -lift), 0.0, Vector2(_facing, squash))
 
 	# Tail, body, head
-	draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
+	match _species.tail_shape:
+		SpeciesData.TailShape.LONG:
+			# A long tail that curls up and sways.
+			var sway: float = sin(_time * 3.0) * 4.0
+			draw_polyline(
+				PackedVector2Array(
+					[Vector2(-14, -8), Vector2(-26, -12), Vector2(-31 + sway * 0.5, -26), Vector2(-27 + sway, -38)]
+				),
+				body.darkened(0.12), 6.0, true
+			)
+			draw_circle(Vector2(-27 + sway, -38), 3.0, body.darkened(0.12))
+		SpeciesData.TailShape.TUFT:
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(-12, -20), Vector2(-27, -27), Vector2(-15, -8)]),
+				body.darkened(0.08)
+			)
+		_:
+			draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
 	draw_circle(Vector2(0, -15), 17.0, body)
 	draw_set_transform(Vector2(0, -lift) + nibble * Vector2(_facing, 1.0), 0.0, Vector2(_facing, squash))
 	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
@@ -98,5 +115,11 @@ func _draw() -> void:
 	else:
 		draw_circle(Vector2(0, -36), 2.2, dark)
 		draw_circle(Vector2(10, -36), 2.2, dark)
-	draw_circle(Vector2(5, -31), 1.8, _tint(Color("d9828a")))
+	if _species.beak:
+		draw_colored_polygon(
+			PackedVector2Array([Vector2(9, -34), Vector2(24, -30), Vector2(9, -26)]),
+			_tint(Color("f08a2c"))
+		)
+	else:
+		draw_circle(Vector2(5, -31), 1.8, _tint(Color("d9828a")))
 	draw_set_transform(Vector2.ZERO)

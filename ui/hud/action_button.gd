@@ -16,7 +16,18 @@ var cooldown: float = 0.0:
 			cooldown = clampf(value, 0.0, 1.0)
 			queue_redraw()
 
+## Shown as a number badge when 0 or more: how many are left in the bag.
+var count: int = -1:
+	set(value):
+		if value != count:
+			# A little bounce when one is picked.
+			if value > count and count >= 0:
+				_bump = 1.0
+			count = value
+			queue_redraw()
+
 var _time: float = 0.0
+var _bump: float = 0.0
 
 
 func _init() -> void:
@@ -27,6 +38,9 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if hinting:
 		_time += delta
+		queue_redraw()
+	if _bump > 0.0:
+		_bump = maxf(0.0, _bump - delta * 3.0)
 		queue_redraw()
 
 
@@ -68,6 +82,13 @@ func _draw() -> void:
 			draw_circle(c + Vector2(-8, 18), 11.0, ink)
 			draw_line(c + Vector2(2, 18), c + Vector2(2, -28), ink, 5.0, true)
 			draw_line(c + Vector2(2, -28), c + Vector2(20, -18), ink, 7.0, true)
+		TrustEncounter.Action.BERRY:
+			# A cluster of berries with a leaf.
+			draw_line(c + Vector2(0, -16), c + Vector2(6, -34), Color("4fa35a"), 6.0, true)
+			draw_circle(c + Vector2(13, -30), 9.0, Color("4fa35a"))
+			BerryBush.draw_berry(self, c + Vector2(-13, -2), 15.0)
+			BerryBush.draw_berry(self, c + Vector2(13, -2), 15.0)
+			BerryBush.draw_berry(self, c + Vector2(0, 18), 15.0)
 	if cooldown > 0.0:
 		# A pie that empties clockwise as the action becomes ready again.
 		var points: PackedVector2Array = PackedVector2Array([c])
@@ -76,3 +97,16 @@ func _draw() -> void:
 			var angle: float = -PI / 2.0 + TAU * (1.0 - cooldown) + TAU * cooldown * i / steps
 			points.append(c + Vector2.RIGHT.rotated(angle) * radius)
 		draw_colored_polygon(points, Color(0.2, 0.22, 0.25, 0.55))
+	if count >= 0:
+		var badge: Vector2 = Vector2(size.x - 24.0, 24.0)
+		var badge_radius: float = 19.0 + _bump * 7.0
+		draw_circle(badge, badge_radius + 3.0, Color.WHITE)
+		draw_circle(badge, badge_radius, Color("c8364b") if count > 0 else Color("9a9a9a"))
+		var font: Font = get_theme_default_font()
+		var text: String = str(count)
+		var font_size: int = 24
+		var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		draw_string(
+			font, badge + Vector2(-text_size.x / 2.0, font_size * 0.35), text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE
+		)

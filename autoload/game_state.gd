@@ -14,6 +14,8 @@ var expedition_taken_today: bool = false
 ## is beds plus waiting spots. Once they can be adopted it drops to beds.
 var pen_capacity: int = 3
 var waiting_capacity: int = 3
+## Foraged berries in the bag. A special treat for wild animals.
+var berries: int = 0
 var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)
@@ -24,6 +26,8 @@ var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
 
 var _next_animal_number: int = 1
+## Species ids still to turn up before any repeats.
+var _species_bag: Array[StringName] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -53,6 +57,25 @@ func add_rescued(species: SpeciesData) -> String:
 	# A newcomer asks for something within seconds, so there is care to give on day one.
 	CareSystem.start_care(animals[uid], play_seconds, _rng)
 	return uid
+
+
+## Which animal is hiding out there this trip. Every species in the pool
+## turns up once, in a random order, before any comes round again.
+func next_species(pool: Array[SpeciesData]) -> SpeciesData:
+	if _species_bag.is_empty():
+		for species: SpeciesData in pool:
+			_species_bag.append(species.id)
+		# Fisher-Yates, on our own generator.
+		for i: int in range(_species_bag.size() - 1, 0, -1):
+			var j: int = _rng.randi_range(0, i)
+			var swap: StringName = _species_bag[i]
+			_species_bag[i] = _species_bag[j]
+			_species_bag[j] = swap
+	var wanted: StringName = _species_bag.pop_back()
+	for species: SpeciesData in pool:
+		if species.id == wanted:
+			return species
+	return pool[0]
 
 
 func animals_in_care() -> int:

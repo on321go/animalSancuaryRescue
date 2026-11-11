@@ -17,6 +17,13 @@ func _initialize() -> void:
 	shy.apply(TrustEncounter.Action.TREAT)
 	_check(shy.apply(TrustEncounter.Action.TREAT) == TrustEncounter.Reaction.LIKED, "food is never refused")
 
+	shy = TrustEncounter.new(SpeciesData.Temperament.SHY)
+	_check(shy.apply(TrustEncounter.Action.BERRY) == TrustEncounter.Reaction.LOVED, "a berry is loved")
+	_check(shy.apply(TrustEncounter.Action.BERRY) == TrustEncounter.Reaction.LOVED, "a second berry is still loved")
+	_check(is_equal_approx(shy.trust, TrustEncounter.GAIN_LOVED * 2.0), "berries give the loved gain")
+	_check(TrustEncounter.is_food(TrustEncounter.Action.BERRY), "a berry is food")
+	_check(not TrustEncounter.is_food(TrustEncounter.Action.HUM), "humming is not food")
+
 	var playful: TrustEncounter = TrustEncounter.new(SpeciesData.Temperament.PLAYFUL)
 	_check(playful.apply(TrustEncounter.Action.WAIT) == TrustEncounter.Reaction.LIKED, "other action is liked")
 	_check(playful.apply(TrustEncounter.Action.WAIT) == TrustEncounter.Reaction.UNSURE, "repeating it is unsure")
