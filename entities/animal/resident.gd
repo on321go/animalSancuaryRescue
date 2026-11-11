@@ -1,9 +1,10 @@
 class_name Resident
 extends Interactable
-## A rescued animal living at the sanctuary. Each morning it shows one or two
-## needs as picture bubbles. Tapping it walks the player over to meet the
-## next need. A day with every need met counts towards healing; colour comes
-## back as care days add up.
+## A rescued animal living at the sanctuary. It asks for one thing at a time
+## with a picture bubble, and tapping it walks the player over to help. The
+## waits between needs grow as it settles in (see CareSystem). Three needs
+## met in a day, shown as dots, make it a care day; colour comes back as
+## care days add up.
 
 const CARE_SECONDS: float = 1.6
 
@@ -19,6 +20,7 @@ var _busy: bool = false
 var _home: Vector2
 var _roam_wait: float = 2.0
 var _time: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func setup(animal_record: Dictionary, world_pos: Vector2, roam: Rect2) -> void:
@@ -41,6 +43,7 @@ func _ready() -> void:
 	_bubbles.draw.connect(_draw_bubbles)
 	add_child(_bubbles)
 	Events.brush_finished.connect(_on_brush_finished)
+	_rng.randomize()
 	refresh()
 
 
@@ -103,7 +106,7 @@ func _on_brush_finished(animal_uid: String, completed: bool) -> void:
 
 func _finish_care(need: String, by: Player) -> void:
 	_busy = false
-	CareSystem.clear_need(record, need)
+	CareSystem.clear_need(record, need, GameState.play_seconds)
 	Events.need_met.emit(record.uid, StringName(need))
 	_emote(Emote.Kind.BIG_HEART if record.needs_today.is_empty() else Emote.Kind.HEART)
 	if is_instance_valid(by):
@@ -113,8 +116,10 @@ func _finish_care(need: String, by: Player) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not record.needs_today.is_empty() or record.status == "ready":
-		_bubbles.queue_redraw()
+	# The next need appears when its time comes, including time spent away.
+	if not _busy and CareSystem.update(record, GameState.play_seconds, _rng):
+		refresh()
+	_bubbles.queue_redraw()
 	if _busy or not is_playful():
 		return
 	# Well enough to potter about the pen.
@@ -151,6 +156,14 @@ func _draw_bubbles() -> void:
 			var spark: Vector2 = Vector2(0, bob - 6.0) + Vector2.RIGHT.rotated(angle) * 24.0
 			_bubbles.draw_circle(spark, 2.5 + sin(_time * 6.0 + i) * 1.2, Color("ffe27a"))
 		return
+	# Today's care: one dot per need met, up to the daily target.
+	var target: int = CareSystem.DAILY_TARGET
+	var done: bool = CareSystem.is_cared_for(record)
+	for i: int in target:
+		var dot: Vector2 = Vector2((i - (target - 1) / 2.0) * 13.0, 34.0)
+		_bubbles.draw_circle(dot, 5.5, Color(1, 1, 1, 0.9))
+		var filled: Color = Color("ffc93f") if done else Color("ff8fa8")
+		_bubbles.draw_circle(dot, 4.0, filled if i < record.met_today else Color("d9d2c4"))
 	for i: int in needs.size():
 		var center: Vector2 = Vector2((i - (needs.size() - 1) / 2.0) * 44.0, bob)
 		_bubbles.draw_circle(center + Vector2(0, 2), 20.0, Color(0, 0, 0, 0.12))

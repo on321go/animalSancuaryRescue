@@ -38,14 +38,21 @@ func _draw() -> void:
 		Emote.draw_heart(self, Vector2(x + 10.0, y - 4.0), 30.0, Color("ff6f8f"))
 		return
 	if show_needs:
-		if record.needs_today.is_empty():
-			# All cared for today: a tick.
-			draw_line(Vector2(x, y), Vector2(x + 10, y + 10), Color("5fb760"), 6.0, true)
-			draw_line(Vector2(x + 10, y + 10), Vector2(x + 30, y - 12), Color("5fb760"), 6.0, true)
-		for i: int in record.needs_today.size():
-			var center: Vector2 = Vector2(x + 18.0 + i * 50.0, y)
+		# Today's dots, then a tick if the day will count, or what it wants now.
+		var target: int = CareSystem.DAILY_TARGET
+		var cared: bool = CareSystem.is_cared_for(record)
+		for i: int in target:
+			var dot: Vector2 = Vector2(x + 10.0 + i * 30.0, y)
+			var filled: Color = Color("ffc93f") if cared else Color("ff8fa8")
+			draw_circle(dot, 10.0, filled if i < record.met_today else Color("e8dfcf"))
+		var after: float = x + target * 30.0 + 22.0
+		if cared:
+			draw_line(Vector2(after, y), Vector2(after + 10, y + 10), Color("5fb760"), 6.0, true)
+			draw_line(Vector2(after + 10, y + 10), Vector2(after + 30, y - 12), Color("5fb760"), 6.0, true)
+		elif not record.needs_today.is_empty():
+			var center: Vector2 = Vector2(after + 16.0, y)
 			draw_circle(center, 21.0, Color("efe6d6"))
-			NeedIcons.draw(self, record.needs_today[i], center)
+			NeedIcons.draw(self, record.needs_today[0], center)
 		return
 	for i: int in _species.care_days:
 		var center: Vector2 = Vector2(x + 14.0 + i * 40.0, y)

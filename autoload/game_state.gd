@@ -2,6 +2,9 @@ extends Node
 ## Everything that gets saved. See the Technical Plan, "Data model".
 
 var day: int = 1
+## Seconds the game has been open and running. Need timers are measured on
+## this, so nothing happens while the game is closed.
+var play_seconds: float = 0.0
 ## Expeditions finished so far. Varies the biome layout between trips.
 var expeditions: int = 0
 var tokens: int = 0:
@@ -21,6 +24,10 @@ func _ready() -> void:
 	_rng.randomize()
 
 
+func _process(delta: float) -> void:
+	play_seconds += delta
+
+
 ## Add a newly rescued animal. Returns its uid.
 func add_rescued(species: SpeciesData) -> String:
 	var uid: String = "%s_%d" % [species.id, _next_animal_number]
@@ -32,12 +39,12 @@ func add_rescued(species: SpeciesData) -> String:
 		"traits": [],
 		"revealed": [],
 		"care_days_done": 0,
-		# A newcomer has needs straight away, so there is care to give on day one.
-		"needs_today": CareSystem.roll_needs(_rng),
 		"status": "healing",
 		"adopter_id": "",
 		"rescued_on_day": day,
 	}
+	# A newcomer asks for something within seconds, so there is care to give on day one.
+	CareSystem.start_care(animals[uid], play_seconds, _rng)
 	return uid
 
 

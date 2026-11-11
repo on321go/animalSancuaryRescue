@@ -17,6 +17,6 @@ func sleep() -> void:
 	for record: Dictionary in GameState.animals.values():
 		if record.status == "healing":
 			var species: SpeciesData = GameState.species_by_id(record.species_id)
-			last_night.append(CareSystem.end_day(record, species.care_days, _rng))
+			last_night.append(CareSystem.end_day(record, species.care_days, GameState.play_seconds, _rng))
 	GameState.day += 1
 	Events.day_ended.emit(GameState.day)
