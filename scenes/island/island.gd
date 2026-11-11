@@ -100,6 +100,10 @@ var _meadow_cells: Array[Vector2i] = []
 ## Meadow cells of each kind of place a species can favour.
 var _habitats: Dictionary[StringName, Array] = {}
 var _deliver_wait: float = 0.0
+## Trails and other marks on the ground: over the ground, under everything else.
+var _ground_marks: Node2D
+var _pond_cells: Array[Vector2i] = []
+var _tree_spots: Array[Vector2] = []
 
 
 func _build(rng: RandomNumberGenerator) -> void:
@@ -119,12 +123,18 @@ func _build(rng: RandomNumberGenerator) -> void:
 	grid.set_point_solid(meadow_sign_cell, true)
 	home_sign.position = cell_to_world(meadow_sign_cell) + Vector2(0, CELL * 0.3)
 	entities.add_child(home_sign)
+	_ground_marks = Node2D.new()
+	add_child(_ground_marks)
+	move_child(_ground_marks, tap_marker.get_index())
 	_grow_meadow(rng)
 	# Hiding places and berries are different each morning.
 	var today: RandomNumberGenerator = RandomNumberGenerator.new()
 	today.seed = layout_seed + GameState.day * 7919
 	_hide_animals(today)
 	_grow_berries(today)
+	var life: AmbientLife = AmbientLife.new()
+	add_child(life)
+	life.setup(self, _habitats.get(&"flowers", []), _pond_cells, _tree_spots)
 	Events.fast_travel_requested.connect(fast_travel)
 
 
@@ -229,6 +239,7 @@ func _make_terrain() -> void:
 			var cell: Vector2i = Vector2i(x, y)
 			var at: Vector2 = Vector2(x + 0.5, y + 0.5)
 			var kind: Terrain = Terrain.SEA
+			var narrow_here: bool = false
 			if Geometry2D.is_point_in_polygon(at, coast):
 				kind = Terrain.GRASS
 				if Geometry2D.is_point_in_polygon(at, meadow):
@@ -247,6 +258,7 @@ func _make_terrain() -> void:
 					wide = wide or ((at - Vector2(pond.x, pond.y)) / Vector2(pond.z, pond.w)).length() < 1.0
 				if wide or narrow:
 					kind = Terrain.WATER
+				narrow_here = narrow and not wide
 				if home.has_point(cell):
 					kind = Terrain.HOME
 				elif streets.has_point(cell):
@@ -270,6 +282,8 @@ func _make_terrain() -> void:
 				grid.set_point_solid(cell, true)
 			elif kind == Terrain.MEADOW or kind == Terrain.FOREST:
 				_meadow_cells.append(cell)
+			if kind == Terrain.WATER and not _near(at, RIVER, 1.0) and not narrow_here:
+				_pond_cells.append(cell)
 
 
 ## Whether a point is within a distance of a line of points (or a closed ring).
@@ -307,6 +321,8 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		entities.add_child(obstacle)
 		if obstacle.is_hiding_place():
 			bushes.append(obstacle)
+		elif obstacle.kind == Obstacle.Kind.TREE or obstacle.kind == Obstacle.Kind.PINE:
+			_tree_spots.append(obstacle.position)
 
 
 ## One kind from [kind, weight] pairs.
@@ -391,9 +407,31 @@ func _hide_animals(rng: RandomNumberGenerator) -> void:
 			var bush: RustlingBush = clue_scene.instantiate()
 			entities.add_child(bush)
 			bush.setup(self, cell, species)
+			_lay_trail(bush, cell, rng)
 			placed.append(cell)
 			out.append(species.id)
 			break
+
+
+## A trail of prints to a hiding place, from a few cells away.
+func _lay_trail(bush: RustlingBush, cell: Vector2i, rng: RandomNumberGenerator) -> void:
+	# The bush's own cell is blocked, so the trail ends at a cell beside it.
+	var finish: Vector2i = approach_cell(cell_to_world(cell), cell_to_world(cell) + Vector2(0, CELL))
+	for attempt: int in 40:
+		var offset: Vector2 = Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(6.0, 9.0)
+		var start: Vector2i = cell + Vector2i(offset.round())
+		if not is_walkable(start):
+			continue
+		var route: PackedVector2Array = grid.get_point_path(start, finish)
+		# No long way round: a trail should point roughly at the animal.
+		if route.size() < 5 or route.size() > 14:
+			continue
+		route.append(bush.position + Vector2(0, -8))
+		var trail: PawTrail = PawTrail.new()
+		_ground_marks.add_child(trail)
+		trail.setup(bush.species, route)
+		bush.trail = trail
+		return
 
 
 func _grow_berries(rng: RandomNumberGenerator) -> void:

@@ -14,6 +14,7 @@ skittishness = 1
 favourite_treat = &"clover"
 biomes = Array[StringName]([&"meadow"])
 habitat = &"flowers"
+footprint = 1
 visual_scene = ExtResource("2")
 visual_scale = 0.65
 body_color = Color(0.93, 0.78, 0.62, 1)

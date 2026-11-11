@@ -6,6 +6,7 @@ enum Size { SMALL, MEDIUM, LARGE }
 enum Temperament { SHY, CALM, PLAYFUL }
 enum EarShape { NONE, LONG, POINTY }
 enum TailShape { PUFF, LONG, TUFT }
+enum Footprint { PAW, LONG_FOOT, WEBBED }
 
 @export var id: StringName
 @export var display_name: String
@@ -20,6 +21,8 @@ enum TailShape { PUFF, LONG, TUFT }
 ## The kind of place it hides in: &"water", &"woods", &"flowers", or empty
 ## for anywhere.
 @export var habitat: StringName = &""
+## The kind of print it leaves on the ground.
+@export var footprint: Footprint = Footprint.PAW
 ## Scene that draws this animal. Must implement set_species(), set_healing() and play().
 @export var visual_scene: PackedScene
 ## Drawn size relative to the visual scene's own size. Touch area is unaffected.
