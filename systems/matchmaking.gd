@@ -17,6 +17,10 @@ const VALUES: Dictionary[String, Array] = {
 }
 ## Heart Tokens for a Good, Great and Perfect match.
 const TOKENS: Array[int] = [5, 8, 12]
+## Chance that a finished mini-game teaches the player a hidden trait.
+const DISCOVERY_CHANCE: float = 0.5
+## Chance each morning that a pet adopted earlier writes again.
+const POSTCARD_CHANCE: float = 0.12
 ## Chance of a request having 1, 2 or 3 wishes.
 const WISH_COUNT_WEIGHTS: Array[float] = [0.3, 0.5, 0.2]
 
@@ -33,6 +37,30 @@ static func roll_traits(rng: RandomNumberGenerator) -> Dictionary:
 ## The one axis that can be seen at rescue. The rest are found out later.
 static func roll_revealed(rng: RandomNumberGenerator) -> Array:
 	return [AXES[rng.randi_range(0, AXES.size() - 1)]]
+
+
+## Good care can teach the player something. Returns the axis found out
+## (and marks it as known on the record), or "" if nothing was learned.
+static func roll_discovery(record: Dictionary, rng: RandomNumberGenerator) -> String:
+	var hidden: Array[String] = []
+	for axis: String in AXES:
+		if not is_known(record, axis):
+			hidden.append(axis)
+	if hidden.is_empty() or rng.randf() >= DISCOVERY_CHANCE:
+		return ""
+	var found: String = hidden[rng.randi_range(0, hidden.size() - 1)]
+	record.revealed.append(found)
+	return found
+
+
+## Whether an adopted pet sends a postcard this morning: always on its first
+## morning in its new home, and now and then after that.
+static func sends_postcard(record: Dictionary, today: int, rng: RandomNumberGenerator) -> bool:
+	if record.get("status", "") != "adopted":
+		return false
+	if int(record.get("adopted_on_day", today)) == today - 1:
+		return true
+	return rng.randf() < POSTCARD_CHANCE
 
 
 static func is_known(record: Dictionary, axis: String) -> bool:

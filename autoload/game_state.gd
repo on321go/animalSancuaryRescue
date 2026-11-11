@@ -28,6 +28,8 @@ var unlocks: Array[StringName] = []
 ## What each adopter is wishing for: adopter id -> { wishes, posted_day }.
 ## An adopter with no entry has just adopted and has no wish until morning.
 var requests: Dictionary[String, Dictionary] = {}
+## Postcards waiting in the mailbox: { uid, adopter_id, tokens }.
+var mailbox: Array[Dictionary] = []
 ## Uids of Ready animals sitting in the wagon for a trip to town.
 var travelling: Array[String] = []
 
@@ -109,6 +111,23 @@ func refresh_requests() -> void:
 			oldest = adopter_id
 	if not any_empty and oldest != "":
 		_post_request(oldest)
+
+
+## Called each morning: adopted pets write home.
+func deliver_post() -> void:
+	for record: Dictionary in animals_with_status(&"adopted"):
+		if Matchmaking.sends_postcard(record, day, _rng):
+			mailbox.append({
+				"uid": record.uid,
+				"adopter_id": String(record.adopter_id),
+				"tokens": _rng.randi_range(1, 3),
+			})
+
+
+## A finished mini-game may teach the player a hidden trait. Returns the
+## axis found out, or "".
+func discover_trait(record: Dictionary) -> String:
+	return Matchmaking.roll_discovery(record, _rng)
 
 
 func _post_request(adopter_id: String) -> void:

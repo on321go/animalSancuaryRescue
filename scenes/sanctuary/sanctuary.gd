@@ -11,6 +11,7 @@ extends Biome
 @export var cottage_rect: Rect2i = Rect2i(12, 1, 4, 3)
 @export var town_sign_cell: Vector2i = Vector2i(18, 10)
 @export var board_cell: Vector2i = Vector2i(10, 4)
+@export var mailbox_cell: Vector2i = Vector2i(16, 4)
 
 
 func _ready() -> void:
@@ -35,6 +36,10 @@ func _ready() -> void:
 	var board: NoticeBoard = NoticeBoard.new()
 	board.position = cell_to_world(board_cell) + Vector2(0, CELL * 0.3)
 	entities.add_child(board)
+	grid.set_point_solid(mailbox_cell, true)
+	var mailbox: Mailbox = Mailbox.new()
+	mailbox.position = cell_to_world(mailbox_cell) + Vector2(0, CELL * 0.3)
+	entities.add_child(mailbox)
 	# Everyone is home again: nobody is left sitting in the wagon.
 	GameState.travelling.clear()
 

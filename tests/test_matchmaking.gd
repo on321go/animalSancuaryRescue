@@ -63,6 +63,30 @@ func _initialize() -> void:
 	for i: int in 50:
 		_check_quiet(Matchmaking.roll_wishes(one_axis, rng).size() == 1, "a one-axis pool gives one wish")
 
+	var found: int = 0
+	for i: int in 400:
+		var fresh: Dictionary = {"species_id": "bunny", "traits": {"energy": "calm", "social": "shy"}, "revealed": ["energy"]}
+		var axis: String = Matchmaking.roll_discovery(fresh, rng)
+		if axis != "":
+			found += 1
+			_check_quiet(axis == "social", "only a hidden trait is discovered")
+			_check_quiet(Matchmaking.is_known(fresh, "social"), "a discovered trait becomes known")
+		else:
+			_check_quiet(not Matchmaking.is_known(fresh, "social"), "nothing learned leaves it hidden")
+	_check(found > 140 and found < 260, "about half of baths discover the hidden trait")
+	var known: Dictionary = {"species_id": "bunny", "traits": {"energy": "calm", "social": "shy"}, "revealed": ["energy", "social"]}
+	for i: int in 50:
+		_check_quiet(Matchmaking.roll_discovery(known, rng) == "", "nothing to discover when all is known")
+
+	var adopted: Dictionary = {"status": "adopted", "adopted_on_day": 4}
+	_check(Matchmaking.sends_postcard(adopted, 5, rng), "a postcard always comes the first morning")
+	var later: int = 0
+	for i: int in 1000:
+		if Matchmaking.sends_postcard(adopted, 9, rng):
+			later += 1
+	_check(later > 60 and later < 190, "later postcards come now and then")
+	_check(not Matchmaking.sends_postcard({"status": "ready"}, 5, rng), "only adopted pets write")
+
 	print("matchmaking tests: %s" % ("passed" if _failed == 0 else "%d FAILED" % _failed))
 	quit(_failed)
 

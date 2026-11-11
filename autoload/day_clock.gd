@@ -59,5 +59,6 @@ func sleep() -> void:
 			)
 	GameState.day += 1
 	GameState.refresh_requests()
+	GameState.deliver_post()
 	day_seconds = 0.0
 	Events.day_ended.emit(GameState.day)

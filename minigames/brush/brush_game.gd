@@ -28,6 +28,9 @@ var _sparkles: Array[Dictionary] = []
 var _brushing: bool = false
 var _pointer: Vector2
 var _done: bool = false
+## Axis of a hidden trait found out by this bath, or "".
+var _discovery: String = ""
+var _done_time: float = 0.0
 var _time: float = 0.0
 
 
@@ -54,6 +57,7 @@ func _ready() -> void:
 
 func open(animal_uid: String) -> void:
 	_record = GameState.animals[animal_uid]
+	_discovery = ""
 	_species = GameState.species_by_id(_record.species_id)
 	if is_instance_valid(_visual):
 		_visual.queue_free()
@@ -167,7 +171,16 @@ func _finish() -> void:
 	_visual.call(&"play", &"happy")
 	for i: int in 5:
 		_burst(_animal_feet() + Vector2(randf_range(-140, 140), randf_range(-260, -40)), 8)
-	get_tree().create_timer(1.6).timeout.connect(_close.bind(true))
+	# A good bath can teach the player something about the animal.
+	_discovery = GameState.discover_trait(_record)
+	_done_time = 0.0
+	if _discovery != "":
+		_burst(_discovery_at(), 14)
+	get_tree().create_timer(3.0 if _discovery != "" else 1.6).timeout.connect(_close.bind(true))
+
+
+func _discovery_at() -> Vector2:
+	return Vector2(size.x / 2.0 + 250.0, size.y / 2.0 - 90.0)
 
 
 func _leave() -> void:
@@ -197,6 +210,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if _done:
+		_done_time += delta
 	for sparkle: Dictionary in _sparkles:
 		sparkle.at += sparkle.velocity * delta
 		sparkle.velocity *= 0.94
@@ -251,6 +266,20 @@ func _draw_overlay() -> void:
 			_draw_star(canvas, dot, 17.0, Color("ffc93f"))
 		else:
 			canvas.draw_circle(dot, 11.0, Color(0.45, 0.33, 0.22, 0.55))
+	if _done and _discovery != "":
+		# Something new about this animal: its picture pops up beside it.
+		var pop: float = clampf(_done_time * 3.0, 0.0, 1.0)
+		var grow: float = pop * (1.0 + 0.06 * sin(_time * 6.0))
+		var at: Vector2 = _discovery_at()
+		for i: int in 8:
+			var ray: Vector2 = Vector2.RIGHT.rotated(_time * 0.8 + TAU * i / 8.0)
+			canvas.draw_line(at + ray * 84.0 * grow, at + ray * 106.0 * grow, Color("ffc93f"), 6.0, true)
+		TraitIcons.draw(canvas, _discovery, _record.traits[_discovery], at, 2.4 * grow)
+		if pop >= 1.0:
+			var font: Font = get_theme_default_font()
+			var text: String = TraitIcons.label(_record.traits[_discovery])
+			var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+			canvas.draw_string(font, at + Vector2(-width / 2.0, 116), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
 	if _brushing and not _done:
 		# The brush follows the finger, offset so the finger does not hide it.
 		var head: Vector2 = _pointer + Vector2(0, -6)

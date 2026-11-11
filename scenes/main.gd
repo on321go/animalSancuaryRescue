@@ -28,6 +28,7 @@ func _ready() -> void:
 	hud.add_child(tokens)
 	hud.move_child(tokens, 1)
 	hud.add_child(RequestCard.new())
+	hud.add_child(PostcardCard.new())
 	show_world(SANCTUARY)
 
 

@@ -10,6 +10,7 @@ signal expedition_requested
 signal town_requested
 signal home_requested
 signal board_requested
+signal mailbox_opened
 signal adopter_visited(adopter_id: StringName)
 signal trip_end_requested
 signal trip_finished(rescued: int)
