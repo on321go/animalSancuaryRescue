@@ -24,9 +24,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _on_interact(_by: Player) -> void:
+func _on_interact(by: Player) -> void:
 	if picked:
 		return
+	by.reach(position)
 	picked = true
 	_pop = 0.0
 	remove_from_group(&"interactable")

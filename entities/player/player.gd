@@ -211,10 +211,21 @@ func show_action(action: TrustEncounter.Action, toward: Vector2) -> void:
 	match action:
 		TrustEncounter.Action.WAIT:
 			visual.play_pose(&"sit")
-		TrustEncounter.Action.TREAT, TrustEncounter.Action.BERRY:
+		TrustEncounter.Action.TREAT:
 			visual.play_pose(&"offer")
+		TrustEncounter.Action.BERRY:
+			visual.play_pose(&"offer_berry")
 		TrustEncounter.Action.HUM:
 			visual.play_pose(&"hum")
+
+
+## Reach a hand out towards something for a moment: a hello, or picking.
+func reach(toward: Vector2, seconds: float = 0.8) -> void:
+	stop()
+	_steering = false
+	visual.face(toward.x - position.x)
+	visual.play_pose(&"reach")
+	get_tree().create_timer(seconds).timeout.connect(visual.end_pose.bind(&"reach"))
 
 
 func clear_action() -> void:
@@ -259,13 +270,15 @@ func _process(delta: float) -> void:
 			_move_direct(to_finger.normalized() * _current_speed() * delta)
 	else:
 		_follow_path(_current_speed() * delta)
-		if _target and _path_index >= _path.size():
-			_arrive()
 	visual.set_motion(position - before)
 	if absf(position.x - before.x) > 0.01:
 		_face_x = signf(position.x - before.x)
 	if _vehicle:
 		_vehicle.driven_to(position, position.distance_to(before))
+	# Last, so a pose started by the interaction is not wiped by this frame's
+	# final step of walking.
+	if _target and _path.size() <= _path_index and stick == Vector2.ZERO and not _steering:
+		_arrive()
 
 
 func _update_hold(delta: float) -> void:

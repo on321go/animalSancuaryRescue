@@ -71,6 +71,7 @@ func _on_interact(by: Player) -> void:
 		return
 	if record.needs_today.is_empty():
 		# Nothing needed: a friendly hello.
+		by.reach(position)
 		_emote(Emote.Kind.HEART)
 		visual.call(&"play", &"happy")
 		get_tree().create_timer(0.9).timeout.connect(refresh)

@@ -3,7 +3,8 @@ extends Node2D
 ## Placeholder look for the player, drawn in code. Swap this scene for
 ## final art later; keep set_motion(), face() and play_pose() so player.gd
 ## does not change.
-## Poses: "" (standing), "sit", "offer" (holding out a carrot), "hum".
+## Poses: "" (standing), "sit", "offer" (holding out a carrot), "offer_berry",
+## "reach" (an empty hand held out), "hum".
 
 @export var body_color: Color = Color("e8674f")
 @export var skin_color: Color = Color("f6d2b0")
@@ -33,6 +34,12 @@ func play_pose(pose: StringName) -> void:
 	_pose_time = 0.0
 
 
+## Drop a pose, but only if it is still the one showing.
+func end_pose(pose: StringName) -> void:
+	if _pose == pose:
+		_pose = &""
+
+
 func _process(delta: float) -> void:
 	_time += delta * (10.0 if _moving else 2.5)
 	_pose_time += delta
@@ -58,17 +65,24 @@ func _draw() -> void:
 		draw_circle(Vector2(0, -18), 18.0, body_color)
 		draw_rect(Rect2(-18, -18, 36, 14), body_color)
 
-	if _pose == &"offer":
-		# Arm stretched towards the animal, holding a carrot.
+	if _pose == &"offer" or _pose == &"offer_berry" or _pose == &"reach":
+		# Arm stretched out, holding whatever is on offer (or nothing).
 		var hand: Vector2 = Vector2(30 * _facing, -24)
+		if _pose == &"reach":
+			hand += Vector2(2.0 * _facing, -3.0) * sin(_pose_time * 9.0)
 		draw_line(Vector2(10 * _facing, -24), hand, body_color.darkened(0.12), 8.0, true)
 		draw_circle(hand, 5.0, skin_color)
-		var tip: Vector2 = hand + Vector2(20 * _facing, 2)
-		draw_colored_polygon(
-			PackedVector2Array([hand + Vector2(2 * _facing, -6), hand + Vector2(2 * _facing, 6), tip]),
-			Color("f28c38")
-		)
-		draw_line(hand + Vector2(0, -3), hand + Vector2(-7 * _facing, -10), Color("4fa35a"), 4.0, true)
+		if _pose == &"offer":
+			var tip: Vector2 = hand + Vector2(20 * _facing, 2)
+			draw_colored_polygon(
+				PackedVector2Array([hand + Vector2(2 * _facing, -6), hand + Vector2(2 * _facing, 6), tip]),
+				Color("f28c38")
+			)
+			draw_line(hand + Vector2(0, -3), hand + Vector2(-7 * _facing, -10), Color("4fa35a"), 4.0, true)
+		elif _pose == &"offer_berry":
+			BerryBush.draw_berry(self, hand + Vector2(6 * _facing, -5), 5.5)
+			BerryBush.draw_berry(self, hand + Vector2(12 * _facing, 2), 5.0)
+			BerryBush.draw_berry(self, hand + Vector2(3 * _facing, 4), 5.0)
 
 	draw_circle(head, 16.0, skin_color)
 	var eye_shift: float = 4.0 * _facing
