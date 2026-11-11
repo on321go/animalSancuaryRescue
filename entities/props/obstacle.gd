@@ -46,7 +46,7 @@ func _draw() -> void:
 	var shaking: bool = rustling and phase < 0.8
 	_shake = sin(_time * 30.0) * 3.0 if shaking else 0.0
 	draw_set_transform(Vector2(sin(_time * 30.0) * 3.0 if shaking else 0.0, 0))
-	if shaking:
+	if shaking and GameState.helper_on(&"rings"):
 		var t: float = phase / 0.8
 		for i: int in 2:
 			var ring_t: float = clampf(t - i * 0.25, 0.0, 1.0)

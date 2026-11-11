@@ -1,0 +1,127 @@
+class_name SettingsCard
+extends Control
+## Settings, opened from the gear button. For now: how much help the player
+## gets finding animals. The bush always shakes; paw prints and rings are
+## two extra helpers that can be switched on for an easier game.
+
+const PANEL_SIZE: Vector2 = Vector2(760, 470)
+const ROW_SIZE: Vector2 = Vector2(660, 92)
+const ROWS: Array[Array] = [
+	[&"", "The bush shakes", "Always on"],
+	[&"tracks", "Paw prints", "Faint tracks that hint at the way"],
+	[&"rings", "Rings", "White rings round a shaking bush"],
+]
+
+var _panel: Control
+var _time: float = 0.0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.1, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	_panel = Control.new()
+	_panel.size = PANEL_SIZE
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.draw.connect(_draw_panel)
+	add_child(_panel)
+	var back: IconButton = IconButton.new()
+	back.icon = &"back"
+	back.custom_minimum_size = Vector2(88, 88)
+	back.size = Vector2(88, 88)
+	back.position = Vector2(14, 10)
+	back.pressed.connect(close)
+	_panel.add_child(back)
+	for i: int in ROWS.size():
+		var row: BaseButton = BaseButton.new()
+		row.focus_mode = Control.FOCUS_NONE
+		row.position = Vector2((PANEL_SIZE.x - ROW_SIZE.x) / 2.0, 110.0 + i * (ROW_SIZE.y + 14.0))
+		row.size = ROW_SIZE
+		row.disabled = ROWS[i][0] == &""
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE if row.disabled else Control.MOUSE_FILTER_STOP
+		row.draw.connect(_draw_row.bind(row, i))
+		row.pressed.connect(_toggle.bind(ROWS[i][0]))
+		_panel.add_child(row)
+	visible = false
+
+
+func open() -> void:
+	visible = true
+	_set_player_input(false)
+
+
+func close() -> void:
+	visible = false
+	_set_player_input(true)
+
+
+func _toggle(helper: StringName) -> void:
+	GameState.set_helper(helper, not GameState.helper_on(helper))
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_time += delta
+	_panel.position = ((size - PANEL_SIZE) / 2.0).round()
+	_panel.queue_redraw()
+	for child: Node in _panel.get_children():
+		(child as Control).queue_redraw()
+
+
+func _set_player_input(enabled: bool) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player:
+		player.input_enabled = enabled
+
+
+func _draw_panel() -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("fffaf0")
+	style.set_corner_radius_all(32)
+	_panel.draw_style_box(style, Rect2(Vector2.ZERO, PANEL_SIZE))
+	var font: Font = get_theme_default_font()
+	var title: String = "Help finding animals"
+	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	_panel.draw_string(font, Vector2((PANEL_SIZE.x - width) / 2.0, 68), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("5a4a42"))
+
+
+func _draw_row(row: BaseButton, index: int) -> void:
+	var helper: StringName = ROWS[index][0]
+	var always: bool = helper == &""
+	var on: bool = always or GameState.helper_on(helper)
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("f1f7e8") if on else Color("f4efe4")
+	style.set_corner_radius_all(22)
+	row.draw_style_box(style, Rect2(Vector2.ZERO, ROW_SIZE))
+	# A picture of the helper: a bush, with whatever this row adds.
+	var at: Vector2 = Vector2(58, 70)
+	var shake: float = sin(_time * 30.0) * 2.5 if fmod(_time, 2.0) < 0.6 else 0.0
+	if index == 1:
+		for i: int in 3:
+			PawTrail.draw_print(row, SpeciesData.Footprint.PAW, Vector2(28.0 + i * 22.0, 58.0 - i * 11.0 + (i % 2) * 12.0), -0.45, 1.0, Color(0.36, 0.3, 0.2, 0.75), 1.25)
+		row.draw_set_transform(Vector2.ZERO)
+	else:
+		var green: Color = Color("479a52")
+		row.draw_set_transform(Vector2(shake, 0))
+		row.draw_circle(at + Vector2(-11, -14), 15.0, green.darkened(0.08))
+		row.draw_circle(at + Vector2(11, -14), 15.0, green.darkened(0.08))
+		row.draw_circle(at + Vector2(0, -25), 18.0, green)
+		row.draw_set_transform(Vector2.ZERO)
+		if index == 2:
+			var ring: float = fmod(_time, 1.4) / 1.4
+			row.draw_arc(at + Vector2(0, -20), 24.0 + ring * 18.0, 0.0, TAU, 32, Color(0.45, 0.6, 0.75, 1.0 - ring), 3.0, true)
+	var font: Font = get_theme_default_font()
+	row.draw_string(font, Vector2(124, 42), ROWS[index][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("5a4a42"))
+	row.draw_string(font, Vector2(124, 70), ROWS[index][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("8a7a6c"))
+	if always:
+		return
+	# A switch: knob to the right and green when on.
+	var track: Rect2 = Rect2(ROW_SIZE.x - 124, 26, 92, 42)
+	var pill: StyleBoxFlat = StyleBoxFlat.new()
+	pill.bg_color = Color("4fae5a") if on else Color("cfc6b6")
+	pill.set_corner_radius_all(21)
+	row.draw_style_box(pill, track)
+	row.draw_circle(Vector2(track.end.x - 21 if on else track.position.x + 21, track.position.y + 21), 17.0, Color.WHITE)

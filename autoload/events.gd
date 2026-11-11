@@ -11,6 +11,7 @@ signal expedition_requested
 signal fast_travel_requested(destination: StringName)
 signal board_requested
 signal mailbox_opened
+signal helpers_changed
 signal adopter_visited(adopter_id: StringName)
 signal trip_end_requested
 signal trip_finished(rescued: int)

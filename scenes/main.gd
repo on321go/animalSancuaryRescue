@@ -28,6 +28,18 @@ func _ready() -> void:
 	hud.add_child(RequestCard.new())
 	hud.add_child(PostcardCard.new())
 	hud.add_child(AnimalCard.new())
+	# Settings: a gear at the top left opens the card.
+	var settings: SettingsCard = SettingsCard.new()
+	hud.add_child(settings)
+	var gear: IconButton = IconButton.new()
+	gear.icon = &"gear"
+	gear.custom_minimum_size = Vector2(80, 80)
+	gear.size = Vector2(80, 80)
+	gear.position = Vector2(12, 6)
+	gear.pressed.connect(settings.open)
+	hud.add_child(gear)
+	hud.move_child(gear, 2)
+	Events.helpers_changed.connect(save_game)
 	Events.day_ended.connect(func(_day: int) -> void: save_game())
 	Events.adoption_completed.connect(
 		func(_uid: String, _adopter: StringName, _grade: int) -> void: save_game()

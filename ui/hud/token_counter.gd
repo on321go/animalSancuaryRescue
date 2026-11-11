@@ -1,6 +1,7 @@
 class_name TokenCounter
 extends Control
-## Heart Tokens, top left. Hidden until the first one is earned.
+## Heart Tokens, top left beside the settings button. Hidden until the first
+## one is earned.
 
 var _shown: int = 0
 var _bump: float = 0.0
@@ -33,7 +34,7 @@ func _draw() -> void:
 	var text: String = str(_shown)
 	var font_size: int = 30
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var pill: Rect2 = Rect2(22, 22, 66 + width, 48)
+	var pill: Rect2 = Rect2(100, 22, 66 + width, 48)
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(1, 1, 1, 0.88)
 	style.set_corner_radius_all(24)

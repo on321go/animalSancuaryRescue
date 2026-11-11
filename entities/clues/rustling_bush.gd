@@ -108,7 +108,7 @@ func _draw() -> void:
 	draw_circle(Vector2(-6, -38), 5.0, green.lightened(0.18))
 	draw_set_transform(Vector2.ZERO)
 
-	if rustling:
+	if rustling and GameState.helper_on(&"rings"):
 		var t: float = phase / rustle_length
 		for i: int in 2:
 			var ring_t: float = clampf(t - i * 0.25, 0.0, 1.0)

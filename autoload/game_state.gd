@@ -30,6 +30,10 @@ var unlocks: Array[StringName] = []
 var requests: Dictionary[String, Dictionary] = {}
 ## Postcards waiting in the mailbox: { uid, adopter_id, tokens }.
 var mailbox: Array[Dictionary] = []
+## Extra help finding animals, each switched on or off in the settings.
+## The hiding bush always shakes; these add to that. They belong to the
+## player, not to one game, so a new game keeps them.
+var helpers: Dictionary[StringName, bool] = {&"tracks": false, &"rings": false}
 ## Uids of Ready animals sitting in the wagon for a trip to town.
 var travelling: Array[String] = []
 
@@ -46,6 +50,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_seconds += delta
+
+
+func helper_on(helper: StringName) -> bool:
+	return helpers.get(helper, false)
+
+
+func set_helper(helper: StringName, on: bool) -> void:
+	helpers[helper] = on
+	Events.helpers_changed.emit()
 
 
 # --- Saving -----------------------------------------------------------------
@@ -77,6 +90,7 @@ func to_save() -> Dictionary:
 		"mailbox": mailbox,
 		"next_animal_number": _next_animal_number,
 		"species_bag": bag,
+		"helpers": {"tracks": helper_on(&"tracks"), "rings": helper_on(&"rings")},
 	}
 
 
@@ -109,6 +123,9 @@ func load_save(data: Dictionary) -> void:
 	for species_id: String in data.get("species_bag", []):
 		_species_bag.append(StringName(species_id))
 	tokens = int(data.get("tokens", 0))
+	var saved_helpers: Dictionary = data.get("helpers", {})
+	for helper: String in saved_helpers:
+		helpers[StringName(helper)] = bool(saved_helpers[helper])
 
 
 ## A brand new game.
