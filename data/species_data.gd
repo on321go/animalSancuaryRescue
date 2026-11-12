@@ -39,15 +39,10 @@ enum Footprint { PAW, LONG_FOOT, WEBBED }
 @export var tail_shape: TailShape = TailShape.PUFF
 ## A beak instead of a nose.
 @export var beak: bool = false
-## Quills along its back.
-@export var spiky: bool = false
-## Large round eyes, like an owl's.
-@export var big_eyes: bool = false
-## Drawn from straight edges, not round shapes: a faceted body, a wedge of
-## a head, sharp ears and slanted eyes. Night animals are.
-@export var angular: bool = false
-## A white tip to the tail and a white bib, like a fox's.
-@export var white_tips: bool = false
+## A drawing of its own in the placeholder visual, for animals the shared
+## round body does not suit: &"fox", &"hedgehog" or &"owl". Empty means the
+## shared body with the ears, tail and beak above.
+@export var look: StringName = &""
 
 
 ## A coat for a new individual.

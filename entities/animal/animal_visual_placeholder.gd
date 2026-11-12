@@ -78,6 +78,17 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, 20.0, Color(0, 0, 0, 0.18))
 	draw_set_transform(Vector2(0, -lift), 0.0, Vector2(_facing, squash))
+	# Some animals have a drawing of their own.
+	if _species.look != &"":
+		match _species.look:
+			&"fox":
+				_draw_fox(body, dark, nibble)
+			&"hedgehog":
+				_draw_hedgehog(body, dark, nibble)
+			&"owl":
+				_draw_owl(body, dark, nibble)
+		draw_set_transform(Vector2.ZERO)
+		return
 
 	# Tail, body, head
 	match _species.tail_shape:
@@ -91,8 +102,6 @@ func _draw() -> void:
 				body.darkened(0.12), 6.0, true
 			)
 			draw_circle(Vector2(-27 + sway, -38), 3.0, body.darkened(0.12))
-			if _species.white_tips:
-				draw_circle(Vector2(-27 + sway, -39), 5.5, _tint(Color("fffaf0")))
 		SpeciesData.TailShape.TUFT:
 			draw_colored_polygon(
 				PackedVector2Array([Vector2(-12, -20), Vector2(-27, -27), Vector2(-15, -8)]),
@@ -100,38 +109,9 @@ func _draw() -> void:
 			)
 		_:
 			draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
-	if _species.angular:
-		draw_colored_polygon(
-			PackedVector2Array([
-				Vector2(-18, -9), Vector2(-13, -29), Vector2(4, -33), Vector2(18, -22), Vector2(15, -3), Vector2(-9, 1),
-			]),
-			body
-		)
-	else:
-		draw_circle(Vector2(0, -15), 17.0, body)
-	if _species.white_tips:
-		draw_circle(Vector2(9, -17), 8.0, _tint(Color("fffaf0")))
-	if _species.spiky:
-		# Quills fanned over the back, away from the face.
-		var quill: Color = body.darkened(0.4)
-		for i: int in 7:
-			var angle: float = lerpf(-2.9, -0.9, i / 6.0)
-			var root: Vector2 = Vector2(-2, -15) + Vector2.RIGHT.rotated(angle) * 13.0
-			var across: Vector2 = Vector2.RIGHT.rotated(angle + PI / 2.0) * 4.5
-			draw_colored_polygon(
-				PackedVector2Array([root - across, root + Vector2.RIGHT.rotated(angle) * 12.0, root + across]), quill
-			)
+	draw_circle(Vector2(0, -15), 17.0, body)
 	draw_set_transform(Vector2(0, -lift) + nibble * Vector2(_facing, 1.0), 0.0, Vector2(_facing, squash))
-	if _species.angular:
-		# A wedge of a head, coming to a point at the nose.
-		draw_colored_polygon(
-			PackedVector2Array([
-				Vector2(-9, -41), Vector2(3, -48), Vector2(15, -42), Vector2(22, -31), Vector2(9, -21), Vector2(-7, -24),
-			]),
-			body.lightened(0.06)
-		)
-	else:
-		draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
+	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
 
 	match _species.ear_shape:
 		SpeciesData.EarShape.LONG:
@@ -140,13 +120,10 @@ func _draw() -> void:
 				draw_circle(Vector2(x - 2, -62), 3.5, body)
 				draw_line(Vector2(x, -46), Vector2(x - 1.5, -58), _tint(Color("f3b6b6")), 3.0, true)
 		SpeciesData.EarShape.POINTY:
-			# Taller and narrower on the straight-edged animals.
-			var tip: float = -64.0 if _species.angular else -56.0
-			var half: float = 5.0 if _species.angular else 6.0
 			for x: float in [-4.0, 12.0]:
 				draw_colored_polygon(
 					PackedVector2Array(
-						[Vector2(x - half, -42), Vector2(x, tip), Vector2(x + half, -42)]
+						[Vector2(x - 6, -42), Vector2(x, -56), Vector2(x + 6, -42)]
 					),
 					body
 				)
@@ -154,20 +131,6 @@ func _draw() -> void:
 	if _animation == &"sleep":
 		draw_line(Vector2(-3, -35), Vector2(2, -35), dark, 2.0)
 		draw_line(Vector2(8, -35), Vector2(13, -35), dark, 2.0)
-	elif _species.big_eyes:
-		for x: float in [-1.0, 10.0]:
-			if _species.angular:
-				_draw_diamond(Vector2(x, -36), Vector2(5.5, 6.0), _tint(Color("fff3c4")))
-				_draw_diamond(Vector2(x, -36), Vector2(2.4, 3.2), dark)
-			else:
-				draw_circle(Vector2(x, -36), 5.0, _tint(Color("fff3c4")))
-				draw_circle(Vector2(x, -36), 2.6, dark)
-	elif _species.angular:
-		# Slanted eyes.
-		for x: float in [0.0, 10.0]:
-			draw_colored_polygon(
-				PackedVector2Array([Vector2(x - 3.5, -35), Vector2(x, -38.5), Vector2(x + 3.5, -37), Vector2(x, -34)]), dark
-			)
 	else:
 		draw_circle(Vector2(0, -36), 2.2, dark)
 		draw_circle(Vector2(10, -36), 2.2, dark)
@@ -176,15 +139,174 @@ func _draw() -> void:
 			PackedVector2Array([Vector2(9, -34), Vector2(24, -30), Vector2(9, -26)]),
 			_tint(Color("f08a2c"))
 		)
-	elif _species.angular:
-		draw_colored_polygon(PackedVector2Array([Vector2(17, -33), Vector2(23, -31), Vector2(17, -28)]), dark)
 	else:
 		draw_circle(Vector2(5, -31), 1.8, _tint(Color("d9828a")))
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_diamond(c: Vector2, half: Vector2, color: Color) -> void:
+# --- Animals with their own drawing ------------------------------------------
+# Each is drawn inside the same space as the shared body: feet at y = 0, about
+# 60 tall, facing right. `nod` is how far the head dips while eating.
+
+
+func _oval(c: Vector2, radius: Vector2) -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	for i: int in 20:
+		points.append(c + Vector2(cos(TAU * i / 20.0), sin(TAU * i / 20.0)) * radius)
+	return points
+
+
+func _moved(points: Array, by: Vector2) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for point: Vector2 in points:
+		out.append(point + by)
+	return out
+
+
+## Eyes: dots when awake, short lines when asleep.
+func _draw_eyes(at: Array, dark: Color, size: float) -> void:
+	for eye: Vector2 in at:
+		if _animation == &"sleep":
+			draw_line(eye + Vector2(-size, 0), eye + Vector2(size, 0), dark, 2.0)
+		else:
+			draw_circle(eye, size, dark)
+			draw_circle(eye + Vector2(size * 0.35, -size * 0.35), size * 0.3, _tint(Color.WHITE))
+
+
+## A fox sitting and facing forward: big ears, pale cheek tufts and bib, dark
+## front legs, and a bushy tail with a pale tip curling up beside it.
+func _draw_fox(coat: Color, dark: Color, nod: Vector2) -> void:
+	var cream: Color = _tint(Color("f6dcb8"))
+	var socks: Color = _tint(Color("5a2f1c"))
+	var sway: float = sin(_time * 2.5) * 2.5
+	# Tail.
 	draw_colored_polygon(
-		PackedVector2Array([c + Vector2(-half.x, 0), c + Vector2(0, -half.y), c + Vector2(half.x, 0), c + Vector2(0, half.y)]),
-		color
+		PackedVector2Array([
+			Vector2(-8, -5), Vector2(-24, -2), Vector2(-37, -10), Vector2(-41, -24), Vector2(-35 + sway, -38),
+			Vector2(-26 + sway, -43), Vector2(-22, -30), Vector2(-17, -18),
+		]),
+		coat.darkened(0.08)
 	)
+	draw_colored_polygon(
+		PackedVector2Array([
+			Vector2(-40, -27), Vector2(-35 + sway, -38), Vector2(-26 + sway, -43), Vector2(-23, -33), Vector2(-28, -30),
+			Vector2(-31, -34), Vector2(-33, -28), Vector2(-37, -31),
+		]),
+		cream
+	)
+	# Body, bib and front legs.
+	draw_colored_polygon(_oval(Vector2(1, -13), Vector2(14, 14)), coat)
+	draw_colored_polygon(
+		PackedVector2Array([Vector2(-6, -24), Vector2(8, -24), Vector2(7, -12), Vector2(4, -8), Vector2(1, -12), Vector2(-2, -8), Vector2(-5, -12)]),
+		cream
+	)
+	for x: float in [-5.0, 3.0]:
+		draw_rect(Rect2(x, -9, 5, 9), socks)
+	draw_colored_polygon(_oval(Vector2(-9, -1), Vector2(5, 2.5)), coat)
+	draw_colored_polygon(_oval(Vector2(11, -1), Vector2(5, 2.5)), coat)
+	# Head: ears first, then the face over them.
+	for side: float in [-1.0, 1.0]:
+		var ear: Vector2 = Vector2(1 + side * 10.0, -44) + nod
+		draw_colored_polygon(
+			PackedVector2Array([ear + Vector2(-6 * side, 4), ear + Vector2(4 * side, -20), ear + Vector2(8 * side, 6)]), socks
+		)
+		draw_colored_polygon(
+			PackedVector2Array([ear + Vector2(-3 * side, 3), ear + Vector2(3.5 * side, -13), ear + Vector2(5.5 * side, 5)]), cream
+		)
+	draw_colored_polygon(
+		_moved([
+			Vector2(1, -51), Vector2(12, -47), Vector2(18, -38), Vector2(13, -30), Vector2(1, -24), Vector2(-11, -30),
+			Vector2(-16, -38), Vector2(-10, -47),
+		], nod),
+		coat
+	)
+	# Cheek tufts that sweep out to a point on each side, and the muzzle.
+	for side: float in [-1.0, 1.0]:
+		draw_colored_polygon(
+			_moved([
+				Vector2(1 + side * 3.0, -37), Vector2(1 + side * 13.0, -38), Vector2(1 + side * 22.0, -35),
+				Vector2(1 + side * 17.0, -32), Vector2(1 + side * 19.0, -29), Vector2(1 + side * 9.0, -26), Vector2(1, -30),
+			], nod),
+			cream
+		)
+	draw_colored_polygon(_moved([Vector2(-4, -31), Vector2(6, -31), Vector2(1, -23)], nod), cream)
+	draw_circle(Vector2(1, -26) + nod, 2.4, dark)
+	_draw_eyes([Vector2(-5, -38) + nod, Vector2(7, -38) + nod], dark, 2.3)
+
+
+## A hedgehog seen from the side: a dome of zigzag spines over its back, and
+## a pale face that comes to a pointed snout.
+func _draw_hedgehog(coat: Color, dark: Color, nod: Vector2) -> void:
+	var cream: Color = _tint(Color("f3d3a4"))
+	var peach: Color = _tint(Color("e8a877"))
+	# Feet under the body.
+	for x: float in [-13.0, -3.0, 9.0]:
+		draw_colored_polygon(_oval(Vector2(x, -1), Vector2(4, 2.5)), peach)
+	# Spines: a zigzag edge all the way over the back, then the dome itself.
+	var centre: Vector2 = Vector2(-5, -15)
+	for i: int in 13:
+		var angle: float = lerpf(PI * 0.98, PI * 2.05, i / 12.0)
+		var out: Vector2 = Vector2(cos(angle) * 22.0, sin(angle) * 19.0)
+		var across: Vector2 = Vector2(-sin(angle), cos(angle)) * 5.5
+		draw_colored_polygon(
+			PackedVector2Array([centre + out * 0.8 - across, centre + out * 1.24, centre + out * 0.8 + across]),
+			coat.darkened(0.22)
+		)
+	draw_colored_polygon(_oval(centre, Vector2(21, 17)), coat)
+	# A second, lighter row of spines inside the first.
+	for i: int in 9:
+		var angle: float = lerpf(PI * 1.08, PI * 1.92, i / 8.0)
+		var at: Vector2 = centre + Vector2(cos(angle) * 13.0, sin(angle) * 10.0)
+		draw_colored_polygon(
+			PackedVector2Array([at + Vector2(-4, 3), at + Vector2(-1, -5), at + Vector2(4, 3)]), coat.lightened(0.14)
+		)
+	# Belly and face.
+	draw_colored_polygon(_oval(Vector2(0, -5), Vector2(15, 5)), cream)
+	draw_colored_polygon(
+		_moved([Vector2(3, -24), Vector2(12, -22), Vector2(27, -10), Vector2(25, -6), Vector2(12, -3), Vector2(1, -6)], nod),
+		cream
+	)
+	draw_circle(Vector2(6, -22) + nod, 4.5, peach)
+	draw_circle(Vector2(6, -22) + nod, 2.2, cream)
+	draw_circle(Vector2(26, -9) + nod, 2.8, dark)
+	draw_circle(Vector2(11, -8) + nod, 2.6, _tint(Color("f0a08a")))
+	_draw_eyes([Vector2(15, -14) + nod], dark, 2.2)
+
+
+## An owl facing forward: an egg of a body with ear tufts, two pale face
+## discs with large eyes, a small beak, a wing at each side and orange feet.
+func _draw_owl(coat: Color, dark: Color, nod: Vector2) -> void:
+	var cream: Color = _tint(Color("fbe6cc"))
+	var orange: Color = _tint(Color("f0a23c"))
+	for x: float in [-6.0, 6.0]:
+		draw_colored_polygon(_oval(Vector2(x, -1), Vector2(5, 3)), orange)
+	# Ear tufts, then the body over their roots.
+	for side: float in [-1.0, 1.0]:
+		draw_colored_polygon(
+			_moved([Vector2(side * 4.0, -44), Vector2(side * 16.0, -58), Vector2(side * 16.0, -40)], nod * 0.5), coat
+		)
+	draw_colored_polygon(_oval(Vector2(0, -25), Vector2(18, 24)), coat)
+	# A paler belly with rows of feather marks.
+	draw_colored_polygon(_oval(Vector2(0, -15), Vector2(11, 12)), coat.lightened(0.28))
+	for mark: Vector2 in [Vector2(-5, -17), Vector2(0, -17), Vector2(5, -17), Vector2(-2.5, -11), Vector2(2.5, -11)]:
+		draw_arc(mark, 2.2, 0.15, PI - 0.15, 8, coat.darkened(0.12), 1.6, true)
+	# Wings folded at the sides.
+	for side: float in [-1.0, 1.0]:
+		draw_colored_polygon(
+			PackedVector2Array([
+				Vector2(side * 13.0, -32), Vector2(side * 21.0, -26), Vector2(side * 22.0, -13), Vector2(side * 16.0, -5),
+				Vector2(side * 13.0, -14),
+			]),
+			coat.darkened(0.2)
+		)
+	# Face discs, eyes and beak.
+	for side: float in [-1.0, 1.0]:
+		draw_circle(Vector2(side * 7.0, -34) + nod * 0.5, 9.5, cream)
+	if _animation == &"sleep":
+		_draw_eyes([Vector2(-7, -34) + nod * 0.5, Vector2(7, -34) + nod * 0.5], dark, 4.0)
+	else:
+		for side: float in [-1.0, 1.0]:
+			var eye: Vector2 = Vector2(side * 7.0, -34) + nod * 0.5
+			draw_circle(eye, 5.0, dark)
+			draw_circle(eye + Vector2(1.6, -1.8), 1.6, _tint(Color.WHITE))
+	draw_colored_polygon(_moved([Vector2(-3.5, -30), Vector2(3.5, -30), Vector2(0, -23)], nod * 0.5), orange)
