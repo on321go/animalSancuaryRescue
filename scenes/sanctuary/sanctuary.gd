@@ -7,9 +7,15 @@ extends Node2D
 @export var size_cells: Vector2i = Vector2i(20, 15)
 ## Cells covered by the first pen, and the beds inside it.
 @export var pen_rect: Rect2i = Rect2i(2, 2, 7, 4)
-@export var bed_cells: Array[Vector2i] = [Vector2i(3, 3), Vector2i(5, 4), Vector2i(7, 3)]
+## Two rows with a clear row between, so the need bubbles of the back row
+## do not cover the front. The first three are the original beds, in order.
+@export var bed_cells: Array[Vector2i] = [
+	Vector2i(3, 2), Vector2i(5, 4), Vector2i(7, 2), Vector2i(5, 2), Vector2i(3, 4), Vector2i(7, 4),
+]
 ## Where animals wait if every bed is taken, so none is ever lost.
-@export var overflow_cells: Array[Vector2i] = [Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8)]
+@export var overflow_cells: Array[Vector2i] = [
+	Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8), Vector2i(9, 8),
+]
 @export var cottage_rect: Rect2i = Rect2i(12, 1, 4, 3)
 @export var meadow_sign_cell: Vector2i = Vector2i(1, 7)
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
@@ -73,8 +79,13 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_overlay.z_index = 20
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
-	for piece: Dictionary in GameState.placed:
-		_add_piece(StringName(piece.id), Vector2i(int(piece.x), int(piece.y)))
+	for piece: Dictionary in GameState.placed.duplicate():
+		var cell: Vector2i = Vector2i(int(piece.x), int(piece.y))
+		if _reserved.has(cell):
+			# The sanctuary has since claimed this spot: hand the materials back.
+			GameState.unbuild(cell)
+			continue
+		_add_piece(StringName(piece.id), cell)
 	# Everyone is home: nobody is left sitting in the wagon.
 	GameState.travelling.clear()
 	_spots.resize(bed_cells.size() + overflow_cells.size())

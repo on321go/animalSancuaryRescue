@@ -12,17 +12,20 @@ const BAG_STACK: int = 10
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
 const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path", &"lantern"]
 
+## Beds in the first pen, and waiting spots beside it, before anything is built.
+const BASE_PEN_CAPACITY: int = 6
+const BASE_WAITING_CAPACITY: int = 4
+
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
 ## this, so nothing happens while the game is closed.
 var play_seconds: float = 0.0
 ## Expeditions finished so far. Varies the biome layout between trips.
 var expeditions: int = 0
-## Beds in the pen, and waiting spots beside it. Until adoption exists
-## (Milestone 3) animals cannot leave, so the limit that stops expeditions
-## is beds plus waiting spots. Once they can be adopted it drops to beds.
-var pen_capacity: int = 3
-var waiting_capacity: int = 3
+## Beds in the pen, and waiting spots beside it. Rescue trips stop when
+## both are full.
+var pen_capacity: int = BASE_PEN_CAPACITY
+var waiting_capacity: int = BASE_WAITING_CAPACITY
 ## Foraged berries in the bag. A special treat for wild animals.
 var berries: int = 0
 var tokens: int = 0:
@@ -258,8 +261,10 @@ func load_save(data: Dictionary) -> void:
 	day = int(data.get("day", day))
 	play_seconds = float(data.get("play_seconds", play_seconds))
 	expeditions = int(data.get("expeditions", expeditions))
-	pen_capacity = int(data.get("pen_capacity", pen_capacity))
-	waiting_capacity = int(data.get("waiting_capacity", waiting_capacity))
+	# Never less than the sanctuary starts with, so a save from when the pen
+	# was smaller gets the bigger one.
+	pen_capacity = maxi(int(data.get("pen_capacity", 0)), BASE_PEN_CAPACITY)
+	waiting_capacity = maxi(int(data.get("waiting_capacity", 0)), BASE_WAITING_CAPACITY)
 	berries = int(data.get("berries", berries))
 	_next_animal_number = int(data.get("next_animal_number", _next_animal_number))
 	var stock: Dictionary = data.get("materials", {})
@@ -300,8 +305,8 @@ func reset() -> void:
 	day = 1
 	play_seconds = 0.0
 	expeditions = 0
-	pen_capacity = 3
-	waiting_capacity = 3
+	pen_capacity = BASE_PEN_CAPACITY
+	waiting_capacity = BASE_WAITING_CAPACITY
 	berries = 0
 	materials.clear()
 	shed.clear()
