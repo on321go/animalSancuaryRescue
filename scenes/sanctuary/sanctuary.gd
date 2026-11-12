@@ -5,9 +5,6 @@ extends Node2D
 ## residents into the map it belongs to. Cells below are relative to `origin`.
 
 @export var size_cells: Vector2i = Vector2i(20, 15)
-## Cells covered by the first pen. Its beds are built things like any other
-## (GameState.STARTER_BEDS).
-@export var pen_rect: Rect2i = Rect2i(2, 2, 7, 4)
 ## Where animals wait if every bed is taken, so none is ever lost.
 @export var overflow_cells: Array[Vector2i] = [
 	Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8), Vector2i(9, 8),
@@ -34,6 +31,10 @@ var _reserved: Dictionary[Vector2i, bool] = {}
 ## Reserved cells that must stay reachable on foot.
 var _keys: Array[Vector2i] = []
 var _pieces: Dictionary[Vector2i, BuiltPiece] = {}
+## The node of each built pen, in the order of GameState.pens.
+var _pen_nodes: Array[BuiltPiece] = []
+## The picked-up pen's place in GameState.pens, or -1.
+var _picked_pen: int = -1
 ## Build mode's markings: where things can go, what is picked, a refusal.
 var _overlay: Node2D
 var _build_view: bool = false
@@ -79,6 +80,8 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_overlay.z_index = 20
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	for pen: Dictionary in GameState.pens:
+		_add_pen_node(pen)
 	for piece: Dictionary in GameState.placed.duplicate():
 		var cell: Vector2i = Vector2i(int(piece.x), int(piece.y))
 		if _reserved.has(cell):
@@ -139,7 +142,7 @@ func _add_resident(record: Dictionary) -> Resident:
 
 
 func in_pen(cell: Vector2i) -> bool:
-	return pen_rect.has_point(cell)
+	return GameState.pen_at(cell) >= 0
 
 
 func _is_bed(cell: Vector2i) -> bool:
@@ -182,7 +185,8 @@ func _home_of(bed: Vector2i, spot: int) -> Vector2:
 ## Where it potters about: its pen if its bed is in one, else close to home.
 func _roam_of(bed: Vector2i, spot: int) -> Rect2:
 	if bed.x >= 0 and in_pen(bed):
-		return Rect2(position + Vector2(pen_rect.position * Biome.CELL), pen_rect.size * Biome.CELL)
+		var pen: Rect2i = GameState.pen_rect(GameState.pens[GameState.pen_at(bed)])
+		return Rect2(position + Vector2(pen.position * Biome.CELL), pen.size * Biome.CELL)
 	var cell: Vector2i = bed if bed.x >= 0 else overflow_cells[spot]
 	return Rect2(position + Vector2(cell * Biome.CELL) - Vector2(40, 30), Vector2(Biome.CELL + 80, Biome.CELL + 40))
 
@@ -243,6 +247,7 @@ func set_build_view(on: bool, beds_only: bool = false) -> void:
 	_beds_only = beds_only
 	_spots_for = null
 	_picked = Vector2i(-1, -1)
+	_picked_pen = -1
 	_refresh_open_cells()
 
 
@@ -263,14 +268,13 @@ func has_piece(cell: Vector2i) -> bool:
 
 
 ## Whether a thing could be built on a cell: sanctuary grass with nothing
-## on it, away from the spots people stand on. Only beds go inside a pen,
-## and nothing goes on its fence line.
+## on it, away from the spots people stand on. Only beds go inside a pen.
 func can_build_at(cell: Vector2i, data: BuildableData = null) -> bool:
 	if not Rect2i(Vector2i.ZERO, size_cells).has_point(cell):
 		return false
 	if _reserved.has(cell) or _pieces.has(cell):
 		return false
-	if pen_rect.grow(1).has_point(cell) and not (data and GameState.is_bed(data.id) and in_pen(cell)):
+	if in_pen(cell) and not (data and GameState.is_bed(data.id)):
 		return false
 	var at: Vector2i = origin + cell
 	if not _biome.is_walkable(at):
@@ -285,10 +289,108 @@ func can_build_at(cell: Vector2i, data: BuildableData = null) -> bool:
 	return _biome.wagon == null or _biome.world_to_cell(_biome.wagon.position) != at
 
 
+# --- Pens -------------------------------------------------------------------
+
+
+## The top-left cell of a pen put down centred on a cell.
+func pen_corner(data: BuildableData, centre: Vector2i) -> Vector2i:
+	return centre - data.footprint / 2
+
+
+## Whether a pen fits with its top-left corner on a cell: all sanctuary
+## grass, clear of the standing spots, with nothing inside but beds, and not
+## over another pen (`moving` is the pen being moved, which does not count).
+func can_place_pen(data: BuildableData, corner: Vector2i, moving: int = -1) -> bool:
+	var island: Island = _biome as Island
+	for y: int in range(corner.y, corner.y + data.footprint.y):
+		for x: int in range(corner.x, corner.x + data.footprint.x):
+			var cell: Vector2i = Vector2i(x, y)
+			if not Rect2i(Vector2i.ZERO, size_cells).has_point(cell) or _reserved.has(cell):
+				return false
+			if _pieces.has(cell) and not _is_bed(cell):
+				return false
+			var other: int = GameState.pen_at(cell)
+			if other >= 0 and other != moving:
+				return false
+			if not _is_bed(cell) and not _biome.is_walkable(origin + cell):
+				return false
+			if island and island.terrain_at(origin + cell) != Island.Terrain.HOME:
+				return false
+	return true
+
+
+func _try_build_pen(data: BuildableData, centre: Vector2i) -> StringName:
+	var corner: Vector2i = pen_corner(data, centre)
+	if not can_place_pen(data, corner):
+		_refuse(centre)
+		return &"no"
+	if not GameState.build_pen(data.id, corner):
+		_refuse(centre)
+		return &"poor"
+	_add_pen_node(GameState.pens[GameState.pens.size() - 1])
+	_pens_changed()
+	return &"ok"
+
+
+## Move a pen so it is centred on a cell. Its beds stay behind.
+func try_move_pen(index: int, centre: Vector2i) -> bool:
+	var data: BuildableData = _pen_nodes[index].data
+	var corner: Vector2i = pen_corner(data, centre)
+	if not can_place_pen(data, corner, index):
+		_refuse(centre)
+		return false
+	GameState.move_pen(index, corner)
+	_pen_nodes[index].position = Vector2(corner * Biome.CELL)
+	_pens_changed()
+	return true
+
+
+## Take a pen away; its materials go back to the shed and its beds stay.
+func remove_pen(index: int) -> void:
+	GameState.unbuild_pen(index)
+	_pen_nodes[index].queue_free()
+	_pen_nodes.remove_at(index)
+	_picked_pen = -1
+	_pens_changed()
+
+
+## Mark the pen that is picked up, or none with -1.
+func pick_pen(index: int) -> void:
+	_picked_pen = index
+	_overlay.queue_redraw()
+
+
+func _add_pen_node(pen: Dictionary) -> void:
+	var node: BuiltPiece = BuiltPiece.new()
+	node.data = GameState.buildable_by_id(StringName(pen.id))
+	node.position = Vector2(Vector2i(int(pen.x), int(pen.y)) * Biome.CELL)
+	_pen_nodes.append(node)
+	# Under everything else that lies on the ground.
+	add_child(node)
+	move_child(node, 0)
+
+
+## A pen came, went or moved: beds may have changed kind, so put every
+## sleeper's healing and wandering right.
+func _pens_changed() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		var resident: Resident = node as Resident
+		if resident == null or not _biome.is_ancestor_of(resident):
+			continue
+		_set_rest(resident.record)
+		var bed: Vector2i = GameState.bed_of(resident.record)
+		if bed.x >= 0:
+			resident.roam_rect = _roam_of(bed, -1)
+		resident.refresh()
+	_refresh_open_cells()
+
+
 ## Build something on a cell. Returns "ok", "no" (not a free spot), "poor"
 ## (the shed cannot pay) or "walled" (it would cut off somewhere needed).
 func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
 	var data: BuildableData = GameState.buildable_by_id(buildable_id)
+	if data and data.category == &"pen":
+		return _try_build_pen(data, cell)
 	var result: StringName = &"ok"
 	if data == null or not can_build_at(cell, data):
 		result = &"no"
@@ -369,7 +471,7 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 		# Lies flat on the ground, under everything.
 		piece.position = (Vector2(cell) + Vector2(0.5, 0.5)) * Biome.CELL
 		add_child(piece)
-		move_child(piece, 0)
+		move_child(piece, _pen_nodes.size())
 
 
 func _remove_piece(cell: Vector2i) -> void:
@@ -408,6 +510,9 @@ func _refresh_open_cells() -> void:
 				if _beds_only:
 					if is_free_bed(cell):
 						_open_cells.append(cell)
+				elif _spots_for and _spots_for.category == &"pen":
+					if can_place_pen(_spots_for, pen_corner(_spots_for, cell), _picked_pen):
+						_open_cells.append(cell)
 				elif _spots_for and can_build_at(cell, _spots_for):
 					_open_cells.append(cell)
 				elif _spots_for and _spots_for.id == &"comfy_bed" and piece_id(cell) == &"bed":
@@ -433,6 +538,14 @@ func _draw_overlay() -> void:
 	spot.set_corner_radius_all(12)
 	for cell: Vector2i in _open_cells:
 		_overlay.draw_style_box(spot, Rect2(Vector2(cell) * cell_size + Vector2(4, 4), Vector2(cell_size - 8, cell_size - 8)))
+	if _picked_pen >= 0 and _picked_pen < GameState.pens.size():
+		var around: Rect2i = GameState.pen_rect(GameState.pens[_picked_pen])
+		var frame: StyleBoxFlat = StyleBoxFlat.new()
+		frame.bg_color = Color(1, 0.82, 0.25, 0.18)
+		frame.border_color = Color("ffd23f")
+		frame.set_border_width_all(5)
+		frame.set_corner_radius_all(12)
+		_overlay.draw_style_box(frame, Rect2(Vector2(around.position) * cell_size, Vector2(around.size) * cell_size))
 	if _pieces.has(_picked):
 		var ring: StyleBoxFlat = StyleBoxFlat.new()
 		ring.bg_color = Color(1, 0.82, 0.25, 0.25)
@@ -460,22 +573,6 @@ func _stand(prop: Node2D, cell: Vector2i) -> void:
 
 func _draw() -> void:
 	var cell_size: float = Biome.CELL
-	# Pen floor and fence.
-	var pen: Rect2 = Rect2(pen_rect.position * cell_size, pen_rect.size * cell_size)
-	draw_rect(pen, Color("e7d9a8"))
-	var post: Color = Color("9a6b3f")
-	var gate_x: float = pen.position.x + pen.size.x / 2.0
-	for x: float in range(int(pen.position.x), int(pen.end.x) + 1, 32):
-		draw_rect(Rect2(x - 4, pen.position.y - 10, 8, 20), post)
-		# Leave a gap in the bottom fence as the way in.
-		if absf(x - gate_x) > 48.0:
-			draw_rect(Rect2(x - 4, pen.end.y - 10, 8, 20), post)
-	for y: float in range(int(pen.position.y), int(pen.end.y) + 1, 32):
-		draw_rect(Rect2(pen.position.x - 4, y - 10, 8, 20), post)
-		draw_rect(Rect2(pen.end.x - 4, y - 10, 8, 20), post)
-	draw_rect(Rect2(pen.position.x, pen.position.y - 3, pen.size.x, 5), post)
-	draw_rect(Rect2(pen.position.x, pen.end.y - 3, pen.size.x / 2.0 - 48.0, 5), post)
-	draw_rect(Rect2(gate_x + 48.0, pen.end.y - 3, pen.size.x / 2.0 - 48.0, 5), post)
 	# The player's cottage.
 	var house: Rect2 = Rect2(cottage_rect.position * cell_size, cottage_rect.size * cell_size)
 	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 78)), Color("f3d9a4"))

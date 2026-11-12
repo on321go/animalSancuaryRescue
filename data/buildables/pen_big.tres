@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildableData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/buildable_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pen_big"
+display_name = "Big pen"
+category = &"pen"
+footprint = Vector2i(7, 4)
+cost_tokens = 15
+cost_materials = {&"wood": 10, &"stone": 6}
+blocks = false

@@ -33,6 +33,10 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			if comfy:
 				canvas.draw_colored_polygon(_oval(c + Vector2(-9, -3) * s, Vector2(9, 6) * s), Color("fffaf0"))
 				canvas.draw_colored_polygon(_oval(c + Vector2(10, 4) * s, Vector2(4, 3) * s), Color("ff8fa8"))
+		&"pen_small", &"pen_big":
+			# A little fenced floor; the big pen is wider.
+			var half: Vector2 = (Vector2(30, 17) if buildable_id == &"pen_big" else Vector2(20, 15)) * s
+			draw_pen(canvas, Rect2(base + Vector2(0, 6) * s - half, half * 2.0), 0.4 * s)
 		&"path":
 			# Flat stepping stones.
 			var grey: Color = Color("b7bec3")
@@ -40,6 +44,29 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 				var at: Vector2 = base + Vector2(stone.x, stone.y) * s
 				canvas.draw_circle(at + Vector2(0, 2) * s, stone.z * s, grey.darkened(0.14))
 				canvas.draw_circle(at, (stone.z - 1.0) * s, grey)
+
+
+## A pen: a sandy floor inside a post-and-rail fence, with a gap in the
+## bottom fence as the way in. `s` scales the posts.
+static func draw_pen(canvas: CanvasItem, pen: Rect2, s: float = 1.0) -> void:
+	canvas.draw_rect(pen, Color("e7d9a8"))
+	var post: Color = Color("9a6b3f")
+	var gate_x: float = pen.position.x + pen.size.x / 2.0
+	var gap: float = minf(48.0 * s, pen.size.x * 0.22)
+	var x: float = pen.position.x
+	while x <= pen.end.x + 0.5:
+		canvas.draw_rect(Rect2(x - 4 * s, pen.position.y - 10 * s, 8 * s, 20 * s), post)
+		if absf(x - gate_x) > gap:
+			canvas.draw_rect(Rect2(x - 4 * s, pen.end.y - 10 * s, 8 * s, 20 * s), post)
+		x += 32.0 * s
+	var y: float = pen.position.y
+	while y <= pen.end.y + 0.5:
+		canvas.draw_rect(Rect2(pen.position.x - 4 * s, y - 10 * s, 8 * s, 20 * s), post)
+		canvas.draw_rect(Rect2(pen.end.x - 4 * s, y - 10 * s, 8 * s, 20 * s), post)
+		y += 32.0 * s
+	canvas.draw_rect(Rect2(pen.position.x, pen.position.y - 3 * s, pen.size.x, 5 * s), post)
+	canvas.draw_rect(Rect2(pen.position.x, pen.end.y - 3 * s, pen.size.x / 2.0 - gap, 5 * s), post)
+	canvas.draw_rect(Rect2(gate_x + gap, pen.end.y - 3 * s, pen.size.x / 2.0 - gap, 5 * s), post)
 
 
 static func _oval(c: Vector2, radius: Vector2) -> PackedVector2Array:

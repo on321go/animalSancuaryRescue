@@ -27,6 +27,9 @@ var _item: StringName = &""
 var _piece: Vector2i = Vector2i(-1, -1)
 ## Uid of the animal a bed is being chosen for; "" when building.
 var _assigning: String = ""
+## The picked-up pen's place in GameState.pens, or -1.
+var _pen: int = -1
+var _scroll: ScrollContainer
 var _press: Vector2 = Vector2.ZERO
 var _pressing: bool = false
 var _dragged: bool = false
@@ -60,17 +63,24 @@ func _ready() -> void:
 	_stock.offset_bottom = 74
 	_stock.draw.connect(_draw_stock)
 	add_child(_stock)
+	# The tray sits between the bag and the corner buttons, and scrolls
+	# sideways when there are more plans than fit.
+	_scroll = ScrollContainer.new()
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.anchor_left = 0.0
+	_scroll.anchor_right = 1.0
+	_scroll.anchor_top = 1.0
+	_scroll.anchor_bottom = 1.0
+	_scroll.offset_left = 136.0
+	_scroll.offset_right = -262.0
+	_scroll.offset_top = -164.0
+	_scroll.offset_bottom = -10.0
+	add_child(_scroll)
 	_tray = HBoxContainer.new()
-	_tray.add_theme_constant_override(&"separation", 14)
-	_tray.anchor_left = 0.5
-	_tray.anchor_right = 0.5
-	_tray.anchor_top = 1.0
-	_tray.anchor_bottom = 1.0
-	_tray.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_tray.offset_top = -18.0
-	_tray.offset_bottom = -18.0
-	add_child(_tray)
+	_tray.add_theme_constant_override(&"separation", 12)
+	_tray.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_tray)
 	_hint = Control.new()
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -133,6 +143,7 @@ func open_for_bed(animal_uid: String) -> void:
 	sanctuary.set_build_view(true, true)
 	_item = &""
 	_piece = Vector2i(-1, -1)
+	_pen = -1
 	_show_parts()
 
 
@@ -174,11 +185,11 @@ func _process(_delta: float) -> void:
 func _show_parts() -> void:
 	_catcher.visible = active
 	_stock.visible = active and _assigning == ""
-	_tray.visible = active and _assigning == ""
+	_scroll.visible = active and _assigning == ""
 	_hint.visible = active and (_assigning != "" or _items.is_empty())
 	_hint.queue_redraw()
 	_done.visible = active
-	_bin.visible = active and _piece.x >= 0
+	_bin.visible = active and (_piece.x >= 0 or _pen >= 0)
 	if active:
 		_hammer.visible = false
 
@@ -205,29 +216,44 @@ func _first_item() -> StringName:
 func _pick_item(buildable_id: StringName) -> void:
 	_item = buildable_id
 	_piece = Vector2i(-1, -1)
+	_pen = -1
 	_mark()
 
 
 func _pick_piece(cell: Vector2i) -> void:
 	_item = &""
 	_piece = cell
+	_pen = -1
+	_mark()
+
+
+func _pick_pen(index: int) -> void:
+	_item = &""
+	_piece = Vector2i(-1, -1)
+	_pen = index
 	_mark()
 
 
 func _mark() -> void:
 	for button: BuildItemButton in _items:
 		button.picked = button.data.id == _item
-	_bin.visible = active and _piece.x >= 0
+	_bin.visible = active and (_piece.x >= 0 or _pen >= 0)
 	var sanctuary: Sanctuary = _sanctuary()
 	if sanctuary:
 		sanctuary.pick(_piece)
+		sanctuary.pick_pen(_pen)
 		# Glow where the picked thing could go.
-		sanctuary.show_spots_for(_item if _item != &"" else sanctuary.piece_id(_piece))
+		if _pen >= 0:
+			sanctuary.show_spots_for(StringName(GameState.pens[_pen].id))
+		else:
+			sanctuary.show_spots_for(_item if _item != &"" else sanctuary.piece_id(_piece))
 
 
 func _remove_picked() -> void:
 	var sanctuary: Sanctuary = _sanctuary()
-	if sanctuary and _piece.x >= 0:
+	if sanctuary and _pen >= 0:
+		sanctuary.remove_pen(_pen)
+	elif sanctuary and _piece.x >= 0:
 		sanctuary.remove_built(_piece)
 	_pick_item(_first_item())
 
@@ -273,6 +299,13 @@ func _tap(screen_pos: Vector2) -> void:
 	elif _piece.x >= 0:
 		if sanctuary.try_move(_piece, cell) == &"ok":
 			_pick_piece(cell)
+	elif _pen >= 0:
+		# Even a tap inside the pen itself moves it, so it can be nudged.
+		if sanctuary.try_move_pen(_pen, cell):
+			_pick_pen(_pen)
+	elif GameState.pen_at(cell) >= 0 and not GameState.is_bed(_item):
+		# A pen's floor: pick the pen up, unless a bed is about to go in it.
+		_pick_pen(GameState.pen_at(cell))
 	elif _item != &"":
 		sanctuary.try_build(_item, cell)
 

@@ -4,7 +4,9 @@ extends Control
 ## one costs to build, and a button with the plan's price in Heart Tokens.
 ## A plan already owned shows a tick instead.
 
-const ROW: float = 104.0
+const ROW: float = 82.0
+## Height of the title strip above the rows.
+const TOP: float = 96.0
 const WIDTH: float = 660.0
 
 var _panel: Control
@@ -26,7 +28,7 @@ func _ready() -> void:
 	)
 	add_child(dim)
 	_panel = Control.new()
-	_panel.size = Vector2(WIDTH, 104.0 + _stock().size() * ROW + 16.0)
+	_panel.size = Vector2(WIDTH, TOP + _stock().size() * ROW + 16.0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.draw.connect(_draw_panel)
 	add_child(_panel)
@@ -62,7 +64,7 @@ func _stock() -> Array[StringName]:
 
 
 func _price_rect(row: int) -> Rect2:
-	return Rect2(WIDTH - 176.0, 104.0 + row * ROW + 10.0, 148.0, ROW - 28.0)
+	return Rect2(WIDTH - 176.0, TOP + row * ROW + 8.0, 148.0, ROW - 24.0)
 
 
 func open() -> void:
@@ -114,25 +116,25 @@ func _draw_panel() -> void:
 		var owned: bool = GameState.owns_plan(stock[i])
 		var can_pay: bool = GameState.tokens >= data.cost_tokens
 		var lift: float = -8.0 * sin(_bump * PI) if _bumped == stock[i] else 0.0
-		var row: Rect2 = Rect2(20.0, 104.0 + i * ROW + lift, WIDTH - 40.0, ROW - 8.0)
+		var row: Rect2 = Rect2(20.0, TOP + i * ROW + lift, WIDTH - 40.0, ROW - 8.0)
 		var box: StyleBoxFlat = StyleBoxFlat.new()
 		box.bg_color = Color("f6eedb")
 		box.set_corner_radius_all(22)
 		_panel.draw_style_box(box, row)
-		BuildIcons.draw(_panel, stock[i], row.position + Vector2(56, 50 + BuildIcons.lift(stock[i]) * 0.75), 0.75)
-		_panel.draw_string(font, row.position + Vector2(118, 42), data.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("5a4a42"))
+		BuildIcons.draw(_panel, stock[i], row.position + Vector2(56, 37 + BuildIcons.lift(stock[i]) * 0.6), 0.6)
+		_panel.draw_string(font, row.position + Vector2(118, 32), data.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("5a4a42"))
 		# What one costs to build.
 		var x: float = row.position.x + 118.0
 		for item: Variant in data.cost_materials:
-			ItemIcons.draw(_panel, StringName(item), Vector2(x + 14, row.position.y + 68), 0.5)
-			_panel.draw_string(font, Vector2(x + 30, row.position.y + 76), str(int(data.cost_materials[item])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("8a7a6c"))
+			ItemIcons.draw(_panel, StringName(item), Vector2(x + 14, row.position.y + 54), 0.5)
+			_panel.draw_string(font, Vector2(x + 30, row.position.y + 62), str(int(data.cost_materials[item])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("8a7a6c"))
 			x += 58.0
 		var price: Rect2 = _price_rect(i)
 		price.position.y += lift
 		var button: BaseButton = _buttons[stock[i]]
 		button.disabled = owned or not can_pay
 		if owned:
-			TraitIcons.draw_tick(_panel, price.get_center(), 2.2)
+			TraitIcons.draw_tick(_panel, price.get_center(), 1.9)
 			continue
 		var pill: StyleBoxFlat = StyleBoxFlat.new()
 		pill.bg_color = Color("ffe2a8") if button.get_draw_mode() == BaseButton.DRAW_PRESSED else Color("fffaf0")

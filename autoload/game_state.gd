@@ -10,7 +10,11 @@ const BAG_STACK: int = 10
 
 ## Everything that can be built, in the order the tray shows it. Their data
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
-const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path", &"lantern", &"bed", &"comfy_bed"]
+const BUILDABLE_IDS: Array[StringName] = [
+	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big",
+]
+## The pen the sanctuary starts with: a big pen, in cells from its corner.
+const STARTER_PEN: Vector2i = Vector2i(2, 2)
 const BED_IDS: Array[StringName] = [&"bed", &"comfy_bed"]
 ## Plain beds the first pen starts with, in cells from the sanctuary's corner.
 const STARTER_BEDS: Array[Vector2i] = [
@@ -40,6 +44,9 @@ var materials: Dictionary[StringName, int] = {}
 var shed: Dictionary[StringName, int] = {}
 ## Things built at the sanctuary: { id, x, y }, in cells from its corner.
 var placed: Array[Dictionary] = []
+## Pens built at the sanctuary: { id, x, y }, x and y being the top-left
+## cell. Kept apart from `placed` because beds stand inside them.
+var pens: Array[Dictionary] = []
 ## Plans the player owns: ids of things they know how to build.
 var plans: Array[StringName] = []
 ## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
@@ -65,6 +72,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	_seed_pen()
 	_seed_beds()
 	refresh_requests()
 
@@ -206,6 +214,52 @@ func upgrade_bed(cell: Vector2i) -> bool:
 	return true
 
 
+# --- Pens -------------------------------------------------------------------
+
+
+## The cells a pen covers.
+func pen_rect(pen: Dictionary) -> Rect2i:
+	var data: BuildableData = buildable_by_id(StringName(pen.id))
+	return Rect2i(Vector2i(int(pen.x), int(pen.y)), data.footprint if data else Vector2i.ONE)
+
+
+## Which pen covers a cell: its place in `pens`, or -1.
+func pen_at(cell: Vector2i) -> int:
+	for i: int in pens.size():
+		if pen_rect(pens[i]).has_point(cell):
+			return i
+	return -1
+
+
+## Build a pen with its top-left corner on a cell, paid for from the shed.
+## Whether it fits there is the sanctuary's business.
+func build_pen(buildable_id: StringName, corner: Vector2i) -> bool:
+	var data: BuildableData = buildable_by_id(buildable_id)
+	if data == null or not owns_plan(buildable_id) or not BuildRules.pay(data.cost_materials, shed):
+		return false
+	pens.append({"id": String(buildable_id), "x": corner.x, "y": corner.y})
+	Events.buildable_placed.emit(buildable_id, corner)
+	return true
+
+
+## Moving is free. Beds inside stay where they are.
+func move_pen(index: int, corner: Vector2i) -> void:
+	pens[index].x = corner.x
+	pens[index].y = corner.y
+
+
+## Take a pen away. Every material it cost goes back into the shed.
+func unbuild_pen(index: int) -> void:
+	var data: BuildableData = buildable_by_id(StringName(pens[index].id))
+	if data:
+		BuildRules.refund(data.cost_materials, shed)
+	pens.remove_at(index)
+
+
+func _seed_pen() -> void:
+	pens.append({"id": "pen_big", "x": STARTER_PEN.x, "y": STARTER_PEN.y})
+
+
 func _seed_beds() -> void:
 	for cell: Vector2i in STARTER_BEDS:
 		if placed_at(cell) < 0:
@@ -301,6 +355,7 @@ func to_save() -> Dictionary:
 		"placed": placed,
 		"plans": owned,
 		"starter_beds": true,
+		"pens": pens,
 		"animals": animals,
 		"unlocks": unlocked,
 		"requests": requests,
@@ -339,6 +394,12 @@ func load_save(data: Dictionary) -> void:
 	# A save from before beds could be picked up gets the first pen's beds.
 	if not data.has("starter_beds"):
 		_seed_beds()
+	# And one from before pens could be built gets the first pen.
+	pens.clear()
+	if not data.has("pens"):
+		_seed_pen()
+	for pen: Dictionary in data.get("pens", []):
+		pens.append({"id": String(pen.id), "x": int(pen.x), "y": int(pen.y)})
 	var saved_animals: Dictionary = data.get("animals", {})
 	for uid: String in saved_animals:
 		animals[uid] = saved_animals[uid]
@@ -369,6 +430,8 @@ func reset() -> void:
 	materials.clear()
 	shed.clear()
 	placed.clear()
+	pens.clear()
+	_seed_pen()
 	plans.clear()
 	animals.clear()
 	unlocks.clear()

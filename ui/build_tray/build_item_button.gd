@@ -11,8 +11,10 @@ var picked: bool = false:
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(136, 132)
+	custom_minimum_size = Vector2(132, 132)
 	focus_mode = Control.FOCUS_NONE
+	# Lets a finger drag on a button scroll the tray it sits in.
+	mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _process(_delta: float) -> void:
