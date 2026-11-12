@@ -100,7 +100,7 @@ const COLOURS: Dictionary[int, Array] = {
 @export var wild_min_distance_cells: int = 14
 ## Animals that are only out at night, and how many of them hide each night.
 @export var night_species_ids: Array[String] = ["hedgehog", "owl", "fox"]
-@export var night_animals: int = 2
+@export var night_animals: int = 3
 
 var sanctuary: Sanctuary
 var town: Town
@@ -469,9 +469,9 @@ func _hide_animals(rng: RandomNumberGenerator) -> void:
 			out.append(species.id)
 
 
-## When night falls, some of the night animals come out and hide, away from
-## wherever the player is. They are gone again in the morning, when the
-## island is made afresh.
+## When night falls, the daytime animals still hiding slip away and the
+## night animals come out and hide, away from wherever the player is. They
+## are gone again in the morning, when the island is made afresh.
 func _hide_night_animals() -> void:
 	if clue_scene == null or night_species_ids.is_empty():
 		return
@@ -479,11 +479,12 @@ func _hide_night_animals() -> void:
 	rng.seed = layout_seed + GameState.day * 7919 + 13
 	var pool: Array[String] = night_species_ids.duplicate()
 	var start_cell: Vector2i = world_to_cell(player.position)
-	# Keep clear of the bushes that already hide someone.
-	var placed: Array[Vector2i] = []
+	# Daytime animals still hiding slip away for the night.
 	for node: Node in get_tree().get_nodes_in_group(&"hiding_place"):
-		if is_ancestor_of(node):
-			placed.append(world_to_cell((node as Node2D).position))
+		var bush: RustlingBush = node as RustlingBush
+		if bush and is_ancestor_of(bush) and not bush.species.nocturnal:
+			bush.slip_away()
+	var placed: Array[Vector2i] = []
 	for i: int in mini(night_animals, pool.size()):
 		var species: SpeciesData = GameState.species_by_id(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 		if species:

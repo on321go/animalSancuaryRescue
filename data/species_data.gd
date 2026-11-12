@@ -43,6 +43,9 @@ enum Footprint { PAW, LONG_FOOT, WEBBED }
 @export var spiky: bool = false
 ## Large round eyes, like an owl's.
 @export var big_eyes: bool = false
+## Drawn from straight edges, not round shapes: a faceted body, a wedge of
+## a head, sharp ears and slanted eyes. Night animals are.
+@export var angular: bool = false
 ## A white tip to the tail and a white bib, like a fox's.
 @export var white_tips: bool = false
 

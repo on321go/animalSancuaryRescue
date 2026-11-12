@@ -68,6 +68,21 @@ func _on_interact(_by: Player) -> void:
 	reveal()
 
 
+## The animal leaves without being found, as daytime animals do at nightfall.
+## The bush stays as an ordinary bush and the paw prints go.
+func slip_away() -> void:
+	if _revealed:
+		return
+	_revealed = true
+	_peek = -1.0
+	highlighted = false
+	remove_from_group(&"interactable")
+	remove_from_group(&"hiding_place")
+	if is_instance_valid(trail):
+		trail.queue_free()
+	queue_redraw()
+
+
 func reveal() -> void:
 	if _revealed:
 		return

@@ -100,7 +100,15 @@ func _draw() -> void:
 			)
 		_:
 			draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
-	draw_circle(Vector2(0, -15), 17.0, body)
+	if _species.angular:
+		draw_colored_polygon(
+			PackedVector2Array([
+				Vector2(-18, -9), Vector2(-13, -29), Vector2(4, -33), Vector2(18, -22), Vector2(15, -3), Vector2(-9, 1),
+			]),
+			body
+		)
+	else:
+		draw_circle(Vector2(0, -15), 17.0, body)
 	if _species.white_tips:
 		draw_circle(Vector2(9, -17), 8.0, _tint(Color("fffaf0")))
 	if _species.spiky:
@@ -114,7 +122,16 @@ func _draw() -> void:
 				PackedVector2Array([root - across, root + Vector2.RIGHT.rotated(angle) * 12.0, root + across]), quill
 			)
 	draw_set_transform(Vector2(0, -lift) + nibble * Vector2(_facing, 1.0), 0.0, Vector2(_facing, squash))
-	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
+	if _species.angular:
+		# A wedge of a head, coming to a point at the nose.
+		draw_colored_polygon(
+			PackedVector2Array([
+				Vector2(-9, -41), Vector2(3, -48), Vector2(15, -42), Vector2(22, -31), Vector2(9, -21), Vector2(-7, -24),
+			]),
+			body.lightened(0.06)
+		)
+	else:
+		draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
 
 	match _species.ear_shape:
 		SpeciesData.EarShape.LONG:
@@ -123,10 +140,13 @@ func _draw() -> void:
 				draw_circle(Vector2(x - 2, -62), 3.5, body)
 				draw_line(Vector2(x, -46), Vector2(x - 1.5, -58), _tint(Color("f3b6b6")), 3.0, true)
 		SpeciesData.EarShape.POINTY:
+			# Taller and narrower on the straight-edged animals.
+			var tip: float = -64.0 if _species.angular else -56.0
+			var half: float = 5.0 if _species.angular else 6.0
 			for x: float in [-4.0, 12.0]:
 				draw_colored_polygon(
 					PackedVector2Array(
-						[Vector2(x - 6, -42), Vector2(x, -56), Vector2(x + 6, -42)]
+						[Vector2(x - half, -42), Vector2(x, tip), Vector2(x + half, -42)]
 					),
 					body
 				)
@@ -136,8 +156,18 @@ func _draw() -> void:
 		draw_line(Vector2(8, -35), Vector2(13, -35), dark, 2.0)
 	elif _species.big_eyes:
 		for x: float in [-1.0, 10.0]:
-			draw_circle(Vector2(x, -36), 5.0, _tint(Color("fff3c4")))
-			draw_circle(Vector2(x, -36), 2.6, dark)
+			if _species.angular:
+				_draw_diamond(Vector2(x, -36), Vector2(5.5, 6.0), _tint(Color("fff3c4")))
+				_draw_diamond(Vector2(x, -36), Vector2(2.4, 3.2), dark)
+			else:
+				draw_circle(Vector2(x, -36), 5.0, _tint(Color("fff3c4")))
+				draw_circle(Vector2(x, -36), 2.6, dark)
+	elif _species.angular:
+		# Slanted eyes.
+		for x: float in [0.0, 10.0]:
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(x - 3.5, -35), Vector2(x, -38.5), Vector2(x + 3.5, -37), Vector2(x, -34)]), dark
+			)
 	else:
 		draw_circle(Vector2(0, -36), 2.2, dark)
 		draw_circle(Vector2(10, -36), 2.2, dark)
@@ -146,6 +176,15 @@ func _draw() -> void:
 			PackedVector2Array([Vector2(9, -34), Vector2(24, -30), Vector2(9, -26)]),
 			_tint(Color("f08a2c"))
 		)
+	elif _species.angular:
+		draw_colored_polygon(PackedVector2Array([Vector2(17, -33), Vector2(23, -31), Vector2(17, -28)]), dark)
 	else:
 		draw_circle(Vector2(5, -31), 1.8, _tint(Color("d9828a")))
 	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_diamond(c: Vector2, half: Vector2, color: Color) -> void:
+	draw_colored_polygon(
+		PackedVector2Array([c + Vector2(-half.x, 0), c + Vector2(0, -half.y), c + Vector2(half.x, 0), c + Vector2(0, half.y)]),
+		color
+	)

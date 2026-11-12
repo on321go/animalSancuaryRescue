@@ -25,4 +25,5 @@ tail_shape = 1
 beak = false
 spiky = false
 big_eyes = false
+angular = true
 white_tips = true
