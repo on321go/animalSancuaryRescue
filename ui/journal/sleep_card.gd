@@ -7,9 +7,18 @@ extends Control
 
 enum Mode { ASK, JOURNAL }
 
+## The most rows shown one above the other. More animals than that go into
+## more columns side by side, and past the last column the list scrolls, so
+## the buttons below are always on screen.
+const ROWS_SHOWN: int = 5
+const COLUMNS_MOST: int = 3
+const ROW_GAP: int = 8
+const COLUMN_GAP: int = 20
+
 var _mode: Mode = Mode.ASK
 var _picture: Control
-var _rows: VBoxContainer
+var _rows: GridContainer
+var _scroll: ScrollContainer
 var _back: IconButton
 var _go: IconButton
 
@@ -48,9 +57,13 @@ func _build() -> void:
 	_picture.draw.connect(_draw_picture)
 	column.add_child(_picture)
 
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override(&"separation", 8)
-	column.add_child(_rows)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
+	_rows = GridContainer.new()
+	_rows.add_theme_constant_override(&"v_separation", ROW_GAP)
+	_rows.add_theme_constant_override(&"h_separation", COLUMN_GAP)
+	_scroll.add_child(_rows)
 
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -120,6 +133,16 @@ func _fill_rows() -> void:
 		row.show_needs = _mode == Mode.ASK
 		row.just_advanced = _mode == Mode.JOURNAL and advanced.get(record.uid, false)
 		_rows.add_child(row)
+	# Size the list for how many there are: up, then across, then scrolling.
+	var count: int = _rows.get_child_count()
+	_rows.columns = clampi(ceili(count / float(ROWS_SHOWN)), 1, COLUMNS_MOST)
+	var shown: int = mini(ROWS_SHOWN, ceili(count / float(_rows.columns)))
+	var row_size: Vector2 = CareRow.SIZE
+	_scroll.scroll_vertical = 0
+	_scroll.custom_minimum_size = Vector2(
+		_rows.columns * row_size.x + (_rows.columns - 1) * COLUMN_GAP + (16.0 if count > ROWS_SHOWN * COLUMNS_MOST else 0.0),
+		shown * row_size.y + maxi(0, shown - 1) * ROW_GAP
+	)
 
 
 func _draw_picture() -> void:

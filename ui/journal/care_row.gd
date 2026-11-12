@@ -2,6 +2,8 @@ class_name CareRow
 extends Control
 ## One animal's line on the bedtime card.
 
+const SIZE: Vector2 = Vector2(380, 64)
+
 var record: Dictionary
 ## True: show today's unmet needs. False: show care-day dots.
 var show_needs: bool = true
@@ -13,7 +15,7 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(380, 64)
+	custom_minimum_size = SIZE
 	_species = GameState.species_by_id(record.species_id)
 	var holder: Node2D = Node2D.new()
 	holder.position = Vector2(44, 58)
