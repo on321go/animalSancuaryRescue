@@ -289,9 +289,20 @@ func _tap(screen_pos: Vector2) -> void:
 		if sanctuary.assign_bed(_assigning, cell):
 			close()
 		return
+	# Placing a pen takes two taps: one shows a see-through pen, a second
+	# on it puts the pen there.
+	var placing_pen: bool = _pen >= 0 or _is_pen(_item)
+	if sanctuary.ghost_at(cell) and sanctuary.ghost_fits():
+		var centre: Vector2i = sanctuary.ghost_centre()
+		if _pen >= 0:
+			if sanctuary.try_move_pen(_pen, centre):
+				_pick_pen(_pen)
+		else:
+			sanctuary.try_build(_item, centre)
+		return
 	if _item == &"comfy_bed" and sanctuary.piece_id(cell) == &"bed":
 		sanctuary.try_upgrade(cell)
-	elif sanctuary.has_piece(cell):
+	elif sanctuary.has_piece(cell) and not (placing_pen and GameState.is_bed(sanctuary.piece_id(cell))):
 		if cell == _piece:
 			_pick_item(_first_item())
 		else:
@@ -300,14 +311,20 @@ func _tap(screen_pos: Vector2) -> void:
 		if sanctuary.try_move(_piece, cell) == &"ok":
 			_pick_piece(cell)
 	elif _pen >= 0:
-		# Even a tap inside the pen itself moves it, so it can be nudged.
-		if sanctuary.try_move_pen(_pen, cell):
-			_pick_pen(_pen)
+		# Even a tap inside the pen itself shows it there, so it can be nudged.
+		sanctuary.preview_pen(StringName(GameState.pens[_pen].id), cell, _pen)
+	elif _is_pen(_item) and GameState.pen_at(cell) < 0:
+		sanctuary.preview_pen(_item, cell)
 	elif GameState.pen_at(cell) >= 0 and not GameState.is_bed(_item):
 		# A pen's floor: pick the pen up, unless a bed is about to go in it.
 		_pick_pen(GameState.pen_at(cell))
 	elif _item != &"":
 		sanctuary.try_build(_item, cell)
+
+
+func _is_pen(buildable_id: StringName) -> bool:
+	var data: BuildableData = GameState.buildable_by_id(buildable_id) if buildable_id != &"" else null
+	return data != null and data.category == &"pen"
 
 
 ## Slide the view, keeping its middle inside the sanctuary.

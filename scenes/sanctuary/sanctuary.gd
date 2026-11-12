@@ -35,6 +35,11 @@ var _pieces: Dictionary[Vector2i, BuiltPiece] = {}
 var _pen_nodes: Array[BuiltPiece] = []
 ## The picked-up pen's place in GameState.pens, or -1.
 var _picked_pen: int = -1
+## The see-through pen shown before one is built or moved: what kind, the
+## cell it is centred on, and whether it fits there.
+var _ghost: BuildableData
+var _ghost_centre: Vector2i
+var _ghost_fits: bool = false
 ## Build mode's markings: where things can go, what is picked, a refusal.
 var _overlay: Node2D
 var _build_view: bool = false
@@ -319,6 +324,33 @@ func can_place_pen(data: BuildableData, corner: Vector2i, moving: int = -1) -> b
 	return true
 
 
+## Show a see-through pen centred on a cell, where one would be built or
+## where the pen being moved (`moving`) would go.
+func preview_pen(buildable_id: StringName, centre: Vector2i, moving: int = -1) -> void:
+	_ghost = GameState.buildable_by_id(buildable_id)
+	_ghost_centre = centre
+	_ghost_fits = _ghost != null and can_place_pen(_ghost, pen_corner(_ghost, centre), moving)
+	_overlay.queue_redraw()
+
+
+func clear_ghost() -> void:
+	_ghost = null
+	_overlay.queue_redraw()
+
+
+## Whether a cell is under the see-through pen.
+func ghost_at(cell: Vector2i) -> bool:
+	return _ghost != null and Rect2i(pen_corner(_ghost, _ghost_centre), _ghost.footprint).has_point(cell)
+
+
+func ghost_fits() -> bool:
+	return _ghost != null and _ghost_fits
+
+
+func ghost_centre() -> Vector2i:
+	return _ghost_centre
+
+
 func _try_build_pen(data: BuildableData, centre: Vector2i) -> StringName:
 	var corner: Vector2i = pen_corner(data, centre)
 	if not can_place_pen(data, corner):
@@ -503,6 +535,7 @@ func _refuse(cell: Vector2i) -> void:
 
 func _refresh_open_cells() -> void:
 	_open_cells.clear()
+	_ghost = null
 	if _build_view:
 		for y: int in size_cells.y:
 			for x: int in size_cells.x:
@@ -511,8 +544,14 @@ func _refresh_open_cells() -> void:
 					if is_free_bed(cell):
 						_open_cells.append(cell)
 				elif _spots_for and _spots_for.category == &"pen":
-					if can_place_pen(_spots_for, pen_corner(_spots_for, cell), _picked_pen):
-						_open_cells.append(cell)
+					# Every cell of every place the pen fits: the ground it
+					# could stand on.
+					if not can_place_pen(_spots_for, cell, _picked_pen):
+						continue
+					for dy: int in _spots_for.footprint.y:
+						for dx: int in _spots_for.footprint.x:
+							if not _open_cells.has(cell + Vector2i(dx, dy)):
+								_open_cells.append(cell + Vector2i(dx, dy))
 				elif _spots_for and can_build_at(cell, _spots_for):
 					_open_cells.append(cell)
 				elif _spots_for and _spots_for.id == &"comfy_bed" and piece_id(cell) == &"bed":
@@ -546,6 +585,14 @@ func _draw_overlay() -> void:
 		frame.set_border_width_all(5)
 		frame.set_corner_radius_all(12)
 		_overlay.draw_style_box(frame, Rect2(Vector2(around.position) * cell_size, Vector2(around.size) * cell_size))
+	if _ghost:
+		var corner: Vector2i = pen_corner(_ghost, _ghost_centre)
+		var shape: Rect2 = Rect2(Vector2(corner) * cell_size, Vector2(_ghost.footprint) * cell_size)
+		BuildIcons.draw_pen(_overlay, shape, 1.0, Color(1, 1, 1, 0.7) if _ghost_fits else Color(1.0, 0.5, 0.45, 0.6))
+		if _ghost_fits:
+			# Tap it again to put it here.
+			_overlay.draw_circle(shape.get_center(), 30.0, Color("fffaf0"))
+			TraitIcons.draw_tick(_overlay, shape.get_center(), 2.0)
 	if _pieces.has(_picked):
 		var ring: StyleBoxFlat = StyleBoxFlat.new()
 		ring.bg_color = Color(1, 0.82, 0.25, 0.25)

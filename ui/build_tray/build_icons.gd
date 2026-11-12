@@ -47,10 +47,11 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 
 
 ## A pen: a sandy floor inside a post-and-rail fence, with a gap in the
-## bottom fence as the way in. `s` scales the posts.
-static func draw_pen(canvas: CanvasItem, pen: Rect2, s: float = 1.0) -> void:
-	canvas.draw_rect(pen, Color("e7d9a8"))
-	var post: Color = Color("9a6b3f")
+## bottom fence as the way in. `s` scales the posts; `tint` multiplies the
+## colours, for the see-through pen shown before one is built.
+static func draw_pen(canvas: CanvasItem, pen: Rect2, s: float = 1.0, tint: Color = Color.WHITE) -> void:
+	canvas.draw_rect(pen, Color("e7d9a8") * tint)
+	var post: Color = Color("9a6b3f") * tint
 	var gate_x: float = pen.position.x + pen.size.x / 2.0
 	var gap: float = minf(48.0 * s, pen.size.x * 0.22)
 	var x: float = pen.position.x
