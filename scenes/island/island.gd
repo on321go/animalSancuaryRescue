@@ -102,6 +102,11 @@ const COLOURS: Dictionary[int, Array] = {
 @export var night_species_ids: Array[String] = ["hedgehog", "owl", "fox"]
 @export var night_animals: int = 3
 
+## The lie of the land from the last time it was worked out, kept between
+## mornings: { key, terrain, meadow, ponds }. The geography is fixed, so only
+## a change of land owned makes it worth working out again.
+static var _land_cache: Dictionary = {}
+
 var sanctuary: Sanctuary
 var town: Town
 
@@ -309,6 +314,26 @@ func _bring_home(animal: Animal) -> void:
 
 
 func _make_terrain() -> void:
+	var key: String = "%s|%d|%s" % [size_cells, GameState.land, sanctuary_origin]
+	if _land_cache.get("key", "") == key:
+		_terrain = (_land_cache.terrain as PackedByteArray).duplicate()
+		_meadow_cells.assign(_land_cache.meadow)
+		_pond_cells.assign(_land_cache.ponds)
+		# Water and sea block walking, as they did when this was worked out.
+		for index: int in _terrain.size():
+			var kind: int = _terrain[index]
+			if kind == Terrain.SEA or kind == Terrain.WATER or kind == Terrain.SHALLOWS:
+				grid.set_point_solid(Vector2i(index % size_cells.x, index / size_cells.x), true)
+		return
+	_work_out_terrain()
+	_land_cache = {
+		"key": key, "terrain": _terrain.duplicate(), "meadow": _meadow_cells.duplicate(), "ponds": _pond_cells.duplicate(),
+	}
+
+
+## Decide what every cell of the island is, from the coast, river, roads and
+## zones. Slow enough to notice, so _make_terrain() keeps the answer.
+func _work_out_terrain() -> void:
 	_terrain.resize(size_cells.x * size_cells.y)
 	var coast: PackedVector2Array = PackedVector2Array(COAST)
 	var meadow: PackedVector2Array = PackedVector2Array(MEADOW)
