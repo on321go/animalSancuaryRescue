@@ -107,6 +107,7 @@ var _deliver_wait: float = 0.0
 ## Trails and other marks on the ground: over the ground, under everything else.
 var _ground_marks: Node2D
 var _pond_cells: Array[Vector2i] = []
+var _ground_pieces: Array[Node2D] = []
 var _tree_spots: Array[Vector2] = []
 
 
@@ -141,6 +142,21 @@ func _build(rng: RandomNumberGenerator) -> void:
 	add_child(life)
 	life.setup(self, _habitats.get(&"flowers", []), _pond_cells, _tree_spots)
 	Events.fast_travel_requested.connect(fast_travel)
+	Events.land_bought.connect(_on_land_bought)
+
+
+## A field was bought: its grass becomes sanctuary ground. Roads through it
+## stay roads.
+func _on_land_bought() -> void:
+	var field: Rect2i = GameState.LAND_AREAS[GameState.land]
+	for y: int in range(field.position.y, field.end.y):
+		for x: int in range(field.position.x, field.end.x):
+			var cell: Vector2i = sanctuary_origin + Vector2i(x, y)
+			if terrain_at(cell) == Terrain.GRASS:
+				_terrain[cell.y * size_cells.x + cell.x] = Terrain.HOME
+	for piece: Node2D in _ground_pieces:
+		piece.queue_redraw()
+	sanctuary.land_changed()
 
 
 func terrain_at(cell: Vector2i) -> Terrain:
@@ -268,7 +284,6 @@ func _make_terrain() -> void:
 	var coast: PackedVector2Array = PackedVector2Array(COAST)
 	var meadow: PackedVector2Array = PackedVector2Array(MEADOW)
 	var beach: PackedVector2Array = PackedVector2Array(BEACH)
-	var home: Rect2i = Rect2i(sanctuary_origin, Vector2i(20, 15))
 	var streets: Rect2i = Rect2i(72, 21, 18, 18)
 	for y: int in size_cells.y:
 		for x: int in size_cells.x:
@@ -295,7 +310,7 @@ func _make_terrain() -> void:
 				if wide or narrow:
 					kind = Terrain.WATER
 				narrow_here = narrow and not wide
-				if home.has_point(cell):
+				if GameState.on_land(cell - sanctuary_origin):
 					kind = Terrain.HOME
 				elif streets.has_point(cell):
 					kind = Terrain.PAVED
@@ -498,6 +513,7 @@ func _lay_ground() -> void:
 				Rect2i(Vector2i.ZERO, size_cells)
 			)
 			piece.draw.connect(_draw_ground.bind(piece, cells))
+			_ground_pieces.append(piece)
 			add_child(piece)
 			move_child(piece, index)
 			index += 1

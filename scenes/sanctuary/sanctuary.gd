@@ -40,6 +40,7 @@ var _picked_pen: int = -1
 var _ghost: BuildableData
 var _ghost_centre: Vector2i
 var _ghost_fits: bool = false
+var _land_sign: LandSign
 ## Build mode's markings: where things can go, what is picked, a refusal.
 var _overlay: Node2D
 var _build_view: bool = false
@@ -85,6 +86,7 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_overlay.z_index = 20
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	_place_land_sign()
 	for pen: Dictionary in GameState.pens:
 		_add_pen_node(pen)
 	for piece: Dictionary in GameState.placed.duplicate():
@@ -106,12 +108,42 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	Events.adoption_completed.connect(_on_adoption_completed)
 
 
+## One rectangle round all the land the sanctuary owns.
 func rect_world() -> Rect2:
-	return Rect2(position, Vector2(size_cells * Biome.CELL))
+	var bounds: Rect2i = GameState.land_bounds()
+	return Rect2(position + Vector2(bounds.position * Biome.CELL), Vector2(bounds.size * Biome.CELL))
 
 
 func contains(world_pos: Vector2) -> bool:
-	return rect_world().has_point(world_pos)
+	return GameState.on_land(cell_at(world_pos))
+
+
+# --- Land -------------------------------------------------------------------
+
+
+## A field was bought: move the hedge and the sign, and let it be built on.
+func land_changed() -> void:
+	_place_land_sign()
+	queue_redraw()
+	_refresh_open_cells()
+
+
+## Stand the "for sale" sign in the field that can be bought next, just past
+## the hedge, or take it away when every field is owned.
+func _place_land_sign() -> void:
+	if _land_sign:
+		_biome.grid.set_point_solid(_biome.world_to_cell(_land_sign.position), false)
+		_land_sign.queue_free()
+		_land_sign = null
+	var field: Rect2i = GameState.land_for_sale()
+	if not field.has_area():
+		return
+	# On the edge nearest the land already owned, clear of the roads.
+	var cell: Vector2i = Vector2i(field.position.x + 6, field.end.y - 1 if field.position.y < 0 else field.position.y)
+	_land_sign = LandSign.new()
+	_land_sign.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)
+	_biome.grid.set_point_solid(origin + cell, true)
+	_biome.entities.add_child(_land_sign)
 
 
 ## A newly rescued animal gets out where it is and hops to its bed.
@@ -275,7 +307,7 @@ func has_piece(cell: Vector2i) -> bool:
 ## Whether a thing could be built on a cell: sanctuary grass with nothing
 ## on it, away from the spots people stand on. Only beds go inside a pen.
 func can_build_at(cell: Vector2i, data: BuildableData = null) -> bool:
-	if not Rect2i(Vector2i.ZERO, size_cells).has_point(cell):
+	if not GameState.on_land(cell):
 		return false
 	if _reserved.has(cell) or _pieces.has(cell):
 		return false
@@ -310,7 +342,7 @@ func can_place_pen(data: BuildableData, corner: Vector2i, moving: int = -1) -> b
 	for y: int in range(corner.y, corner.y + data.footprint.y):
 		for x: int in range(corner.x, corner.x + data.footprint.x):
 			var cell: Vector2i = Vector2i(x, y)
-			if not Rect2i(Vector2i.ZERO, size_cells).has_point(cell) or _reserved.has(cell):
+			if not GameState.on_land(cell) or _reserved.has(cell):
 				return false
 			if _pieces.has(cell) and not _is_bed(cell):
 				return false
@@ -537,8 +569,9 @@ func _refresh_open_cells() -> void:
 	_open_cells.clear()
 	_ghost = null
 	if _build_view:
-		for y: int in size_cells.y:
-			for x: int in size_cells.x:
+		var bounds: Rect2i = GameState.land_bounds()
+		for y: int in range(bounds.position.y, bounds.end.y):
+			for x: int in range(bounds.position.x, bounds.end.x):
 				var cell: Vector2i = Vector2i(x, y)
 				if _beds_only:
 					if is_free_bed(cell):
@@ -618,8 +651,33 @@ func _stand(prop: Node2D, cell: Vector2i) -> void:
 	_biome.entities.add_child(prop)
 
 
+## A low hedge along the edge of the land owned, with a gap wherever a road
+## goes through.
+func _draw_hedge() -> void:
+	var island: Island = _biome as Island
+	var bounds: Rect2i = GameState.land_bounds()
+	var dark: Color = Color("4f9a4a")
+	var light: Color = Color("66b35c")
+	for y: int in range(bounds.position.y, bounds.end.y):
+		for x: int in range(bounds.position.x, bounds.end.x):
+			var cell: Vector2i = Vector2i(x, y)
+			if not GameState.on_land(cell) or (island and island.terrain_at(origin + cell) == Island.Terrain.ROAD):
+				continue
+			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if GameState.on_land(cell + side):
+					continue
+				# The middle of this edge of the cell, and which way it runs.
+				var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5) + Vector2(side) * 0.5) * Biome.CELL
+				var along: Vector2 = Vector2(absi(side.y), absi(side.x))
+				var half: Vector2 = along * 32.0 + Vector2(absi(side.x), absi(side.y)) * 7.0
+				draw_rect(Rect2(mid - half, half * 2.0), dark)
+				for step: float in [-21.0, 0.0, 21.0]:
+					draw_circle(mid + along * step, 9.0, light)
+
+
 func _draw() -> void:
 	var cell_size: float = Biome.CELL
+	_draw_hedge()
 	# The player's cottage.
 	var house: Rect2 = Rect2(cottage_rect.position * cell_size, cottage_rect.size * cell_size)
 	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 78)), Color("f3d9a4"))

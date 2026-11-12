@@ -13,6 +13,11 @@ const BAG_STACK: int = 10
 const BUILDABLE_IDS: Array[StringName] = [
 	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big",
 ]
+## The sanctuary's land, in cells from its corner: the land it starts with,
+## then the fields that can be bought, in the order they are sold.
+const LAND_AREAS: Array[Rect2i] = [Rect2i(0, 0, 20, 15), Rect2i(0, -8, 20, 8), Rect2i(0, 15, 20, 8)]
+## Heart Tokens for each field after the first.
+const LAND_PRICES: Array[int] = [20, 40]
 ## The pen the sanctuary starts with: a big pen, in cells from its corner.
 const STARTER_PEN: Vector2i = Vector2i(2, 2)
 const BED_IDS: Array[StringName] = [&"bed", &"comfy_bed"]
@@ -47,6 +52,8 @@ var placed: Array[Dictionary] = []
 ## Pens built at the sanctuary: { id, x, y }, x and y being the top-left
 ## cell. Kept apart from `placed` because beds stand inside them.
 var pens: Array[Dictionary] = []
+## How many extra fields have been bought.
+var land: int = 0
 ## Plans the player owns: ids of things they know how to build.
 var plans: Array[StringName] = []
 ## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
@@ -214,6 +221,47 @@ func upgrade_bed(cell: Vector2i) -> bool:
 	return true
 
 
+# --- Land -------------------------------------------------------------------
+
+
+## Whether a cell is on land the sanctuary owns.
+func on_land(cell: Vector2i) -> bool:
+	for i: int in land + 1:
+		if LAND_AREAS[i].has_point(cell):
+			return true
+	return false
+
+
+## One rectangle round all the land owned.
+func land_bounds() -> Rect2i:
+	var bounds: Rect2i = LAND_AREAS[0]
+	for i: int in range(1, land + 1):
+		bounds = bounds.merge(LAND_AREAS[i])
+	return bounds
+
+
+## The field for sale next, or an empty rectangle when all are owned.
+func land_for_sale() -> Rect2i:
+	return LAND_AREAS[land + 1] if land < LAND_PRICES.size() else Rect2i()
+
+
+## Its price in Heart Tokens, or -1 when there is none left.
+func land_price() -> int:
+	return LAND_PRICES[land] if land < LAND_PRICES.size() else -1
+
+
+## Buy the next field. Returns false, and changes nothing, if there is none
+## left or it costs more than the player has.
+func buy_land() -> bool:
+	var price: int = land_price()
+	if price < 0 or tokens < price:
+		return false
+	land += 1
+	tokens -= price
+	Events.land_bought.emit()
+	return true
+
+
 # --- Pens -------------------------------------------------------------------
 
 
@@ -356,6 +404,7 @@ func to_save() -> Dictionary:
 		"plans": owned,
 		"starter_beds": true,
 		"pens": pens,
+		"land": land,
 		"animals": animals,
 		"unlocks": unlocked,
 		"requests": requests,
@@ -394,6 +443,7 @@ func load_save(data: Dictionary) -> void:
 	# A save from before beds could be picked up gets the first pen's beds.
 	if not data.has("starter_beds"):
 		_seed_beds()
+	land = clampi(int(data.get("land", 0)), 0, LAND_PRICES.size())
 	# And one from before pens could be built gets the first pen.
 	pens.clear()
 	if not data.has("pens"):
@@ -432,6 +482,7 @@ func reset() -> void:
 	placed.clear()
 	pens.clear()
 	_seed_pen()
+	land = 0
 	plans.clear()
 	animals.clear()
 	unlocks.clear()
