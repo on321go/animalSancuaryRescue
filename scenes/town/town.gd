@@ -15,6 +15,7 @@ extends Node2D
 @export var yard_rows: int = 3
 @export var board_cell: Vector2i = Vector2i(72, 35)
 @export var home_sign_cell: Vector2i = Vector2i(70, 35)
+@export var shop_cell: Vector2i = Vector2i(73, 38)
 ## The built-up part, for hiding the wild-animal actions.
 @export var streets_rect: Rect2i = Rect2i(72, 21, 18, 18)
 
@@ -41,6 +42,7 @@ func setup(biome: Biome) -> void:
 	var home_sign: Signpost = Signpost.new()
 	home_sign.destination = &"home"
 	_stand(home_sign, home_sign_cell)
+	_stand(PlanShop.new(), shop_cell)
 	for record: Dictionary in GameState.animals_with_status(&"adopted"):
 		_add_yard_pet(record)
 	Events.adoption_completed.connect(_on_adoption_completed)

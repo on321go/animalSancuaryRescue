@@ -15,6 +15,14 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 				canvas.draw_rect(Rect2(base + Vector2(x - 5, -40) * s, Vector2(10, 40) * s), wood.darkened(0.15))
 			for y: float in [-32.0, -16.0]:
 				canvas.draw_rect(Rect2(base + Vector2(-32, y) * s, Vector2(64, 7) * s), wood)
+		&"lantern":
+			# A post with a glowing lamp on top.
+			canvas.draw_rect(Rect2(base + Vector2(-4, -44) * s, Vector2(8, 44) * s), Color("6b5a4e"))
+			canvas.draw_rect(Rect2(base + Vector2(-11, -6) * s, Vector2(22, 6) * s), Color("57483e"))
+			canvas.draw_circle(base + Vector2(0, -54) * s, 20.0 * s, Color(1.0, 0.86, 0.4, 0.3))
+			canvas.draw_rect(Rect2(base + Vector2(-11, -66) * s, Vector2(22, 24) * s), Color("ffd96b"))
+			canvas.draw_rect(Rect2(base + Vector2(-11, -66) * s, Vector2(22, 24) * s), Color("57483e"), false, 3.0 * s)
+			canvas.draw_rect(Rect2(base + Vector2(-14, -72) * s, Vector2(28, 7) * s), Color("57483e"))
 		&"path":
 			# Flat stepping stones.
 			var grey: Color = Color("b7bec3")
@@ -26,4 +34,9 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 
 ## Where the middle of the picture is, measured up from `base`.
 static func lift(buildable_id: StringName) -> float:
-	return 20.0 if buildable_id == &"fence" else 0.0
+	match buildable_id:
+		&"fence":
+			return 20.0
+		&"lantern":
+			return 36.0
+	return 0.0

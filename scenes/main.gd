@@ -43,6 +43,8 @@ func _ready() -> void:
 	var bag_card: BagCard = BagCard.new()
 	hud.add_child(bag_card)
 	hud.add_child(ShedCard.new())
+	hud.add_child(ShopCard.new())
+	Events.plan_bought.connect(func(_plan: StringName) -> void: save_game())
 	var build: BuildMode = BuildMode.new()
 	build.closed.connect(save_game)
 	hud.add_child(build)

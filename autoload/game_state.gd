@@ -9,9 +9,8 @@ const BAG_SLOTS: int = 6
 const BAG_STACK: int = 10
 
 ## Everything that can be built, in the order the tray shows it. Their data
-## lives in data/buildables/<id>.tres. Until the shop sells plans, every one
-## here can be built from the start.
-const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path"]
+## lives in data/buildables/<id>.tres. The shop sells the plan for each.
+const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path", &"lantern"]
 
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
@@ -36,6 +35,8 @@ var materials: Dictionary[StringName, int] = {}
 var shed: Dictionary[StringName, int] = {}
 ## Things built at the sanctuary: { id, x, y }, in cells from its corner.
 var placed: Array[Dictionary] = []
+## Plans the player owns: ids of things they know how to build.
+var plans: Array[StringName] = []
 ## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
 var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
@@ -131,6 +132,31 @@ func buildable_by_id(buildable_id: StringName) -> BuildableData:
 	return load("res://data/buildables/%s.tres" % buildable_id) as BuildableData
 
 
+func owns_plan(buildable_id: StringName) -> bool:
+	return plans.has(buildable_id)
+
+
+## The things the player can build, in tray order.
+func owned_buildables() -> Array[StringName]:
+	var owned: Array[StringName] = []
+	for buildable_id: StringName in BUILDABLE_IDS:
+		if owns_plan(buildable_id):
+			owned.append(buildable_id)
+	return owned
+
+
+## Buy a plan with Heart Tokens. Returns false, and changes nothing, if it
+## is already owned or costs more than the player has.
+func buy_plan(buildable_id: StringName) -> bool:
+	var data: BuildableData = buildable_by_id(buildable_id)
+	if data == null or owns_plan(buildable_id) or tokens < data.cost_tokens:
+		return false
+	plans.append(buildable_id)
+	tokens -= data.cost_tokens
+	Events.plan_bought.emit(buildable_id)
+	return true
+
+
 ## Which built thing stands on a cell: its place in `placed`, or -1.
 func placed_at(cell: Vector2i) -> int:
 	for i: int in placed.size():
@@ -143,7 +169,9 @@ func placed_at(cell: Vector2i) -> int:
 ## and changes nothing, if the shed cannot pay or the cell is taken.
 func build(buildable_id: StringName, cell: Vector2i) -> bool:
 	var data: BuildableData = buildable_by_id(buildable_id)
-	if data == null or placed_at(cell) >= 0 or not BuildRules.pay(data.cost_materials, shed):
+	if data == null or not owns_plan(buildable_id) or placed_at(cell) >= 0:
+		return false
+	if not BuildRules.pay(data.cost_materials, shed):
 		return false
 	placed.append({"id": String(buildable_id), "x": cell.x, "y": cell.y})
 	Events.buildable_placed.emit(buildable_id, cell)
@@ -195,6 +223,9 @@ func to_save() -> Dictionary:
 	var stock: Dictionary = {}
 	for material: StringName in materials:
 		stock[String(material)] = materials[material]
+	var owned: Array[String] = []
+	for plan: StringName in plans:
+		owned.append(String(plan))
 	var stored: Dictionary = {}
 	for material: StringName in shed:
 		stored[String(material)] = shed[material]
@@ -209,6 +240,7 @@ func to_save() -> Dictionary:
 		"materials": stock,
 		"shed": stored,
 		"placed": placed,
+		"plans": owned,
 		"animals": animals,
 		"unlocks": unlocked,
 		"requests": requests,
@@ -238,6 +270,11 @@ func load_save(data: Dictionary) -> void:
 		shed[StringName(material)] = int(stored[material])
 	for piece: Dictionary in data.get("placed", []):
 		placed.append({"id": String(piece.id), "x": int(piece.x), "y": int(piece.y)})
+		# A save from before plans were sold keeps the know-how for what it built.
+		if not data.has("plans") and not plans.has(StringName(piece.id)):
+			plans.append(StringName(piece.id))
+	for plan: String in data.get("plans", []):
+		plans.append(StringName(plan))
 	var saved_animals: Dictionary = data.get("animals", {})
 	for uid: String in saved_animals:
 		animals[uid] = saved_animals[uid]
@@ -269,6 +306,7 @@ func reset() -> void:
 	materials.clear()
 	shed.clear()
 	placed.clear()
+	plans.clear()
 	animals.clear()
 	unlocks.clear()
 	requests.clear()

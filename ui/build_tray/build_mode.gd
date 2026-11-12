@@ -19,6 +19,8 @@ var _tray: HBoxContainer
 var _done: IconButton
 var _bin: IconButton
 var _stock: Control
+## Shown in place of the tray when no plan is owned yet.
+var _hint: Control
 var _items: Array[BuildItemButton] = []
 ## What is picked: a thing from the tray, or something already built.
 var _item: StringName = &""
@@ -67,12 +69,15 @@ func _ready() -> void:
 	_tray.offset_top = -18.0
 	_tray.offset_bottom = -18.0
 	add_child(_tray)
-	for buildable_id: StringName in GameState.BUILDABLE_IDS:
-		var button: BuildItemButton = BuildItemButton.new()
-		button.data = GameState.buildable_by_id(buildable_id)
-		button.pressed.connect(_pick_item.bind(buildable_id))
-		_tray.add_child(button)
-		_items.append(button)
+	_hint = Control.new()
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.offset_left = -250
+	_hint.offset_right = 250
+	_hint.offset_top = -108
+	_hint.offset_bottom = -32
+	_hint.draw.connect(_draw_hint)
+	add_child(_hint)
 	_bin = _corner_button(&"bin", -252)
 	_bin.pressed.connect(_remove_picked)
 	_done = _corner_button(&"tick", -122)
@@ -105,8 +110,9 @@ func open() -> void:
 	player.stop()
 	player.input_enabled = false
 	sanctuary.set_build_view(true)
+	_fill_tray()
 	_piece = Vector2i(-1, -1)
-	_pick_item(GameState.BUILDABLE_IDS[0])
+	_pick_item(_first_item())
 	_show_parts()
 
 
@@ -148,10 +154,30 @@ func _show_parts() -> void:
 	_catcher.visible = active
 	_stock.visible = active
 	_tray.visible = active
+	_hint.visible = active and _items.is_empty()
 	_done.visible = active
 	_bin.visible = active and _piece.x >= 0
 	if active:
 		_hammer.visible = false
+
+
+## One button for each plan the player owns.
+func _fill_tray() -> void:
+	for button: BuildItemButton in _items:
+		_tray.remove_child(button)
+		button.queue_free()
+	_items.clear()
+	for buildable_id: StringName in GameState.owned_buildables():
+		var button: BuildItemButton = BuildItemButton.new()
+		button.data = GameState.buildable_by_id(buildable_id)
+		button.pressed.connect(_pick_item.bind(buildable_id))
+		_tray.add_child(button)
+		_items.append(button)
+
+
+## The thing picked when nothing else is: the first plan owned, or none.
+func _first_item() -> StringName:
+	return _items[0].data.id if not _items.is_empty() else &""
 
 
 func _pick_item(buildable_id: StringName) -> void:
@@ -179,7 +205,7 @@ func _remove_picked() -> void:
 	var sanctuary: Sanctuary = _sanctuary()
 	if sanctuary and _piece.x >= 0:
 		sanctuary.remove_built(_piece)
-	_pick_item(GameState.BUILDABLE_IDS[0])
+	_pick_item(_first_item())
 
 
 func _on_world_input(event: InputEvent) -> void:
@@ -211,7 +237,7 @@ func _tap(screen_pos: Vector2) -> void:
 	var cell: Vector2i = sanctuary.cell_at(world_pos)
 	if sanctuary.has_piece(cell):
 		if cell == _piece:
-			_pick_item(GameState.BUILDABLE_IDS[0])
+			_pick_item(_first_item())
 		else:
 			_pick_piece(cell)
 	elif _piece.x >= 0:
@@ -243,6 +269,17 @@ func _draw_stock() -> void:
 		ItemIcons.draw(_stock, item, Vector2(x + 16, 32), 0.75)
 		_stock.draw_string(font, Vector2(x + 40, 42), str(GameState.shed.get(item, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("5a4a42"))
 		x += 104.0
+
+
+func _draw_hint() -> void:
+	var pill: StyleBoxFlat = StyleBoxFlat.new()
+	pill.bg_color = Color("fffaf0")
+	pill.set_corner_radius_all(32)
+	_hint.draw_style_box(pill, Rect2(Vector2.ZERO, _hint.size))
+	var font: Font = get_theme_default_font()
+	var text: String = "Buy plans at the shop in town"
+	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	_hint.draw_string(font, Vector2((_hint.size.x - width) / 2.0, 48), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("5a4a42"))
 
 
 func _sanctuary() -> Sanctuary:
