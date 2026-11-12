@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildableData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/buildable_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"duck_pond"
+display_name = "Duck pond"
+category = &"decoration"
+cost_tokens = 0
+cost_materials = {&"stone": 8, &"feather": 2}
+blocks = true
+flat = true

@@ -11,8 +11,10 @@ const BAG_STACK: int = 10
 ## Everything that can be built, in the order the tray shows it. Their data
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
 const BUILDABLE_IDS: Array[StringName] = [
-	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big",
+	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big", &"duck_pond",
 ]
+## Plans that are never sold: each lies somewhere in the world to be found.
+const FOUND_PLANS: Array[StringName] = [&"duck_pond"]
 ## The sanctuary's land, in cells from its corner: the land it starts with,
 ## then the fields that can be bought, in the order they are sold.
 const LAND_AREAS: Array[Rect2i] = [Rect2i(0, 0, 20, 15), Rect2i(0, -8, 20, 8), Rect2i(0, 15, 20, 8)]
@@ -170,7 +172,7 @@ func owned_buildables() -> Array[StringName]:
 ## is already owned or costs more than the player has.
 func buy_plan(buildable_id: StringName) -> bool:
 	var data: BuildableData = buildable_by_id(buildable_id)
-	if data == null or owns_plan(buildable_id) or tokens < data.cost_tokens:
+	if data == null or owns_plan(buildable_id) or tokens < data.cost_tokens or FOUND_PLANS.has(buildable_id):
 		return false
 	plans.append(buildable_id)
 	tokens -= data.cost_tokens
@@ -312,6 +314,15 @@ func _seed_beds() -> void:
 	for cell: Vector2i in STARTER_BEDS:
 		if placed_at(cell) < 0:
 			placed.append({"id": "bed", "x": cell.x, "y": cell.y})
+
+
+## Pick up a plan found out in the world. Returns false if already owned.
+func find_plan(buildable_id: StringName) -> bool:
+	if owns_plan(buildable_id) or buildable_by_id(buildable_id) == null:
+		return false
+	plans.append(buildable_id)
+	Events.plan_found.emit(buildable_id)
+	return true
 
 
 ## Which built thing stands on a cell: its place in `placed`, or -1.

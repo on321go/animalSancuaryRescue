@@ -527,8 +527,11 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 	piece.data = data
 	_pieces[cell] = piece
 	if data.blocks:
-		# Stands up, so it sorts with everyone walking round it.
 		_biome.grid.set_point_solid(origin + cell, true)
+	if data.id == &"duck_pond":
+		piece.add_to_group(&"duck_pond")
+	if data.blocks and not data.flat:
+		# Stands up, so it sorts with everyone walking round it.
 		piece.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)
 		_biome.entities.add_child(piece)
 	else:

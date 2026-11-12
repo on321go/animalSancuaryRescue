@@ -8,6 +8,9 @@ extends Interactable
 
 const CARE_SECONDS: float = 1.6
 
+## How often a wandering duckling heads for a duck pond instead.
+const POND_CHANCE: float = 0.4
+
 ## The saved record for this animal, owned by GameState.
 var record: Dictionary
 var species: SpeciesData
@@ -256,6 +259,11 @@ func _process(delta: float) -> void:
 			randf_range(roam_rect.position.x + 24.0, roam_rect.end.x - 24.0),
 			randf_range(roam_rect.position.y + 40.0, roam_rect.end.y - 16.0)
 		)
+		# A duckling goes for a paddle now and then, if there is a duck pond.
+		var ponds: Array[Node] = get_tree().get_nodes_in_group(&"duck_pond")
+		if species.id == &"duckling" and not ponds.is_empty() and randf() < POND_CHANCE:
+			target = (ponds.pick_random() as Node2D).global_position + Vector2(0, 4)
+			_roam_wait = randf_range(7.0, 11.0)
 		if visual.has_method(&"face"):
 			visual.call(&"face", target.x - position.x)
 		visual.call(&"play", &"hop")

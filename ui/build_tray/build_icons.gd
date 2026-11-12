@@ -37,6 +37,12 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			# A little fenced floor; the big pen is wider.
 			var half: Vector2 = (Vector2(30, 17) if buildable_id == &"pen_big" else Vector2(20, 15)) * s
 			draw_pen(canvas, Rect2(base + Vector2(0, 6) * s - half, half * 2.0), 0.4 * s)
+		&"duck_pond":
+			# A round pond with a stone rim and a lily pad.
+			canvas.draw_colored_polygon(_oval(base, Vector2(38, 27) * s), Color("b7bec3"))
+			canvas.draw_colored_polygon(_oval(base, Vector2(32, 22) * s), Color("5fb0e0"))
+			canvas.draw_colored_polygon(_oval(base + Vector2(-6, -5) * s, Vector2(18, 8) * s), Color("8ccbee"))
+			canvas.draw_colored_polygon(_oval(base + Vector2(14, 8) * s, Vector2(8, 5) * s), Color("66b35c"))
 		&"path":
 			# Flat stepping stones.
 			var grey: Color = Color("b7bec3")

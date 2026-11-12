@@ -134,6 +134,19 @@ func _initialize() -> void:
 	_check(state.get(&"land") == 0, "a new game owns only the starting land")
 	state.call(&"load_save", with_land)
 	_check(state.get(&"land") == 2 and state.call(&"on_land", Vector2i(5, 22)), "land survives a save")
+	# A found plan: never bought, picked up once, then built like any other.
+	state.call(&"reset")
+	state.set(&"tokens", 50)
+	_check(not state.call(&"buy_plan", &"duck_pond") and state.get(&"tokens") == 50, "the duck pond plan cannot be bought")
+	_check(not state.call(&"build", &"duck_pond", Vector2i(12, 12)), "nor built before it is found")
+	_check(state.call(&"find_plan", &"duck_pond") and state.call(&"owns_plan", &"duck_pond") and state.get(&"tokens") == 50, "finding it gives the plan for nothing")
+	_check(not state.call(&"find_plan", &"duck_pond"), "it is only found once")
+	(state.get(&"shed") as Dictionary)[&"stone"] = 8
+	(state.get(&"shed") as Dictionary)[&"feather"] = 2
+	_check(state.call(&"build", &"duck_pond", Vector2i(12, 12)) and _shed(state, &"stone") == 0 and _shed(state, &"feather") == 0, "a duck pond costs 8 stone and 2 feathers")
+	var found: Variant = JSON.parse_string(JSON.stringify(state.call(&"to_save")))
+	state.call(&"load_save", found)
+	_check(state.call(&"owns_plan", &"duck_pond") and state.call(&"placed_at", Vector2i(12, 12)) >= 0, "the found plan and the pond survive a save")
 	print("test_building: %s" % ("FAILED %d" % _failed if _failed > 0 else "all passed"))
 	quit(1 if _failed > 0 else 0)
 

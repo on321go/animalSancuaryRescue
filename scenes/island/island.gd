@@ -89,6 +89,9 @@ const COLOURS: Dictionary[int, Array] = {
 
 @export var sanctuary_origin: Vector2i = Vector2i(50, 27)
 @export var meadow_sign_cell: Vector2i = Vector2i(15, 38)
+## Where the duck pond plan lies until it is found: by the small pond in the
+## south woods, at the end of the trail.
+@export var duck_pond_plan_cell: Vector2i = Vector2i(41, 51)
 ## Things to gather that appear in the meadow each morning.
 @export var fallen_branches: int = 16
 @export var loose_stones: int = 12
@@ -138,6 +141,7 @@ func _build(rng: RandomNumberGenerator) -> void:
 	_hide_animals(today)
 	_grow_berries(today)
 	_scatter_forage(today)
+	_lay_found_plans()
 	var life: AmbientLife = AmbientLife.new()
 	add_child(life)
 	life.setup(self, _habitats.get(&"flowers", []), _pond_cells, _tree_spots)
@@ -234,6 +238,16 @@ func friends_not_home() -> Array:
 ## Things to gather, lying where they belong: branches in the woods, stones
 ## on rocky ground and by the water, feathers in the flower fields and the
 ## open meadow. They lie on the ground and do not block the way.
+## Plans that are found, not bought, lie in their places until picked up.
+func _lay_found_plans() -> void:
+	if GameState.owns_plan(&"duck_pond"):
+		return
+	var scroll: FoundPlan = FoundPlan.new()
+	scroll.plan = &"duck_pond"
+	scroll.position = cell_to_world(nearest_walkable(duck_pond_plan_cell)) + Vector2(0, 12)
+	entities.add_child(scroll)
+
+
 func _scatter_forage(rng: RandomNumberGenerator) -> void:
 	var woods: Array = _habitats.get(&"woods", [])
 	var stony: Array = _habitats.get(&"water", []).duplicate()

@@ -15,3 +15,6 @@ extends Resource
 @export var effect: StringName = &""
 ## True if it stands in the way of walking.
 @export var blocks: bool = false
+## True if it lies on the ground even though it blocks, like a pond: it is
+## then drawn under everyone, not sorted among them.
+@export var flat: bool = false

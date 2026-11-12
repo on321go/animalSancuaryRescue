@@ -31,6 +31,8 @@ signal animal_ready(animal_uid: String)
 signal adoption_completed(animal_uid: String, adopter_id: StringName, grade: int)
 signal tokens_changed(tokens: int)
 signal plan_bought(buildable_id: StringName)
+## A plan was picked up out in the world.
+signal plan_found(buildable_id: StringName)
 signal shop_opened
 ## The "for sale" sign in a field was tapped; and a field was bought.
 signal land_sign_opened

@@ -45,6 +45,8 @@ func _ready() -> void:
 	hud.add_child(ShedCard.new())
 	hud.add_child(ShopCard.new())
 	hud.add_child(LandCard.new())
+	hud.add_child(FoundPlanCard.new())
+	Events.plan_found.connect(func(_plan: StringName) -> void: save_game())
 	Events.land_bought.connect(save_game)
 	Events.plan_bought.connect(func(_plan: StringName) -> void: save_game())
 	var build: BuildMode = BuildMode.new()
