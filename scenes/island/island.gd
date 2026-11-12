@@ -145,6 +145,9 @@ func _build(rng: RandomNumberGenerator) -> void:
 	var life: AmbientLife = AmbientLife.new()
 	add_child(life)
 	life.setup(self, _habitats.get(&"flowers", []), _pond_cells, _tree_spots)
+	var night: NightLife = NightLife.new()
+	add_child(night)
+	night.setup(self)
 	if not player.has_node(^"HandLantern"):
 		var lantern: HandLantern = HandLantern.new()
 		lantern.name = &"HandLantern"
