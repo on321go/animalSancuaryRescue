@@ -13,7 +13,7 @@
 
 [node name="Island" type="Node2D"]
 script = ExtResource("1")
-size_cells = Vector2i(104, 66)
+size_cells = Vector2i(346, 160)
 obstacle_scene = ExtResource("3")
 clue_scene = ExtResource("5")
 species_pool = Array[ExtResource("7")]([ExtResource("6"), ExtResource("10"), ExtResource("11")])
@@ -28,8 +28,8 @@ script = ExtResource("4")
 y_sort_enabled = true
 
 [node name="Player" parent="Entities" instance=ExtResource("2")]
-position = Vector2(3872, 2272)
+position = Vector2(11936, 6560)
 
 [node name="Wagon" type="Node2D" parent="Entities"]
-position = Vector2(4128, 2336)
+position = Vector2(12192, 6624)
 script = ExtResource("8")

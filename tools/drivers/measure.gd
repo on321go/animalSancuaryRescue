@@ -35,7 +35,7 @@ func _run() -> void:
 	var grid: AStarGrid2D = island.get(&"grid")
 	var a2: int = Time.get_ticks_usec()
 	for i: int in 50:
-		grid.get_id_path(Vector2i(60, 35), Vector2i(12, 40))
+		grid.get_id_path(Vector2i(186, 102), Vector2i(46, 82))
 	print("cross-map path, avg usec: ", (Time.get_ticks_usec() - a2) / 50)
 	# frame cost
 	for i: int in 30: await process_frame

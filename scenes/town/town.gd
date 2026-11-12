@@ -5,19 +5,19 @@ extends Node2D
 ## point. Adopted animals live in their family's yard. Cells are map cells.
 
 ## Top-left cell of each adopter's house, in the order of GameState.ADOPTER_IDS.
-@export var house_cells: Array[Vector2i] = [Vector2i(73, 22), Vector2i(79, 22), Vector2i(92, 9)]
+@export var house_cells: Array[Vector2i] = [Vector2i(255, 77), Vector2i(261, 77), Vector2i(322, 62)]
 ## Lots with a house but nobody adopting yet: townsfolk to come.
 @export var empty_lots: Array[Vector2i] = [
-	Vector2i(85, 22), Vector2i(73, 30), Vector2i(79, 30), Vector2i(85, 30),
+	Vector2i(267, 77), Vector2i(255, 85), Vector2i(261, 85), Vector2i(267, 85),
 ]
 @export var house_size: Vector2i = Vector2i(4, 3)
 ## Rows of yard below each house.
 @export var yard_rows: int = 3
-@export var board_cell: Vector2i = Vector2i(72, 35)
-@export var home_sign_cell: Vector2i = Vector2i(70, 35)
-@export var shop_cell: Vector2i = Vector2i(73, 38)
+@export var board_cell: Vector2i = Vector2i(254, 90)
+@export var home_sign_cell: Vector2i = Vector2i(252, 90)
+@export var shop_cell: Vector2i = Vector2i(255, 93)
 ## The built-up part, for hiding the wild-animal actions.
-@export var streets_rect: Rect2i = Rect2i(72, 21, 18, 18)
+@export var streets_rect: Rect2i = Island.TOWN_STREETS
 
 var _biome: Biome
 var _adopters: Dictionary[String, AdopterData] = {}

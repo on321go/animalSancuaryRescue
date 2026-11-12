@@ -6,6 +6,9 @@ Not part of the game. Godot ignores this folder (`.gdignore`), so nothing here i
 
 Scripts that play the game by themselves to test it: they load `scenes/main.tscn`, send taps, and print `FAILS n`.
 `drive_*.gd` each cover one feature; `measure*.gd` time the island rebuild and check the terrain cache.
+`drive_island.gd` checks the long home island: sections, rivers and crossings, that every part can be walked to,
+the signs, and a walk from end to end. `map_picture.gd` saves a picture of the whole island's terrain to
+`SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
 Run one from the project folder (Linux, headless display):
 
@@ -20,3 +23,5 @@ Some drivers have a PHASE=2 that reloads the save written by phase 1. Keep the w
 `home-island-layout.png` is the agreed rough layout of the long home island (12 Nov 2026).
 `home_island_layout.py` draws it; its coordinate lists (coast, river, roads, section patches) are the starting
 numbers for the real map, in spots, on an island about 330 by 150.
+The real map now lives in the constants at the top of `scenes/island/island.gd` (346 by 160 cells, same coordinates);
+the picture still shows the working names from before the sections were named.

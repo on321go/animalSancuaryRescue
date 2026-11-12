@@ -119,7 +119,7 @@ func _run() -> void:
 	check(scroll != null, "a rolled-up plan lies in the world")
 	var at_cell: Vector2i = biome.call(&"world_to_cell", scroll.position)
 	print("plan at cell ", at_cell, " terrain ", biome.call(&"terrain_at", at_cell))
-	check(Vector2(at_cell).distance_to(Vector2(42, 53.5)) < 5.0, "it is beside the small pond in the south woods")
+	check(Vector2(at_cell).distance_to(Vector2(34, 98)) < 9.0 and biome.call(&"section_at", at_cell) == 2, "it is beside the small pond in the west of Duck Pond")
 	var route: PackedVector2Array = biome.call(&"find_path", player.position, scroll.position)
 	check(route.size() > 10, "it can be walked to from home (%d steps)" % route.size())
 	# Not for sale.

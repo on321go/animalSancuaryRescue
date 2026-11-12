@@ -1,63 +1,128 @@
 class_name Island
 extends Biome
-## The whole world on one map: an island with the sanctuary in the middle,
-## the town and its lighthouse on the east coast, and the wild meadow across
-## the river to the west, all joined by roads.
+## The home island, all on one map with no breaks: a wide western end with
+## Kind Woods in the north and Duck Pond in the south, a narrow neck with the
+## sanctuary and Sherman Mills, and Morgan Town in the east with its
+## lighthouse out on the spit. A road runs from one end to the other.
 ##
 ## The geography is fixed, so it is a place the player can learn. Only where
 ## the animals hide and where the berries grow changes each morning.
 
-enum Terrain { SEA, SAND, GRASS, MEADOW, WATER, ROAD, BRIDGE, PAVED, HOME, SHALLOWS, FORD, FOREST }
-## Parts of the meadow with their own character.
+enum Terrain { SEA, SAND, GRASS, MEADOW, WATER, ROAD, BRIDGE, PAVED, HOME, SHALLOWS, FORD, FOREST, MARSH }
+## Kinds of place inside a section, each with its own mix of plants.
 enum Zone { OPEN, WOODS, PINES, FLOWERS, ROCKY }
+## The four parts of the home island.
+enum Section { NONE, KIND_WOODS, DUCK_POND, SHERMAN_MILLS, MORGAN_TOWN }
 
-## The shoreline, in cells. Everything outside it is sea.
+## The shoreline, in cells, from the agreed layout (tools/map). It is rounded
+## off before use. Everything outside it is sea.
 const COAST: Array[Vector2] = [
-	Vector2(8, 15), Vector2(15, 9), Vector2(30, 6), Vector2(48, 8), Vector2(62, 5), Vector2(76, 7),
-	Vector2(86, 5), Vector2(97, 5), Vector2(101, 10), Vector2(99, 17), Vector2(93, 21),
-	Vector2(92, 36), Vector2(90, 46), Vector2(80, 56), Vector2(62, 60), Vector2(46, 57),
-	Vector2(32, 60), Vector2(18, 55), Vector2(10, 46), Vector2(6, 30),
+	Vector2(10, 62), Vector2(28, 24), Vector2(66, 8), Vector2(108, 12), Vector2(126, 34), Vector2(131, 58),
+	Vector2(150, 70), Vector2(176, 62), Vector2(206, 56), Vector2(236, 64), Vector2(262, 54), Vector2(292, 48),
+	Vector2(318, 54), Vector2(336, 68), Vector2(338, 80), Vector2(322, 86), Vector2(302, 82), Vector2(298, 102),
+	Vector2(282, 120), Vector2(254, 126), Vector2(232, 110), Vector2(214, 118), Vector2(192, 130),
+	Vector2(162, 126), Vector2(142, 112), Vector2(130, 128), Vector2(112, 146), Vector2(72, 152),
+	Vector2(38, 142), Vector2(16, 114), Vector2(6, 86),
 ]
-## The wild part of the island, west of the sanctuary.
-const MEADOW: Array[Vector2] = [
-	Vector2(5, 13), Vector2(15, 7), Vector2(30, 4), Vector2(48, 6), Vector2(49, 24), Vector2(47, 40),
-	Vector2(46, 58), Vector2(32, 61), Vector2(18, 56), Vector2(9, 47), Vector2(5, 30),
-]
+## The ground of each section, rounded off like the coast. Land outside all
+## of them is plain grass.
+const SECTION_GROUND: Dictionary[int, Array] = {
+	Section.KIND_WOODS: [
+		Vector2(22, 40), Vector2(40, 22), Vector2(70, 13), Vector2(104, 17), Vector2(118, 36),
+		Vector2(122, 62), Vector2(110, 76), Vector2(60, 78), Vector2(18, 74),
+	],
+	Section.DUCK_POND: [
+		Vector2(14, 86), Vector2(60, 84), Vector2(112, 84), Vector2(124, 100), Vector2(120, 124),
+		Vector2(104, 142), Vector2(72, 146), Vector2(40, 138), Vector2(18, 112),
+	],
+	Section.SHERMAN_MILLS: [
+		Vector2(150, 76), Vector2(178, 68), Vector2(206, 62), Vector2(222, 70), Vector2(218, 92), Vector2(150, 92),
+	],
+	Section.MORGAN_TOWN: [
+		Vector2(236, 72), Vector2(262, 62), Vector2(292, 56), Vector2(312, 62), Vector2(300, 80),
+		Vector2(292, 104), Vector2(276, 116), Vector2(256, 120), Vector2(238, 106),
+	],
+}
 const BEACH: Array[Vector2] = [
-	Vector2(50, 53), Vector2(70, 53), Vector2(76, 56), Vector2(62, 61), Vector2(46, 58),
+	Vector2(176, 119), Vector2(200, 119), Vector2(204, 124), Vector2(190, 131), Vector2(170, 128),
 ]
-const RIVER: Array[Vector2] = [
-	Vector2(27, 4), Vector2(28, 12), Vector2(25, 19), Vector2(28, 27), Vector2(33, 33),
-	Vector2(31, 41), Vector2(36, 48), Vector2(38, 61),
+## Rivers, each a line of (x, y, half its width) in cells, rounded off before
+## use. Roads cross them on bridges. The main river runs down the east side of
+## the wide western end. The Kind Woods river rises at the spring pool, splits
+## round a small island, joins again and meets the main river.
+const RIVERS: Array[Array] = [
+	[
+		Vector3(121, 8, 1.6), Vector3(121, 16, 1.6), Vector3(127, 40, 1.7), Vector3(123, 62, 1.6),
+		Vector3(134, 84, 1.6), Vector3(138, 104, 1.7), Vector3(133, 118, 0.6), Vector3(131, 128, 1.6),
+		Vector3(130, 137, 1.6),
+	],
+	[Vector3(51, 24, 0.7), Vector3(55, 34, 0.9), Vector3(66, 44, 0.9)],
+	[Vector3(66, 44, 0.9), Vector3(76, 39, 0.8), Vector3(90, 42, 0.8), Vector3(98, 53, 0.9)],
+	[Vector3(66, 44, 0.9), Vector3(72, 54, 0.8), Vector3(80, 58, 0.45), Vector3(88, 59, 0.8), Vector3(98, 53, 0.9)],
+	[Vector3(98, 53, 0.9), Vector3(110, 51, 1.0), Vector3(125, 52, 1.2)],
 ]
-## Narrow water, crossed on stepping stones.
+## Narrow water, crossed on stepping stones where a trail meets it. The first
+## is the branch that leaves the main river and feeds the lagoon.
 const BROOKS: Array[Array] = [
-	[Vector2(17, 27), Vector2(25, 21)],
-	[Vector2(11, 51), Vector2(19, 47.5), Vector2(27, 44.5), Vector2(31.5, 41.5)],
-	[Vector2(40.5, 53), Vector2(37, 50)],
+	[Vector3(137, 101, 0.7), Vector3(128, 108, 0.65), Vector3(114, 107, 0.6), Vector3(102, 112, 0.65), Vector3(90, 117, 0.7)],
 ]
-## Ponds: centre (x, y) and radii (z, w), in cells.
-const PONDS: Array[Vector4] = [Vector4(14, 27, 4.2, 3.0), Vector4(42, 53.5, 2.6, 1.9)]
-## Roads are two cells wide; trails are one.
+## Places where a river runs thin enough to wade: centre (x, y) and reach in cells.
+const FORDS: Array[Vector3] = [Vector3(80, 58, 1.5), Vector3(133, 118, 1.8)]
+## The lagoon, with sand round it: centre (x, y) and radii (z, w), in cells.
+const LAGOON: Vector4 = Vector4(62, 118, 29, 16)
+## Ponds: centre (x, y) and radii (z, w), in cells. The first is the lagoon,
+## the second the spring pool the Kind Woods river rises from.
+const PONDS: Array[Vector4] = [LAGOON, Vector4(50, 22, 4.5, 3.2), Vector4(112, 96, 6, 4), Vector4(34, 98, 6, 4)]
+## The harbour: a bite out of the south shore by the town.
+const HARBOUR: Vector4 = Vector4(226, 116, 11, 7)
+## Roads are two cells wide; trails are one. Both are rounded off before use.
 const ROADS: Array[Array] = [
-	[Vector2(13, 41), Vector2(20, 37), Vector2(34, 37), Vector2(72, 37)],
-	[Vector2(36, 37), Vector2(39, 27), Vector2(45, 17), Vector2(58, 14), Vector2(70, 17), Vector2(78, 21)],
-	[Vector2(60, 37), Vector2(60, 54)],
-	[Vector2(84, 21), Vector2(87, 17.5), Vector2(96, 17)],
+	# The main road, end to end. It runs dead straight through the sanctuary.
+	[
+		Vector2(44, 82), Vector2(80, 80), Vector2(112, 82), Vector2(136, 96), Vector2(150, 100), Vector2(166, 104),
+		Vector2(172, 104), Vector2(200, 104), Vector2(206, 104), Vector2(226, 98), Vector2(246, 92), Vector2(254, 92),
+	],
+	# Over the north bridge and round through Sherman Mills.
+	[
+		Vector2(98, 81), Vector2(104, 71), Vector2(116, 66), Vector2(134, 67), Vector2(150, 78), Vector2(166, 88),
+		Vector2(170, 97), Vector2(170, 104),
+	],
+	[Vector2(166, 88), Vector2(180, 80), Vector2(196, 70)],
+	# From the sanctuary down to the beach.
+	[Vector2(186, 104), Vector2(186, 114), Vector2(186, 120), Vector2(188, 126)],
+	# Morgan Town: out to the lighthouse, east, and down to the harbour.
+	[Vector2(266, 76), Vector2(270, 68), Vector2(290, 62), Vector2(316, 69), Vector2(329, 70)],
+	[Vector2(272, 92), Vector2(300, 88)],
+	[Vector2(260, 94), Vector2(258, 104), Vector2(256, 114)],
 ]
 const TRAILS: Array[Array] = [
-	[Vector2(38.5, 30.5), Vector2(30.5, 23.5), Vector2(22.5, 21.5), Vector2(15.5, 22.5)],
-	[Vector2(22.5, 38.5), Vector2(22.5, 46.5), Vector2(25.5, 55.5)],
-	[Vector2(35.5, 38.5), Vector2(38.5, 44.5), Vector2(40.5, 50.5)],
+	[Vector2(80.5, 80.5), Vector2(75.5, 66.5), Vector2(63.5, 50.5), Vector2(59.5, 37.5), Vector2(68.5, 27.5), Vector2(64.5, 15.5)],
+	[Vector2(104.5, 71.5), Vector2(110.5, 61.5), Vector2(111.5, 51.5), Vector2(107.5, 40.5), Vector2(98.5, 30.5)],
+	[Vector2(80.5, 80.5), Vector2(96.5, 92.5), Vector2(103.5, 112.5), Vector2(96.5, 130.5)],
+	[Vector2(44.5, 82.5), Vector2(41.5, 89.5), Vector2(41.5, 94.5)],
 ]
-## Places with their own character: zone, then centre (x, y) and radius in cells.
+## The streets of Morgan Town as they stand today.
+const TOWN_STREETS: Rect2i = Rect2i(254, 76, 18, 18)
+## Places with their own character: zone, then centre (x, y) and radius in
+## cells. The first one a cell falls in wins; outside them all, a cell takes
+## its section's own zone (SECTION_ZONE).
 const ZONES: Array[Array] = [
-	[Zone.WOODS, Vector3(19, 15, 8)], [Zone.WOODS, Vector3(15, 46, 7)], [Zone.WOODS, Vector3(40, 50, 6)],
-	[Zone.PINES, Vector3(38, 12, 6)], [Zone.PINES, Vector3(10, 37, 4)],
-	[Zone.FLOWERS, Vector3(38, 24, 5)], [Zone.FLOWERS, Vector3(24, 32, 5)],
-	[Zone.FLOWERS, Vector3(27, 53, 4)], [Zone.FLOWERS, Vector3(43, 42, 4)],
-	[Zone.ROCKY, Vector3(9, 21, 3.5)], [Zone.ROCKY, Vector3(44, 31, 3)],
+	# Kind Woods: thick woods with sunny clearings, pines up in the hills.
+	[Zone.ROCKY, Vector3(46, 26, 4)], [Zone.ROCKY, Vector3(114, 44, 3.5)],
+	[Zone.PINES, Vector3(40, 36, 9)], [Zone.PINES, Vector3(96, 26, 8)],
+	[Zone.FLOWERS, Vector3(82, 50, 5)], [Zone.FLOWERS, Vector3(58, 62, 6)], [Zone.FLOWERS, Vector3(102, 64, 4)],
+	[Zone.OPEN, Vector3(82, 28, 6)], [Zone.OPEN, Vector3(34, 58, 6)], [Zone.OPEN, Vector3(104, 40, 4)],
+	# Duck Pond: open marsh, with woods at its corners.
+	[Zone.WOODS, Vector3(26, 102, 7)], [Zone.WOODS, Vector3(110, 128, 7)], [Zone.WOODS, Vector3(70, 92, 5)],
+	[Zone.FLOWERS, Vector3(48, 94, 4)], [Zone.FLOWERS, Vector3(88, 98, 5)], [Zone.FLOWERS, Vector3(60, 141, 4)],
+	[Zone.ROCKY, Vector3(117, 113, 3.5)],
+	# Sherman Mills: open ground with stands of trees.
+	[Zone.WOODS, Vector3(160, 82, 6)], [Zone.WOODS, Vector3(188, 76, 7)], [Zone.WOODS, Vector3(208, 78, 6)],
+	[Zone.FLOWERS, Vector3(174, 86, 3.5)], [Zone.ROCKY, Vector3(214, 88, 3)],
 ]
+const SECTION_ZONE: Dictionary[int, int] = {
+	Section.KIND_WOODS: Zone.WOODS, Section.DUCK_POND: Zone.OPEN, Section.SHERMAN_MILLS: Zone.OPEN,
+}
 ## For each zone: the chance of something growing on a cell, then what it
 ## might be as [kind, weight] pairs.
 const GROWTH: Dictionary[int, Array] = {
@@ -69,7 +134,7 @@ const GROWTH: Dictionary[int, Array] = {
 }
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
-	&"home": Vector2i(60, 35), &"town": Vector2i(73, 37), &"meadow": Vector2i(16, 39),
+	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 80),
 }
 ## Cells along each side of one piece of ground.
 const GROUND_PIECE: int = 13
@@ -85,13 +150,14 @@ const COLOURS: Dictionary[int, Array] = {
 	Terrain.SHALLOWS: [Color("9ad6ee"), Color("95d2eb")],
 	Terrain.FORD: [Color("6fbbe6"), Color("69b5e1")],
 	Terrain.FOREST: [Color("6fb45c"), Color("69ae57")],
+	Terrain.MARSH: [Color("a8d9a0"), Color("a2d39a")],
 }
 
-@export var sanctuary_origin: Vector2i = Vector2i(50, 27)
-@export var meadow_sign_cell: Vector2i = Vector2i(15, 38)
+@export var sanctuary_origin: Vector2i = Vector2i(176, 94)
+@export var meadow_sign_cell: Vector2i = Vector2i(84, 77)
 ## Where the duck pond plan lies until it is found: by the small pond in the
-## south woods, at the end of the trail.
-@export var duck_pond_plan_cell: Vector2i = Vector2i(41, 51)
+## west of Duck Pond, at the end of the trail.
+@export var duck_pond_plan_cell: Vector2i = Vector2i(41, 95)
 ## Things to gather that appear in the meadow each morning.
 @export var fallen_branches: int = 16
 @export var loose_stones: int = 12
@@ -103,7 +169,7 @@ const COLOURS: Dictionary[int, Array] = {
 @export var night_animals: int = 3
 
 ## The lie of the land from the last time it was worked out, kept between
-## mornings: { key, terrain, meadow, ponds }. The geography is fixed, so only
+## mornings: { key, terrain, zones, sections, meadow, ponds }. The geography is fixed, so only
 ## a change of land owned makes it worth working out again.
 static var _land_cache: Dictionary = {}
 
@@ -111,6 +177,9 @@ var sanctuary: Sanctuary
 var town: Town
 
 var _terrain: PackedByteArray = PackedByteArray()
+## The zone and the section of every cell, worked out with the terrain.
+var _zones: PackedByteArray = PackedByteArray()
+var _sections: PackedByteArray = PackedByteArray()
 var _meadow_cells: Array[Vector2i] = []
 ## Meadow cells of each kind of place a species can favour.
 var _habitats: Dictionary[StringName, Array] = {}
@@ -186,13 +255,18 @@ func terrain_at(cell: Vector2i) -> Terrain:
 	return _terrain[cell.y * size_cells.x + cell.x] as Terrain
 
 
-## Which part of the meadow a cell belongs to.
+## Which kind of place a cell is.
 func zone_at(cell: Vector2i) -> Zone:
-	for entry: Array in ZONES:
-		var circle: Vector3 = entry[1]
-		if Vector2(cell).distance_to(Vector2(circle.x, circle.y)) < circle.z:
-			return entry[0]
-	return Zone.OPEN
+	if not grid.is_in_boundsv(cell):
+		return Zone.OPEN
+	return _zones[cell.y * size_cells.x + cell.x] as Zone
+
+
+## Which part of the island a cell is in.
+func section_at(cell: Vector2i) -> Section:
+	if not grid.is_in_boundsv(cell):
+		return Section.NONE
+	return _sections[cell.y * size_cells.x + cell.x] as Section
 
 
 func actions_allowed_at(world_pos: Vector2) -> bool:
@@ -317,6 +391,8 @@ func _make_terrain() -> void:
 	var key: String = "%s|%d|%s" % [size_cells, GameState.land, sanctuary_origin]
 	if _land_cache.get("key", "") == key:
 		_terrain = (_land_cache.terrain as PackedByteArray).duplicate()
+		_zones = _land_cache.zones
+		_sections = _land_cache.sections
 		_meadow_cells.assign(_land_cache.meadow)
 		_pond_cells.assign(_land_cache.ponds)
 		# Water and sea block walking, as they did when this was worked out.
@@ -327,79 +403,180 @@ func _make_terrain() -> void:
 		return
 	_work_out_terrain()
 	_land_cache = {
-		"key": key, "terrain": _terrain.duplicate(), "meadow": _meadow_cells.duplicate(), "ponds": _pond_cells.duplicate(),
+		"key": key, "terrain": _terrain.duplicate(), "zones": _zones, "sections": _sections,
+		"meadow": _meadow_cells.duplicate(), "ponds": _pond_cells.duplicate(),
 	}
 
 
-## Decide what every cell of the island is, from the coast, river, roads and
-## zones. Slow enough to notice, so _make_terrain() keeps the answer.
+## Decide what every cell of the island is, from the coast, rivers, roads,
+## sections and zones. Slow enough to notice, so _make_terrain() keeps the answer.
 func _work_out_terrain() -> void:
-	_terrain.resize(size_cells.x * size_cells.y)
-	var coast: PackedVector2Array = PackedVector2Array(COAST)
-	var meadow: PackedVector2Array = PackedVector2Array(MEADOW)
+	var count: int = size_cells.x * size_cells.y
+	_terrain.resize(count)
+	_zones = _blank()
+	_sections = _blank()
+	# First mark the cells near each kind of line, then decide cell by cell.
+	var coast: Array = _rounded(COAST, 3, true)
+	var coast_shape: PackedVector2Array = PackedVector2Array(coast)
+	# 1: shallow sea just off the shore. 2: sand just inside it.
+	var shore: PackedByteArray = _blank()
+	_mark(shore, coast, 2.6, 1, true)
+	_mark(shore, coast, 1.6, 2, true)
+	# 1: narrow water. 2: river. 3: pond or lagoon.
+	var water: PackedByteArray = _blank()
+	for brook: Array in BROOKS:
+		_mark(water, _rounded(brook, 3), 0.0, 1)
+	for river: Array in RIVERS:
+		_mark(water, _rounded(river, 3), 0.0, 2)
+	for pond: Vector4 in PONDS:
+		_mark_oval(water, pond, 3)
+	# 1: sand round the lagoon. 2: the harbour.
+	var bays: PackedByteArray = _blank()
+	_mark_oval(bays, LAGOON + Vector4(0, 0, 1.7, 1.7), 1)
+	_mark_oval(bays, HARBOUR, 2)
+	var ways: PackedByteArray = _blank()
+	for road: Array in ROADS:
+		_mark(ways, _rounded(road, 2), 1.05, 1)
+	for trail: Array in TRAILS:
+		_mark(ways, _rounded(trail, 2), 0.75, 1)
+	var fords: PackedByteArray = _blank()
+	for ford: Vector3 in FORDS:
+		_mark_oval(fords, Vector4(ford.x, ford.y, ford.z, ford.z), 1)
+	var grounds: Dictionary[int, PackedVector2Array] = {}
+	for section: int in SECTION_GROUND:
+		grounds[section] = PackedVector2Array(_rounded(SECTION_GROUND[section], 3, true))
 	var beach: PackedVector2Array = PackedVector2Array(BEACH)
-	var streets: Rect2i = Rect2i(72, 21, 18, 18)
+	# The sanctuary's fields, bought or not, stay plain grass until they are home ground.
+	var fields: Rect2i = GameState.LAND_AREAS[0]
+	for area: Rect2i in GameState.LAND_AREAS:
+		fields = fields.merge(area)
+	fields = Rect2i(fields.position + sanctuary_origin, fields.size).grow(1)
 	for y: int in size_cells.y:
 		for x: int in size_cells.x:
+			var index: int = y * size_cells.x + x
 			var cell: Vector2i = Vector2i(x, y)
 			var at: Vector2 = Vector2(x + 0.5, y + 0.5)
 			var kind: Terrain = Terrain.SEA
-			var narrow_here: bool = false
-			if Geometry2D.is_point_in_polygon(at, coast):
+			var wet: int = water[index]
+			if Geometry2D.is_point_in_polygon(at, coast_shape):
 				kind = Terrain.GRASS
-				if Geometry2D.is_point_in_polygon(at, meadow):
-					kind = Terrain.MEADOW
-					var zone: Zone = zone_at(cell)
+				var section: Section = Section.NONE
+				if not fields.has_point(cell):
+					for candidate: int in grounds:
+						if Geometry2D.is_point_in_polygon(at, grounds[candidate]):
+							section = candidate as Section
+							break
+				_sections[index] = section
+				if section == Section.MORGAN_TOWN:
+					kind = Terrain.PAVED
+				elif section != Section.NONE:
+					var zone: Zone = _zone_for(at, section)
+					_zones[index] = zone
 					if zone == Zone.WOODS or zone == Zone.PINES:
 						kind = Terrain.FOREST
-				if _near(at, COAST, 1.6, true) or Geometry2D.is_point_in_polygon(at, beach):
-					kind = Terrain.SAND
-				# Narrow water is crossed on stepping stones, the river on bridges.
-				var narrow: bool = false
-				for brook: Array in BROOKS:
-					narrow = narrow or _near(at, brook, 0.6)
-				var wide: bool = _near(at, RIVER, 1.0)
-				for pond: Vector4 in PONDS:
-					wide = wide or ((at - Vector2(pond.x, pond.y)) / Vector2(pond.z, pond.w)).length() < 1.0
-				if wide or narrow:
-					kind = Terrain.WATER
-				narrow_here = narrow and not wide
-				if GameState.on_land(cell - sanctuary_origin):
-					kind = Terrain.HOME
-				elif streets.has_point(cell):
-					kind = Terrain.PAVED
-					if x % 6 == 5 or x % 6 == 0 or y == 28 or y == 29 or y == 36 or y == 37:
-						kind = Terrain.ROAD
-				var on_road: bool = false
-				for road: Array in ROADS:
-					on_road = on_road or _near(at, road, 1.05)
-				for trail: Array in TRAILS:
-					on_road = on_road or _near(at, trail, 0.75)
-				if on_road:
-					if kind != Terrain.WATER:
-						kind = Terrain.ROAD
 					else:
-						kind = Terrain.BRIDGE if wide else Terrain.FORD
-			elif _near(at, COAST, 2.6, true):
+						kind = Terrain.MARSH if section == Section.DUCK_POND else Terrain.MEADOW
+				if shore[index] == 2 or bays[index] == 1 or Geometry2D.is_point_in_polygon(at, beach):
+					kind = Terrain.SAND
+				if wet > 0:
+					kind = Terrain.WATER
+				if bays[index] == 2:
+					kind = Terrain.SHALLOWS
+				if fields.has_point(cell) and GameState.on_land(cell - sanctuary_origin):
+					kind = Terrain.HOME
+				elif TOWN_STREETS.has_point(cell):
+					kind = Terrain.PAVED
+					var street: Vector2i = cell - TOWN_STREETS.position
+					if street.x % 6 == 5 or street.x % 6 == 0 or street.y == 7 or street.y == 8 or street.y == 15 or street.y == 16:
+						kind = Terrain.ROAD
+				# Roads cross rivers and ponds on bridges, trails cross narrow
+				# water on stepping stones, and a thin stretch of river can be waded.
+				if ways[index] > 0:
+					if kind == Terrain.WATER:
+						kind = Terrain.BRIDGE if wet >= 2 else Terrain.FORD
+					elif kind != Terrain.SHALLOWS:
+						kind = Terrain.ROAD
+				elif kind == Terrain.WATER and wet == 2 and fords[index] > 0:
+					kind = Terrain.FORD
+			elif shore[index] > 0:
 				kind = Terrain.SHALLOWS
-			_terrain[y * size_cells.x + x] = kind
+			_terrain[index] = kind
 			if kind == Terrain.SEA or kind == Terrain.WATER or kind == Terrain.SHALLOWS:
 				grid.set_point_solid(cell, true)
-			elif kind == Terrain.MEADOW or kind == Terrain.FOREST:
+			elif kind == Terrain.MEADOW or kind == Terrain.FOREST or kind == Terrain.MARSH:
 				_meadow_cells.append(cell)
-			if kind == Terrain.WATER and not _near(at, RIVER, 1.0) and not narrow_here:
+			if kind == Terrain.WATER and wet == 3:
 				_pond_cells.append(cell)
 
 
-## Whether a point is within a distance of a line of points (or a closed ring).
-func _near(at: Vector2, points: Array, distance: float, closed: bool = false) -> bool:
-	var count: int = points.size() if closed else points.size() - 1
-	for i: int in count:
-		var a: Vector2 = points[i]
-		var b: Vector2 = points[(i + 1) % points.size()]
-		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < distance:
-			return true
-	return false
+## The zone of a point in a section: a named place if it is in one, or else
+## the section's own.
+func _zone_for(at: Vector2, section: Section) -> Zone:
+	for entry: Array in ZONES:
+		var circle: Vector3 = entry[1]
+		if at.distance_to(Vector2(circle.x, circle.y)) < circle.z:
+			return entry[0]
+	return SECTION_ZONE.get(section, Zone.OPEN) as Zone
+
+
+## One mark for every cell of the map, all clear.
+func _blank() -> PackedByteArray:
+	var marks: PackedByteArray = PackedByteArray()
+	marks.resize(size_cells.x * size_cells.y)
+	marks.fill(0)
+	return marks
+
+
+## A line of points with its corners cut off a few times, so it curves. The
+## points are Vector2, or Vector3 where each carries a width. A closed line
+## is a ring; an open one keeps its two ends.
+func _rounded(points: Array, times: int, closed: bool = false) -> Array:
+	var line: Array = points
+	for turn: int in times:
+		var cut: Array = []
+		if not closed:
+			cut.append(line[0])
+		for i: int in (line.size() if closed else line.size() - 1):
+			var a: Variant = line[i]
+			var b: Variant = line[(i + 1) % line.size()]
+			cut.append(a * 0.75 + b * 0.25)
+			cut.append(a * 0.25 + b * 0.75)
+		if not closed:
+			cut.append(line[line.size() - 1])
+		line = cut
+	return line
+
+
+## Give `value` to every cell whose middle is within reach of a line of
+## points (or a closed ring), unless it already has a higher mark. Where the
+## points are Vector3, each one's z is the reach there.
+func _mark(marks: PackedByteArray, line: Array, reach: float, value: int, closed: bool = false) -> void:
+	for i: int in (line.size() if closed else line.size() - 1):
+		var a: Variant = line[i]
+		var b: Variant = line[(i + 1) % line.size()]
+		var from: Vector2 = Vector2(a.x, a.y)
+		var to: Vector2 = Vector2(b.x, b.y)
+		var from_reach: float = a.z if a is Vector3 else reach
+		var to_reach: float = b.z if b is Vector3 else reach
+		var steps: int = maxi(1, ceili(from.distance_to(to) / 0.3))
+		for step: int in steps + 1:
+			var along: float = float(step) / steps
+			var r: float = lerpf(from_reach, to_reach, along)
+			_mark_oval(marks, Vector4(lerpf(from.x, to.x, along), lerpf(from.y, to.y, along), r, r), value)
+
+
+## Give `value` to every cell whose middle is inside an oval: centre (x, y)
+## and radii (z, w). Higher marks already there are kept.
+func _mark_oval(marks: PackedByteArray, oval: Vector4, value: int) -> void:
+	for y: int in range(maxi(0, floori(oval.y - oval.w - 0.5)), mini(size_cells.y, floori(oval.y + oval.w + 0.5))):
+		for x: int in range(maxi(0, floori(oval.x - oval.z - 0.5)), mini(size_cells.x, floori(oval.x + oval.z + 0.5))):
+			var index: int = y * size_cells.x + x
+			if marks[index] >= value:
+				continue
+			var dx: float = (x + 0.5 - oval.x) / oval.z
+			var dy: float = (y + 0.5 - oval.y) / oval.w
+			if dx * dx + dy * dy < 1.0:
+				marks[index] = value
 
 
 ## Trees, bushes, rocks and logs across the meadow, each part with its own
@@ -660,7 +837,7 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain) -> void:
 			if roll < 0.1:
 				canvas.draw_circle(at, 3.5, Color("d8c79a"))
 				canvas.draw_circle(at + Vector2(8, 5), 2.5, Color("fff6dd"))
-		Terrain.MEADOW, Terrain.FOREST, Terrain.GRASS:
+		Terrain.MEADOW, Terrain.FOREST, Terrain.MARSH, Terrain.GRASS:
 			var zone: Zone = zone_at(cell) if kind != Terrain.GRASS else Zone.OPEN
 			if kind != Terrain.GRASS and _beside(cell, [Terrain.WATER]) and roll < 0.55:
 				# Reeds on the bank.
