@@ -98,6 +98,9 @@ const COLOURS: Dictionary[int, Array] = {
 @export var dropped_feathers: int = 9
 ## Wild animals keep at least this far from the sanctuary.
 @export var wild_min_distance_cells: int = 14
+## Animals that are only out at night, and how many of them hide each night.
+@export var night_species_ids: Array[String] = ["hedgehog", "owl", "fox"]
+@export var night_animals: int = 2
 
 var sanctuary: Sanctuary
 var town: Town
@@ -111,6 +114,8 @@ var _deliver_wait: float = 0.0
 var _ground_marks: Node2D
 var _pond_cells: Array[Vector2i] = []
 var _ground_pieces: Array[Node2D] = []
+## True once tonight's animals have come out to hide.
+var _night_out: bool = false
 var _tree_spots: Array[Vector2] = []
 
 
@@ -210,6 +215,9 @@ func _process(delta: float) -> void:
 	if _deliver_wait > 0.0:
 		return
 	_deliver_wait = 0.4
+	if not _night_out and DayClock.is_night():
+		_night_out = true
+		_hide_night_animals()
 	# Riders get out when the wagon is parked at the sanctuary; a friend on
 	# foot is welcomed as it walks in.
 	if wagon and wagon.is_parked() and sanctuary.contains(wagon.position):
@@ -457,32 +465,61 @@ func _hide_animals(rng: RandomNumberGenerator) -> void:
 	var out: Array[StringName] = []
 	for i: int in animals_per_trip:
 		var species: SpeciesData = GameState.next_species(species_pool, out)
-		var favoured: Array = _habitats.get(species.habitat, [])
-		for attempt: int in 400:
-			# Most tries in its own kind of place, then anywhere.
-			var cell: Vector2i = _free_meadow_cell(rng)
-			if attempt < 300 and not favoured.is_empty():
-				cell = favoured[rng.randi_range(0, favoured.size() - 1)]
-			if grid.is_point_solid(cell) or _beside_a_way(cell):
-				continue
-			if (cell - start_cell).length() < wild_min_distance_cells:
-				continue
-			var crowded: bool = false
-			for other: Vector2i in placed:
-				crowded = crowded or (cell - other).length() < clue_spacing_cells
-			if crowded:
-				continue
-			# The player must be able to walk there.
-			if grid.get_id_path(start_cell, cell).is_empty():
-				continue
-			grid.set_point_solid(cell, true)
-			var bush: RustlingBush = clue_scene.instantiate()
-			entities.add_child(bush)
-			bush.setup(self, cell, species)
-			_lay_trail(bush, cell, rng)
-			placed.append(cell)
+		if _hide_one(species, start_cell, placed, rng):
 			out.append(species.id)
-			break
+
+
+## When night falls, some of the night animals come out and hide, away from
+## wherever the player is. They are gone again in the morning, when the
+## island is made afresh.
+func _hide_night_animals() -> void:
+	if clue_scene == null or night_species_ids.is_empty():
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = layout_seed + GameState.day * 7919 + 13
+	var pool: Array[String] = night_species_ids.duplicate()
+	var start_cell: Vector2i = world_to_cell(player.position)
+	# Keep clear of the bushes that already hide someone.
+	var placed: Array[Vector2i] = []
+	for node: Node in get_tree().get_nodes_in_group(&"hiding_place"):
+		if is_ancestor_of(node):
+			placed.append(world_to_cell((node as Node2D).position))
+	for i: int in mini(night_animals, pool.size()):
+		var species: SpeciesData = GameState.species_by_id(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		if species:
+			_hide_one(species, start_cell, placed, rng)
+
+
+## Hide one animal in a bush: in its own kind of place if there is room, far
+## enough from `start_cell`, apart from the others, and where the player can
+## walk to. Returns false if no spot was found.
+func _hide_one(species: SpeciesData, start_cell: Vector2i, placed: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
+	var favoured: Array = _habitats.get(species.habitat, [])
+	for attempt: int in 400:
+		# Most tries in its own kind of place, then anywhere.
+		var cell: Vector2i = _free_meadow_cell(rng)
+		if attempt < 300 and not favoured.is_empty():
+			cell = favoured[rng.randi_range(0, favoured.size() - 1)]
+		if grid.is_point_solid(cell) or _beside_a_way(cell):
+			continue
+		if (cell - start_cell).length() < wild_min_distance_cells:
+			continue
+		var crowded: bool = false
+		for other: Vector2i in placed:
+			crowded = crowded or (cell - other).length() < clue_spacing_cells
+		if crowded:
+			continue
+		# The player must be able to walk there.
+		if grid.get_id_path(start_cell, cell).is_empty():
+			continue
+		grid.set_point_solid(cell, true)
+		var bush: RustlingBush = clue_scene.instantiate()
+		entities.add_child(bush)
+		bush.setup(self, cell, species)
+		_lay_trail(bush, cell, rng)
+		placed.append(cell)
+		return true
+	return false
 
 
 ## Tracks towards a hiding place, starting a good way off.

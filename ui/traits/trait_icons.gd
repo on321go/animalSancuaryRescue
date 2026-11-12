@@ -7,6 +7,7 @@ const NAMES: Dictionary[String, String] = {
 	"calm": "Calm", "playful": "Playful", "zoomy": "Zoomy",
 	"shy": "Shy", "friendly": "Friendly", "cuddly": "Cuddly",
 	"bunny": "Bunny", "kitten": "Kitten", "duckling": "Duckling",
+	"hedgehog": "Hedgehog", "owl": "Owl", "fox": "Fox",
 }
 
 
@@ -104,6 +105,45 @@ static func _species(canvas: CanvasItem, value: String, c: Vector2, s: float) ->
 				canvas.draw_line(head + Vector2(x, -10) * s, head + Vector2(x * 1.25, -23) * s, Color("f3b6b6"), 3.0 * s, true)
 			canvas.draw_circle(head, 15.0 * s, fur)
 			canvas.draw_circle(head + Vector2(0, 4) * s, 2.2 * s, Color("d9828a"))
+		"hedgehog":
+			var quills: Color = Color("6b5140")
+			for i: int in 7:
+				var spike: Vector2 = Vector2.RIGHT.rotated(lerpf(-2.9, -0.25, i / 6.0))
+				canvas.draw_line(head + spike * 10.0 * s, head + spike * 21.0 * s, quills, 5.0 * s, true)
+			canvas.draw_circle(head, 15.0 * s, Color("d9b99a"))
+			canvas.draw_circle(head + Vector2(0, 4) * s, 2.6 * s, ink)
+		"owl":
+			var feathers: Color = Color("9a7754")
+			for x: float in [-1.0, 1.0]:
+				canvas.draw_colored_polygon(
+					PackedVector2Array([
+						head + Vector2(x * 14, -7) * s, head + Vector2(x * 15, -22) * s, head + Vector2(x * 5, -12) * s,
+					]),
+					feathers
+				)
+			canvas.draw_circle(head, 15.0 * s, feathers)
+			for x: float in [-6.0, 6.0]:
+				canvas.draw_circle(head + Vector2(x, -2) * s, 5.0 * s, Color("fff3c4"))
+				canvas.draw_circle(head + Vector2(x, -2) * s, 2.4 * s, ink)
+			canvas.draw_colored_polygon(
+				PackedVector2Array([head + Vector2(-3, 3) * s, head + Vector2(3, 3) * s, head + Vector2(0, 9) * s]),
+				Color("f08a2c")
+			)
+		"fox":
+			var coat: Color = Color("e8802f")
+			for x: float in [-1.0, 1.0]:
+				canvas.draw_colored_polygon(
+					PackedVector2Array([
+						head + Vector2(x * 15, -5) * s, head + Vector2(x * 14, -26) * s, head + Vector2(x * 2, -12) * s,
+					]),
+					coat
+				)
+			canvas.draw_circle(head, 15.0 * s, coat)
+			canvas.draw_colored_polygon(
+				PackedVector2Array([head + Vector2(-11, 2) * s, head + Vector2(11, 2) * s, head + Vector2(0, 16) * s]),
+				Color("fffaf0")
+			)
+			canvas.draw_circle(head + Vector2(0, 9) * s, 2.4 * s, ink)
 		"kitten":
 			var fur: Color = Color("f0a04f")
 			for x: float in [-1.0, 1.0]:

@@ -41,6 +41,16 @@ func _init() -> void:
 
 func _ready() -> void:
 	texture_scale = reach / 128.0
+	add_to_group(&"glow")
+
+
+## How strongly this light falls on a spot right now: 0 out of reach, up to
+## its energy close in. `stretch` lets faint light count a little past the
+## edge of what can be seen.
+func light_at(world_pos: Vector2, stretch: float = 1.0) -> float:
+	if not enabled:
+		return 0.0
+	return energy * clampf(1.0 - global_position.distance_to(world_pos) / (reach * stretch), 0.0, 1.0)
 
 
 func _process(_delta: float) -> void:

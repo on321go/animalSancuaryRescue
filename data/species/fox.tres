@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SpeciesData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/species_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://entities/animal/animal_visual_placeholder.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"fox"
+display_name = "Fox"
+size = 0
+temperament = 2
+care_days = 4
+skittishness = 3
+favourite_treat = &"berry"
+biomes = Array[StringName]([&"meadow"])
+habitat = &""
+nocturnal = true
+footprint = 0
+visual_scene = ExtResource("2")
+visual_scale = 0.85
+body_color = Color(0.91, 0.5, 0.19, 1)
+coat_colors = Array[Color]([Color(0.91, 0.5, 0.19, 1), Color(0.8, 0.42, 0.2, 1), Color(0.86, 0.38, 0.16, 1)])
+ear_shape = 2
+tail_shape = 1
+beak = false
+spiky = false
+big_eyes = false
+white_tips = true

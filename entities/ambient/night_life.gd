@@ -8,8 +8,10 @@ extends Node2D
 const FIREFLIES: int = 26
 ## Fireflies stay within this many cells of the player.
 const NEAR_CELLS: float = 10.0
-## Eyes in a bush can be seen from this many cells away.
-const EYES_CELLS: float = 8.0
+## Eyes catch light a little further out than the light can be seen to reach.
+const EYES_STRETCH: float = 1.3
+## How strongly the eyes show at their brightest: fainter than a firefly.
+const EYES_BRIGHTNESS: float = 0.75
 ## Seconds between one swarm of bats and the next.
 const BAT_WAIT_MIN: float = 16.0
 const BAT_WAIT_MAX: float = 34.0
@@ -93,34 +95,39 @@ func _draw() -> void:
 		var glow: float = (0.5 + 0.5 * sin(_time * 2.6 + float(fly.phase))) * dark
 		draw_circle(fly.at, 12.0, Color(1.0, 0.95, 0.5, 0.22 * glow))
 		draw_circle(fly.at, 3.6, Color(1.0, 0.98, 0.7, glow))
-	_draw_eyes(dark)
+	_draw_eyes()
 	for bat: Dictionary in _bats:
 		_draw_bat(bat)
 
 
-## A pair of eyes in each bush that still hides an animal, blinking now and
-## then. They show as night comes on, and only from near enough.
-func _draw_eyes(dark: float) -> void:
-	var shine: float = clampf((dark - 0.4) / 0.4, 0.0, 1.0)
-	if shine <= 0.0:
-		return
-	var player_pos: Vector2 = _island.player.position
+## How much light falls on a spot from every lamp, window and lantern.
+func light_on(world_pos: Vector2) -> float:
+	var total: float = 0.0
+	for node: Node in get_tree().get_nodes_in_group(&"glow"):
+		total += (node as Glow).light_at(world_pos, EYES_STRETCH)
+	return minf(total, 1.0)
+
+
+## A small pair of eyes in each bush that still hides an animal, blinking
+## now and then. Eyes only shine back light: with no lamp or lantern near
+## the bush, there is nothing to see.
+func _draw_eyes() -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"hiding_place"):
 		var bush: RustlingBush = node as RustlingBush
 		if bush == null or bush.is_found():
 			continue
-		var distance: float = bush.position.distance_to(player_pos)
-		if distance > EYES_CELLS * Biome.CELL:
+		var lit: float = light_on(bush.position + Vector2(0, -30))
+		if lit <= 0.02:
 			continue
 		# Each bush blinks to its own beat: shut for a moment every few seconds.
 		var beat: float = fposmod(_time + bush.position.x * 0.013, 3.7)
 		var open: float = 0.15 if beat < 0.16 else 1.0
-		var fade: float = shine * clampf((EYES_CELLS * Biome.CELL - distance) / 160.0, 0.0, 1.0)
+		var fade: float = EYES_BRIGHTNESS * clampf(lit * 2.5, 0.0, 1.0)
 		var at: Vector2 = bush.position + Vector2(0, -30)
-		for side: float in [-9.0, 9.0]:
+		for side: float in [-5.0, 5.0]:
 			draw_set_transform(at + Vector2(side, 0), 0.0, Vector2(1.0, open))
-			draw_circle(Vector2.ZERO, 6.5, Color(1.0, 0.9, 0.35, fade))
-			draw_circle(Vector2.ZERO, 2.6, Color(0.1, 0.08, 0.12, fade))
+			draw_circle(Vector2.ZERO, 3.3, Color(1.0, 0.9, 0.35, fade))
+			draw_circle(Vector2.ZERO, 1.3, Color(0.1, 0.08, 0.12, fade))
 		draw_set_transform(Vector2.ZERO)
 
 

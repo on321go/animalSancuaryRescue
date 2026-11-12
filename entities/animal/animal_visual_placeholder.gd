@@ -91,6 +91,8 @@ func _draw() -> void:
 				body.darkened(0.12), 6.0, true
 			)
 			draw_circle(Vector2(-27 + sway, -38), 3.0, body.darkened(0.12))
+			if _species.white_tips:
+				draw_circle(Vector2(-27 + sway, -39), 5.5, _tint(Color("fffaf0")))
 		SpeciesData.TailShape.TUFT:
 			draw_colored_polygon(
 				PackedVector2Array([Vector2(-12, -20), Vector2(-27, -27), Vector2(-15, -8)]),
@@ -99,6 +101,18 @@ func _draw() -> void:
 		_:
 			draw_circle(Vector2(-17, -12), 6.0, body.lightened(0.35))
 	draw_circle(Vector2(0, -15), 17.0, body)
+	if _species.white_tips:
+		draw_circle(Vector2(9, -17), 8.0, _tint(Color("fffaf0")))
+	if _species.spiky:
+		# Quills fanned over the back, away from the face.
+		var quill: Color = body.darkened(0.4)
+		for i: int in 7:
+			var angle: float = lerpf(-2.9, -0.9, i / 6.0)
+			var root: Vector2 = Vector2(-2, -15) + Vector2.RIGHT.rotated(angle) * 13.0
+			var across: Vector2 = Vector2.RIGHT.rotated(angle + PI / 2.0) * 4.5
+			draw_colored_polygon(
+				PackedVector2Array([root - across, root + Vector2.RIGHT.rotated(angle) * 12.0, root + across]), quill
+			)
 	draw_set_transform(Vector2(0, -lift) + nibble * Vector2(_facing, 1.0), 0.0, Vector2(_facing, squash))
 	draw_circle(Vector2(4, -34), 13.0, body.lightened(0.06))
 
@@ -120,6 +134,10 @@ func _draw() -> void:
 	if _animation == &"sleep":
 		draw_line(Vector2(-3, -35), Vector2(2, -35), dark, 2.0)
 		draw_line(Vector2(8, -35), Vector2(13, -35), dark, 2.0)
+	elif _species.big_eyes:
+		for x: float in [-1.0, 10.0]:
+			draw_circle(Vector2(x, -36), 5.0, _tint(Color("fff3c4")))
+			draw_circle(Vector2(x, -36), 2.6, dark)
 	else:
 		draw_circle(Vector2(0, -36), 2.2, dark)
 		draw_circle(Vector2(10, -36), 2.2, dark)

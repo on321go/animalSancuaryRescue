@@ -21,6 +21,8 @@ enum Footprint { PAW, LONG_FOOT, WEBBED }
 ## The kind of place it hides in: &"water", &"woods", &"flowers", or empty
 ## for anywhere.
 @export var habitat: StringName = &""
+## True for an animal that is only out at night.
+@export var nocturnal: bool = false
 ## The kind of print it leaves on the ground.
 @export var footprint: Footprint = Footprint.PAW
 ## Scene that draws this animal. Must implement set_species(), set_healing() and play().
@@ -37,6 +39,12 @@ enum Footprint { PAW, LONG_FOOT, WEBBED }
 @export var tail_shape: TailShape = TailShape.PUFF
 ## A beak instead of a nose.
 @export var beak: bool = false
+## Quills along its back.
+@export var spiky: bool = false
+## Large round eyes, like an owl's.
+@export var big_eyes: bool = false
+## A white tip to the tail and a white bib, like a fox's.
+@export var white_tips: bool = false
 
 
 ## A coat for a new individual.

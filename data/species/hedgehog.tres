@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="SpeciesData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/species_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://entities/animal/animal_visual_placeholder.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"hedgehog"
+display_name = "Hedgehog"
+size = 0
+temperament = 0
+care_days = 2
+skittishness = 1
+favourite_treat = &"berry"
+biomes = Array[StringName]([&"meadow"])
+habitat = &"flowers"
+nocturnal = true
+footprint = 0
+visual_scene = ExtResource("2")
+visual_scale = 0.6
+body_color = Color(0.82, 0.71, 0.58, 1)
+coat_colors = Array[Color]([Color(0.82, 0.71, 0.58, 1), Color(0.74, 0.6, 0.48, 1), Color(0.9, 0.82, 0.72, 1)])
+ear_shape = 0
+tail_shape = 0
+beak = false
+spiky = true
+big_eyes = false
