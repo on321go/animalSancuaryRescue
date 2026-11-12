@@ -49,7 +49,8 @@ func _ready() -> void:
 	_ok.pressed.connect(_close)
 	_ride = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_ride)
 	_ride.pressed.connect(_on_ride_pressed)
-	_bed = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_bed)
+	# Up under the dice, clear of the needs row along the bottom.
+	_bed = _button(Vector2(PANEL_SIZE.x - 144, 134), Vector2(112, 92), _draw_bed)
 	_bed.pressed.connect(_on_bed_pressed)
 	visible = false
 	Events.trust_filled.connect(_on_trust_filled)
@@ -112,7 +113,6 @@ func _show_next() -> void:
 	_resident = null if _new_friend else _find_resident(String(_who.get("uid", "")))
 	_ride.visible = _resident != null and String(_who.get("status", "")) == "ready"
 	_bed.visible = _resident != null and not _resident.is_riding()
-	_bed.position.x = PANEL_SIZE.x - 268 - (128 if _ride.visible else 0)
 	_visual = _species.visual_scene.instantiate()
 	_visual.position = Vector2(232, 430)
 	_visual.scale = Vector2.ONE * _species.visual_scale * 4.4
@@ -285,8 +285,8 @@ func _draw_bed(button: BaseButton) -> void:
 	style.shadow_offset = Vector2(0, 3)
 	button.draw_style_box(style, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
 	var c: Vector2 = button.size / 2.0 + (Vector2(0, 2) if pressed_now else Vector2.ZERO)
-	_draw_arrow(button, c + Vector2(-40, -26), c + Vector2(-18, -10))
-	BuildIcons.draw(button, &"bed", c + Vector2(8, -2), 1.2)
+	_draw_arrow(button, c + Vector2(-38, -22), c + Vector2(-18, -8))
+	BuildIcons.draw(button, &"bed", c + Vector2(8, -4), 1.1)
 
 
 func _draw_ride(button: BaseButton) -> void:
