@@ -42,6 +42,7 @@ func _ready() -> void:
 	Events.helpers_changed.connect(save_game)
 	var bag_card: BagCard = BagCard.new()
 	hud.add_child(bag_card)
+	hud.add_child(ShedCard.new())
 	var bag: BagButton = BagButton.new()
 	bag.pressed.connect(bag_card.open)
 	hud.add_child(bag)

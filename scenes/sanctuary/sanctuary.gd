@@ -15,6 +15,7 @@ extends Node2D
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
 @export var board_cell: Vector2i = Vector2i(10, 4)
 @export var mailbox_cell: Vector2i = Vector2i(16, 4)
+@export var shed_cell: Vector2i = Vector2i(12, 8)
 
 ## Top-left cell of the sanctuary on the map.
 var origin: Vector2i
@@ -48,6 +49,7 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_stand(town_sign, town_sign_cell)
 	_stand(NoticeBoard.new(), board_cell)
 	_stand(Mailbox.new(), mailbox_cell)
+	_stand(SupplyShed.new(), shed_cell)
 	# Everyone is home: nobody is left sitting in the wagon.
 	GameState.travelling.clear()
 	_spots.resize(bed_cells.size() + overflow_cells.size())

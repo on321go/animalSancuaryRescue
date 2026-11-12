@@ -14,6 +14,8 @@ signal mailbox_opened
 signal helpers_changed
 ## Something went in the bag (added = true), or there was no room (false).
 signal bag_changed(added: bool)
+## The bag was tipped into the supply shed. `added` is item -> how many.
+signal shed_opened(added: Dictionary)
 signal adopter_visited(adopter_id: StringName)
 signal trip_end_requested
 signal trip_finished(rescued: int)

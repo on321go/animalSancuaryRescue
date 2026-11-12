@@ -26,6 +26,9 @@ var tokens: int = 0:
 		tokens = max(value, 0)
 		Events.tokens_changed.emit(tokens)
 var materials: Dictionary[StringName, int] = {}
+## Building materials put away in the supply shed at the sanctuary. It has
+## no limit, and build mode draws from it.
+var shed: Dictionary[StringName, int] = {}
 ## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
 var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
@@ -100,6 +103,20 @@ func add_item(item: StringName) -> bool:
 	return true
 
 
+## Tip every building material in the bag into the supply shed. Berries stay
+## in the bag. Returns what went in, by item; empty if there was nothing.
+func stow_bag() -> Dictionary[StringName, int]:
+	var moved: Dictionary[StringName, int] = {}
+	for item: StringName in materials:
+		if materials[item] > 0:
+			moved[item] = materials[item]
+			shed[item] = shed.get(item, 0) + materials[item]
+	materials.clear()
+	if not moved.is_empty():
+		Events.bag_changed.emit(true)
+	return moved
+
+
 func helper_on(helper: StringName) -> bool:
 	return helpers.get(helper, false)
 
@@ -123,6 +140,9 @@ func to_save() -> Dictionary:
 	var stock: Dictionary = {}
 	for material: StringName in materials:
 		stock[String(material)] = materials[material]
+	var stored: Dictionary = {}
+	for material: StringName in shed:
+		stored[String(material)] = shed[material]
 	return {
 		"day": day,
 		"play_seconds": play_seconds,
@@ -132,6 +152,7 @@ func to_save() -> Dictionary:
 		"berries": berries,
 		"tokens": tokens,
 		"materials": stock,
+		"shed": stored,
 		"animals": animals,
 		"unlocks": unlocked,
 		"requests": requests,
@@ -156,6 +177,9 @@ func load_save(data: Dictionary) -> void:
 	var stock: Dictionary = data.get("materials", {})
 	for material: String in stock:
 		materials[StringName(material)] = int(stock[material])
+	var stored: Dictionary = data.get("shed", {})
+	for material: String in stored:
+		shed[StringName(material)] = int(stored[material])
 	var saved_animals: Dictionary = data.get("animals", {})
 	for uid: String in saved_animals:
 		animals[uid] = saved_animals[uid]
@@ -185,6 +209,7 @@ func reset() -> void:
 	waiting_capacity = 3
 	berries = 0
 	materials.clear()
+	shed.clear()
 	animals.clear()
 	unlocks.clear()
 	requests.clear()

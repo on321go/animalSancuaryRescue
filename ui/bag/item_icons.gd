@@ -8,6 +8,8 @@ const NAMES: Dictionary[StringName, String] = {
 }
 ## The order things are shown in.
 const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather"]
+## The things that are built with, and kept in the supply shed.
+const MATERIALS: Array[StringName] = [&"wood", &"stone", &"feather"]
 
 
 static func label(item: StringName) -> String:
