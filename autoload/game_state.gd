@@ -10,10 +10,14 @@ const BAG_STACK: int = 10
 
 ## Everything that can be built, in the order the tray shows it. Their data
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
-const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path", &"lantern"]
+const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path", &"lantern", &"bed", &"comfy_bed"]
+const BED_IDS: Array[StringName] = [&"bed", &"comfy_bed"]
+## Plain beds the first pen starts with, in cells from the sanctuary's corner.
+const STARTER_BEDS: Array[Vector2i] = [
+	Vector2i(3, 2), Vector2i(5, 4), Vector2i(7, 2), Vector2i(5, 2), Vector2i(3, 4), Vector2i(7, 4),
+]
 
-## Beds in the first pen, and waiting spots beside it, before anything is built.
-const BASE_PEN_CAPACITY: int = 6
+## Waiting spots beside the first pen, for animals with no bed.
 const BASE_WAITING_CAPACITY: int = 4
 
 var day: int = 1
@@ -22,9 +26,7 @@ var day: int = 1
 var play_seconds: float = 0.0
 ## Expeditions finished so far. Varies the biome layout between trips.
 var expeditions: int = 0
-## Beds in the pen, and waiting spots beside it. Rescue trips stop when
-## both are full.
-var pen_capacity: int = BASE_PEN_CAPACITY
+## Waiting spots. Rescue trips stop when every bed and waiting spot is taken.
 var waiting_capacity: int = BASE_WAITING_CAPACITY
 ## Foraged berries in the bag. A special treat for wild animals.
 var berries: int = 0
@@ -63,6 +65,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	_seed_beds()
 	refresh_requests()
 
 
@@ -160,6 +163,55 @@ func buy_plan(buildable_id: StringName) -> bool:
 	return true
 
 
+func is_bed(buildable_id: StringName) -> bool:
+	return BED_IDS.has(buildable_id)
+
+
+func bed_count() -> int:
+	var count: int = 0
+	for piece: Dictionary in placed:
+		if is_bed(StringName(piece.id)):
+			count += 1
+	return count
+
+
+## The bed an animal sleeps in, as a cell, or (-1, -1) if it has none.
+func bed_of(record: Dictionary) -> Vector2i:
+	var bed: Array = record.get("bed", [])
+	return Vector2i(int(bed[0]), int(bed[1])) if bed.size() == 2 else Vector2i(-1, -1)
+
+
+## Uid of the animal in care whose bed is on a cell, or "".
+func sleeper_at(cell: Vector2i) -> String:
+	for uid: String in animals:
+		var record: Dictionary = animals[uid]
+		if (record.status == "healing" or record.status == "ready") and bed_of(record) == cell:
+			return uid
+	return ""
+
+
+## Turn a plain bed into a comfy one where it stands: the plain bed's
+## materials come back and the comfy bed's are paid. Needs the comfy plan.
+func upgrade_bed(cell: Vector2i) -> bool:
+	var index: int = placed_at(cell)
+	var comfy: BuildableData = buildable_by_id(&"comfy_bed")
+	var plain: BuildableData = buildable_by_id(&"bed")
+	if index < 0 or placed[index].id != "bed" or not owns_plan(&"comfy_bed"):
+		return false
+	BuildRules.refund(plain.cost_materials, shed)
+	if not BuildRules.pay(comfy.cost_materials, shed):
+		BuildRules.pay(plain.cost_materials, shed)
+		return false
+	placed[index].id = "comfy_bed"
+	return true
+
+
+func _seed_beds() -> void:
+	for cell: Vector2i in STARTER_BEDS:
+		if placed_at(cell) < 0:
+			placed.append({"id": "bed", "x": cell.x, "y": cell.y})
+
+
 ## Which built thing stands on a cell: its place in `placed`, or -1.
 func placed_at(cell: Vector2i) -> int:
 	for i: int in placed.size():
@@ -186,6 +238,10 @@ func move_built(from: Vector2i, to: Vector2i) -> bool:
 	var index: int = placed_at(from)
 	if index < 0 or placed_at(to) >= 0:
 		return false
+	# Whoever sleeps in a bed goes with it.
+	var sleeper: String = sleeper_at(from)
+	if sleeper != "":
+		animals[sleeper].bed = [to.x, to.y]
 	placed[index].x = to.x
 	placed[index].y = to.y
 	return true
@@ -194,7 +250,8 @@ func move_built(from: Vector2i, to: Vector2i) -> bool:
 ## Take something away. Every material it cost goes back into the shed.
 func unbuild(cell: Vector2i) -> bool:
 	var index: int = placed_at(cell)
-	if index < 0:
+	# A bed someone sleeps in stays until they have somewhere else.
+	if index < 0 or sleeper_at(cell) != "":
 		return false
 	var data: BuildableData = buildable_by_id(StringName(placed[index].id))
 	if data:
@@ -236,7 +293,6 @@ func to_save() -> Dictionary:
 		"day": day,
 		"play_seconds": play_seconds,
 		"expeditions": expeditions,
-		"pen_capacity": pen_capacity,
 		"waiting_capacity": waiting_capacity,
 		"berries": berries,
 		"tokens": tokens,
@@ -244,6 +300,7 @@ func to_save() -> Dictionary:
 		"shed": stored,
 		"placed": placed,
 		"plans": owned,
+		"starter_beds": true,
 		"animals": animals,
 		"unlocks": unlocked,
 		"requests": requests,
@@ -261,9 +318,7 @@ func load_save(data: Dictionary) -> void:
 	day = int(data.get("day", day))
 	play_seconds = float(data.get("play_seconds", play_seconds))
 	expeditions = int(data.get("expeditions", expeditions))
-	# Never less than the sanctuary starts with, so a save from when the pen
-	# was smaller gets the bigger one.
-	pen_capacity = maxi(int(data.get("pen_capacity", 0)), BASE_PEN_CAPACITY)
+	# Never less than the sanctuary starts with.
 	waiting_capacity = maxi(int(data.get("waiting_capacity", 0)), BASE_WAITING_CAPACITY)
 	berries = int(data.get("berries", berries))
 	_next_animal_number = int(data.get("next_animal_number", _next_animal_number))
@@ -273,6 +328,7 @@ func load_save(data: Dictionary) -> void:
 	var stored: Dictionary = data.get("shed", {})
 	for material: String in stored:
 		shed[StringName(material)] = int(stored[material])
+	placed.clear()
 	for piece: Dictionary in data.get("placed", []):
 		placed.append({"id": String(piece.id), "x": int(piece.x), "y": int(piece.y)})
 		# A save from before plans were sold keeps the know-how for what it built.
@@ -280,6 +336,9 @@ func load_save(data: Dictionary) -> void:
 			plans.append(StringName(piece.id))
 	for plan: String in data.get("plans", []):
 		plans.append(StringName(plan))
+	# A save from before beds could be picked up gets the first pen's beds.
+	if not data.has("starter_beds"):
+		_seed_beds()
 	var saved_animals: Dictionary = data.get("animals", {})
 	for uid: String in saved_animals:
 		animals[uid] = saved_animals[uid]
@@ -305,7 +364,6 @@ func reset() -> void:
 	day = 1
 	play_seconds = 0.0
 	expeditions = 0
-	pen_capacity = BASE_PEN_CAPACITY
 	waiting_capacity = BASE_WAITING_CAPACITY
 	berries = 0
 	materials.clear()
@@ -320,6 +378,7 @@ func reset() -> void:
 	_next_animal_number = 1
 	_species_bag.clear()
 	tokens = 0
+	_seed_beds()
 	refresh_requests()
 
 
@@ -456,7 +515,7 @@ func animals_in_care() -> int:
 
 ## Room left at the sanctuary for newcomers.
 func room_left() -> int:
-	return maxi(0, pen_capacity + waiting_capacity - animals_in_care())
+	return maxi(0, bed_count() + waiting_capacity - animals_in_care())
 
 
 ## Whether the player may set off: "ok", or "full" (no room for another

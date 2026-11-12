@@ -15,6 +15,8 @@ var _panel: Control
 var _dice: BaseButton
 var _ok: BaseButton
 var _ride: BaseButton
+## For an animal living at the sanctuary: choose which bed it sleeps in.
+var _bed: BaseButton
 ## The animal in the world this card is about, if it lives at the sanctuary.
 var _resident: Resident
 var _visual: Node2D
@@ -47,6 +49,8 @@ func _ready() -> void:
 	_ok.pressed.connect(_close)
 	_ride = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_ride)
 	_ride.pressed.connect(_on_ride_pressed)
+	_bed = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_bed)
+	_bed.pressed.connect(_on_bed_pressed)
 	visible = false
 	Events.trust_filled.connect(_on_trust_filled)
 	Events.animal_card_requested.connect(_on_card_requested)
@@ -107,6 +111,8 @@ func _show_next() -> void:
 	_dice.visible = _new_friend
 	_resident = null if _new_friend else _find_resident(String(_who.get("uid", "")))
 	_ride.visible = _resident != null and String(_who.get("status", "")) == "ready"
+	_bed.visible = _resident != null and not _resident.is_riding()
+	_bed.position.x = PANEL_SIZE.x - 268 - (128 if _ride.visible else 0)
 	_visual = _species.visual_scene.instantiate()
 	_visual.position = Vector2(232, 430)
 	_visual.scale = Vector2.ONE * _species.visual_scale * 4.4
@@ -144,6 +150,14 @@ func _on_ride_pressed() -> void:
 	_close()
 
 
+## Close the card and let the player tap the bed this animal should have.
+func _on_bed_pressed() -> void:
+	var animal_uid: String = String(_who.get("uid", ""))
+	_waiting.clear()
+	_close()
+	Events.bed_pick_requested.emit(animal_uid)
+
+
 func _rename() -> void:
 	_who.nickname = AnimalNames.pick(_rng, String(_who.get("nickname", "")))
 	_time = 0.0
@@ -162,6 +176,7 @@ func _process(delta: float) -> void:
 	_dice.queue_redraw()
 	_ok.queue_redraw()
 	_ride.queue_redraw()
+	_bed.queue_redraw()
 
 
 func _set_player_input(enabled: bool) -> void:
@@ -258,6 +273,22 @@ func _draw_dice(button: BaseButton) -> void:
 
 ## The ride button: a wagon with an arrow in, or a house when it is aboard.
 ## Greyed when it cannot be used (wagon full or away, or not at home).
+func _draw_bed(button: BaseButton) -> void:
+	var pressed_now: bool = button.get_draw_mode() == BaseButton.DRAW_PRESSED
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("ffe2a8") if pressed_now else Color.WHITE
+	style.border_color = Color("e2c98f")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(24)
+	style.shadow_color = Color(0, 0, 0, 0.14)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 3)
+	button.draw_style_box(style, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+	var c: Vector2 = button.size / 2.0 + (Vector2(0, 2) if pressed_now else Vector2.ZERO)
+	_draw_arrow(button, c + Vector2(-40, -26), c + Vector2(-18, -10))
+	BuildIcons.draw(button, &"bed", c + Vector2(8, -2), 1.2)
+
+
 func _draw_ride(button: BaseButton) -> void:
 	if not is_instance_valid(_resident):
 		return

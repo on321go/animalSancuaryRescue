@@ -37,6 +37,19 @@ func _initialize() -> void:
 	CareSystem.clear_need(record, record.needs_today[0], now + 10.0)
 	_check(record.next_need_at - (now + 10.0) > day_one_first_wait, "a settled animal waits longer")
 
+	# Where an animal sleeps sets how many needs make a care day.
+	_check(CareSystem.target_for(false, false, false) == 5, "no bed: five needs")
+	_check(CareSystem.target_for(true, false, false) == 4, "a bed outside a pen: four")
+	_check(CareSystem.target_for(true, true, false) == 3, "a bed in a pen: three")
+	_check(CareSystem.target_for(true, false, true) == 3 and CareSystem.target_for(true, true, true) == 2, "a comfy bed takes one off")
+	var waiting: Dictionary = {"uid": "kitten_9", "status": "healing", "care_days_done": 0, "care_target": 5}
+	CareSystem.start_care(waiting, 0.0, rng)
+	waiting.met_today = 4
+	_check(not CareSystem.is_cared_for(waiting), "four of five is not yet a care day")
+	waiting.met_today = 5
+	_check(CareSystem.is_cared_for(waiting), "five of five is")
+	_check(CareSystem.daily_target({}) == 3, "a record with no target asks for three")
+
 	# A day that falls short does not count, and costs nothing.
 	var short: Dictionary = CareSystem.end_day(record, 2, now + 50.0, rng)
 	_check(not short.advanced and record.care_days_done == 1, "one need met is not a care day")

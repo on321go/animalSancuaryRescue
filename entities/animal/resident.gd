@@ -179,6 +179,17 @@ func _hop_out() -> void:
 	_go_home()
 
 
+## Its bed or waiting spot has changed: hop over to the new one.
+func move_home(world_pos: Vector2, roam: Rect2) -> void:
+	_home = world_pos
+	roam_rect = roam
+	if _riding:
+		return
+	if _roam_tween:
+		_roam_tween.kill()
+	_go_home()
+
+
 ## A newcomer: start where it got out of the wagon and hop to its bed.
 func arrive_from(world_pos: Vector2) -> void:
 	position = world_pos
@@ -272,7 +283,7 @@ func _draw_bubbles() -> void:
 			_bubbles.draw_circle(spark, 2.5 + sin(_time * 6.0 + i) * 1.2, Color("ffe27a"))
 		return
 	# Today's care: one dot per need met, up to the daily target.
-	var target: int = CareSystem.DAILY_TARGET
+	var target: int = CareSystem.daily_target(record)
 	var done: bool = CareSystem.is_cared_for(record)
 	for i: int in target:
 		var dot: Vector2 = Vector2((i - (target - 1) / 2.0) * 13.0, 34.0)

@@ -11,7 +11,7 @@ var picked: bool = false:
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(150, 132)
+	custom_minimum_size = Vector2(136, 132)
 	focus_mode = Control.FOCUS_NONE
 
 

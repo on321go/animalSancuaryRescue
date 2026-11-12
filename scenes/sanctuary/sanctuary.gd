@@ -5,13 +5,9 @@ extends Node2D
 ## residents into the map it belongs to. Cells below are relative to `origin`.
 
 @export var size_cells: Vector2i = Vector2i(20, 15)
-## Cells covered by the first pen, and the beds inside it.
+## Cells covered by the first pen. Its beds are built things like any other
+## (GameState.STARTER_BEDS).
 @export var pen_rect: Rect2i = Rect2i(2, 2, 7, 4)
-## Two rows with a clear row between, so the need bubbles of the back row
-## do not cover the front. The first three are the original beds, in order.
-@export var bed_cells: Array[Vector2i] = [
-	Vector2i(3, 2), Vector2i(5, 4), Vector2i(7, 2), Vector2i(5, 2), Vector2i(3, 4), Vector2i(7, 4),
-]
 ## Where animals wait if every bed is taken, so none is ever lost.
 @export var overflow_cells: Array[Vector2i] = [
 	Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8), Vector2i(9, 8),
@@ -27,8 +23,12 @@ extends Node2D
 var origin: Vector2i
 
 var _biome: Biome
-## Uid of the animal in each bed or waiting spot ("" = free).
+## Uid of the animal on each waiting spot ("" = free).
 var _spots: Array[String] = []
+## The thing the glowing spots are for, and whether only free beds glow
+## (choosing a bed for an animal).
+var _spots_for: BuildableData
+var _beds_only: bool = false
 ## Cells nothing may be built on: the spots people stand on to use things.
 var _reserved: Dictionary[Vector2i, bool] = {}
 ## Reserved cells that must stay reachable on foot.
@@ -73,7 +73,7 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_stand(NoticeBoard.new(), board_cell)
 	_stand(Mailbox.new(), mailbox_cell)
 	_stand(SupplyShed.new(), shed_cell)
-	for cell: Vector2i in bed_cells + overflow_cells:
+	for cell: Vector2i in overflow_cells:
 		_reserved[cell] = true
 	_overlay = Node2D.new()
 	_overlay.z_index = 20
@@ -86,14 +86,15 @@ func setup(biome: Biome, at: Vector2i) -> void:
 			GameState.unbuild(cell)
 			continue
 		_add_piece(StringName(piece.id), cell)
-	# Everyone is home: nobody is left sitting in the wagon.
-	GameState.travelling.clear()
-	_spots.resize(bed_cells.size() + overflow_cells.size())
+	_spots.resize(overflow_cells.size())
 	_spots.fill("")
-	# In rescue order, so every animal keeps the same bed from day to day.
+	# In rescue order. An animal keeps its bed while the bed is there; one
+	# without a bed takes a free one each morning, or waits beside the pen.
 	for record: Dictionary in GameState.animals.values():
 		if record.status == "healing" or record.status == "ready":
 			_add_resident(record)
+	# Everyone is home: nobody is left sitting in the wagon.
+	GameState.travelling.clear()
 	Events.adoption_completed.connect(_on_adoption_completed)
 
 
@@ -113,16 +114,113 @@ func welcome(record: Dictionary, from_world: Vector2) -> void:
 
 
 func _add_resident(record: Dictionary) -> Resident:
-	var index: int = _spots.find("")
-	if index < 0:
-		return null
-	_spots[index] = record.uid
-	var cells: Array[Vector2i] = bed_cells + overflow_cells
-	var roam: Rect2 = Rect2(position + Vector2(pen_rect.position * Biome.CELL), pen_rect.size * Biome.CELL)
+	var bed: Vector2i = GameState.bed_of(record)
+	if bed.x >= 0 and not _is_bed(bed):
+		bed = Vector2i(-1, -1)
+	if bed.x < 0:
+		bed = _best_free_bed()
+	var spot: int = -1
+	if bed.x >= 0:
+		record.bed = [bed.x, bed.y]
+	else:
+		record.erase("bed")
+		spot = _spots.find("")
+		if spot < 0:
+			return null
+		_spots[spot] = record.uid
+	_set_rest(record)
 	var resident: Resident = Resident.new()
-	resident.setup(record, _biome.cell_to_world(origin + cells[index]) + Vector2(0, 10), roam)
+	resident.setup(record, _home_of(bed, spot), _roam_of(bed, spot))
 	_biome.entities.add_child(resident)
 	return resident
+
+
+# --- Beds -------------------------------------------------------------------
+
+
+func in_pen(cell: Vector2i) -> bool:
+	return pen_rect.has_point(cell)
+
+
+func _is_bed(cell: Vector2i) -> bool:
+	return _pieces.has(cell) and GameState.is_bed(_pieces[cell].data.id)
+
+
+func is_free_bed(cell: Vector2i) -> bool:
+	return _is_bed(cell) and GameState.sleeper_at(cell) == ""
+
+
+## Needs for a care day in a bed on a cell (see CareSystem.target_for).
+func _bed_target(cell: Vector2i) -> int:
+	return CareSystem.target_for(true, in_pen(cell), _pieces[cell].data.id == &"comfy_bed")
+
+
+## The free bed an animal heals best in, or (-1, -1). Ties go to the bed
+## built first, so the first pen fills in its old order.
+func _best_free_bed() -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_target: int = 99
+	for piece: Dictionary in GameState.placed:
+		var cell: Vector2i = Vector2i(int(piece.x), int(piece.y))
+		if is_free_bed(cell) and _bed_target(cell) < best_target:
+			best_target = _bed_target(cell)
+			best = cell
+	return best
+
+
+## Write into a record how many needs make its care day, from where it sleeps.
+func _set_rest(record: Dictionary) -> void:
+	var bed: Vector2i = GameState.bed_of(record)
+	record.care_target = _bed_target(bed) if _is_bed(bed) else CareSystem.target_for(false, false, false)
+
+
+func _home_of(bed: Vector2i, spot: int) -> Vector2:
+	var cell: Vector2i = bed if bed.x >= 0 else overflow_cells[spot]
+	return _biome.cell_to_world(origin + cell) + Vector2(0, 10)
+
+
+## Where it potters about: its pen if its bed is in one, else close to home.
+func _roam_of(bed: Vector2i, spot: int) -> Rect2:
+	if bed.x >= 0 and in_pen(bed):
+		return Rect2(position + Vector2(pen_rect.position * Biome.CELL), pen_rect.size * Biome.CELL)
+	var cell: Vector2i = bed if bed.x >= 0 else overflow_cells[spot]
+	return Rect2(position + Vector2(cell * Biome.CELL) - Vector2(40, 30), Vector2(Biome.CELL + 80, Biome.CELL + 40))
+
+
+func _resident_of(animal_uid: String) -> Resident:
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		var resident: Resident = node as Resident
+		if resident and resident.record.uid == animal_uid and _biome.is_ancestor_of(resident):
+			return resident
+	return null
+
+
+## Give an animal a particular free bed. Returns false if the bed is taken
+## or is not a bed.
+func assign_bed(animal_uid: String, cell: Vector2i) -> bool:
+	if not GameState.animals.has(animal_uid) or not is_free_bed(cell):
+		_refuse(cell)
+		return false
+	var record: Dictionary = GameState.animals[animal_uid]
+	var spot: int = _spots.find(animal_uid)
+	if spot >= 0:
+		_spots[spot] = ""
+	record.bed = [cell.x, cell.y]
+	_rehome(animal_uid)
+	return true
+
+
+## After a bed changed or moved: put its sleeper's healing and home right.
+func _rehome(animal_uid: String) -> void:
+	if animal_uid == "" or not GameState.animals.has(animal_uid):
+		return
+	var record: Dictionary = GameState.animals[animal_uid]
+	_set_rest(record)
+	var resident: Resident = _resident_of(animal_uid)
+	var bed: Vector2i = GameState.bed_of(record)
+	if resident and bed.x >= 0:
+		resident.move_home(_home_of(bed, -1), _roam_of(bed, -1))
+		resident.refresh()
 
 
 func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade: int) -> void:
@@ -138,10 +236,19 @@ func cell_at(world_pos: Vector2) -> Vector2i:
 	return _biome.world_to_cell(world_pos) - origin
 
 
-## Switch build mode's markings on or off.
-func set_build_view(on: bool) -> void:
+## Switch build mode's markings on or off. With `beds_only`, the glowing
+## spots are the free beds, for choosing where an animal sleeps.
+func set_build_view(on: bool, beds_only: bool = false) -> void:
 	_build_view = on
+	_beds_only = beds_only
+	_spots_for = null
 	_picked = Vector2i(-1, -1)
+	_refresh_open_cells()
+
+
+## Glow the spots where one kind of thing could go (&"" for none).
+func show_spots_for(buildable_id: StringName) -> void:
+	_spots_for = GameState.buildable_by_id(buildable_id) if buildable_id != &"" else null
 	_refresh_open_cells()
 
 
@@ -155,12 +262,15 @@ func has_piece(cell: Vector2i) -> bool:
 	return _pieces.has(cell)
 
 
-## Whether something could be built on a cell: sanctuary grass with nothing
-## on it, away from the pen and from the spots people stand on.
-func can_build_at(cell: Vector2i) -> bool:
+## Whether a thing could be built on a cell: sanctuary grass with nothing
+## on it, away from the spots people stand on. Only beds go inside a pen,
+## and nothing goes on its fence line.
+func can_build_at(cell: Vector2i, data: BuildableData = null) -> bool:
 	if not Rect2i(Vector2i.ZERO, size_cells).has_point(cell):
 		return false
-	if _reserved.has(cell) or _pieces.has(cell) or pen_rect.grow(1).has_point(cell):
+	if _reserved.has(cell) or _pieces.has(cell):
+		return false
+	if pen_rect.grow(1).has_point(cell) and not (data and GameState.is_bed(data.id) and in_pen(cell)):
 		return false
 	var at: Vector2i = origin + cell
 	if not _biome.is_walkable(at):
@@ -168,6 +278,8 @@ func can_build_at(cell: Vector2i) -> bool:
 	var island: Island = _biome as Island
 	if island and island.terrain_at(at) != Island.Terrain.HOME:
 		return false
+	if data and not data.blocks:
+		return true
 	if _biome.world_to_cell(_biome.player.position) == at:
 		return false
 	return _biome.wagon == null or _biome.world_to_cell(_biome.wagon.position) != at
@@ -178,7 +290,7 @@ func can_build_at(cell: Vector2i) -> bool:
 func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
 	var data: BuildableData = GameState.buildable_by_id(buildable_id)
 	var result: StringName = &"ok"
-	if data == null or not can_build_at(cell):
+	if data == null or not can_build_at(cell, data):
 		result = &"no"
 	elif not BuildRules.can_afford(data.cost_materials, GameState.shed):
 		result = &"poor"
@@ -196,7 +308,7 @@ func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
 ## Move something already built to a free cell, at no cost.
 func try_move(from: Vector2i, to: Vector2i) -> StringName:
 	var piece: BuiltPiece = _pieces.get(from)
-	if piece == null or not can_build_at(to):
+	if piece == null or not can_build_at(to, piece.data):
 		_refuse(to)
 		return &"no"
 	var id: StringName = piece.data.id
@@ -205,17 +317,38 @@ func try_move(from: Vector2i, to: Vector2i) -> StringName:
 		_add_piece(id, from)
 		_refuse(to)
 		return &"walled"
+	var sleeper: String = GameState.sleeper_at(from)
 	GameState.move_built(from, to)
 	_add_piece(id, to)
+	_rehome(sleeper)
 	_refresh_open_cells()
 	return &"ok"
+
+
+## Turn a plain bed into a comfy one where it stands.
+func try_upgrade(cell: Vector2i) -> bool:
+	if not _is_bed(cell) or not GameState.upgrade_bed(cell):
+		_refuse(cell)
+		return false
+	_remove_piece(cell)
+	_add_piece(&"comfy_bed", cell)
+	_rehome(GameState.sleeper_at(cell))
+	_refresh_open_cells()
+	return true
+
+
+func piece_id(cell: Vector2i) -> StringName:
+	return _pieces[cell].data.id if _pieces.has(cell) else &""
 
 
 ## Take something away; its materials go back into the shed.
 func remove_built(cell: Vector2i) -> void:
 	if not _pieces.has(cell):
 		return
-	GameState.unbuild(cell)
+	if not GameState.unbuild(cell):
+		# A bed with someone in it stays.
+		_refuse(cell)
+		return
 	_remove_piece(cell)
 	_refresh_open_cells()
 
@@ -271,8 +404,15 @@ func _refresh_open_cells() -> void:
 	if _build_view:
 		for y: int in size_cells.y:
 			for x: int in size_cells.x:
-				if can_build_at(Vector2i(x, y)):
-					_open_cells.append(Vector2i(x, y))
+				var cell: Vector2i = Vector2i(x, y)
+				if _beds_only:
+					if is_free_bed(cell):
+						_open_cells.append(cell)
+				elif _spots_for and can_build_at(cell, _spots_for):
+					_open_cells.append(cell)
+				elif _spots_for and _spots_for.id == &"comfy_bed" and piece_id(cell) == &"bed":
+					# A plain bed can be made comfy where it stands.
+					_open_cells.append(cell)
 	_overlay.queue_redraw()
 
 
@@ -320,15 +460,9 @@ func _stand(prop: Node2D, cell: Vector2i) -> void:
 
 func _draw() -> void:
 	var cell_size: float = Biome.CELL
-	# Pen floor, beds and fence.
+	# Pen floor and fence.
 	var pen: Rect2 = Rect2(pen_rect.position * cell_size, pen_rect.size * cell_size)
 	draw_rect(pen, Color("e7d9a8"))
-	for cell: Vector2i in bed_cells:
-		var c: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_size + Vector2(0, 8)
-		draw_set_transform(c, 0.0, Vector2(1.0, 0.6))
-		draw_circle(Vector2.ZERO, 30.0, Color("c98f6b"))
-		draw_circle(Vector2.ZERO, 22.0, Color("f3c9a8"))
-		draw_set_transform(Vector2.ZERO)
 	var post: Color = Color("9a6b3f")
 	var gate_x: float = pen.position.x + pen.size.x / 2.0
 	for x: float in range(int(pen.position.x), int(pen.end.x) + 1, 32):

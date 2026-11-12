@@ -23,6 +23,16 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			canvas.draw_rect(Rect2(base + Vector2(-11, -66) * s, Vector2(22, 24) * s), Color("ffd96b"))
 			canvas.draw_rect(Rect2(base + Vector2(-11, -66) * s, Vector2(22, 24) * s), Color("57483e"), false, 3.0 * s)
 			canvas.draw_rect(Rect2(base + Vector2(-14, -72) * s, Vector2(28, 7) * s), Color("57483e"))
+		&"bed", &"comfy_bed":
+			# A round basket bed seen from above; the comfy one has a blanket
+			# and a pillow.
+			var comfy: bool = buildable_id == &"comfy_bed"
+			var c: Vector2 = base + Vector2(0, 8) * s
+			canvas.draw_colored_polygon(_oval(c, Vector2(30, 18) * s), Color("c98f6b"))
+			canvas.draw_colored_polygon(_oval(c, Vector2(22, 13) * s), Color("8fbfe8") if comfy else Color("f3c9a8"))
+			if comfy:
+				canvas.draw_colored_polygon(_oval(c + Vector2(-9, -3) * s, Vector2(9, 6) * s), Color("fffaf0"))
+				canvas.draw_colored_polygon(_oval(c + Vector2(10, 4) * s, Vector2(4, 3) * s), Color("ff8fa8"))
 		&"path":
 			# Flat stepping stones.
 			var grey: Color = Color("b7bec3")
@@ -30,6 +40,13 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 				var at: Vector2 = base + Vector2(stone.x, stone.y) * s
 				canvas.draw_circle(at + Vector2(0, 2) * s, stone.z * s, grey.darkened(0.14))
 				canvas.draw_circle(at, (stone.z - 1.0) * s, grey)
+
+
+static func _oval(c: Vector2, radius: Vector2) -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	for i: int in 24:
+		points.append(c + Vector2(cos(TAU * i / 24.0), sin(TAU * i / 24.0)) * radius)
+	return points
 
 
 ## Where the middle of the picture is, measured up from `base`.

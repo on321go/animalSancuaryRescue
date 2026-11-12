@@ -47,9 +47,9 @@ func _initialize() -> void:
 	# Through a save and back, by way of JSON.
 	var saved: Variant = JSON.parse_string(JSON.stringify(state.call(&"to_save")))
 	state.call(&"reset")
-	_check((state.get(&"placed") as Array).is_empty(), "a new game has nothing built")
+	_check((state.get(&"placed") as Array).size() == 6 and state.call(&"bed_count") == 6, "a new game has only the six starter beds")
 	state.call(&"load_save", saved)
-	_check((state.get(&"placed") as Array).size() == 2 and state.call(&"placed_at", Vector2i(6, 12)) >= 0, "what was built survives a save")
+	_check((state.get(&"placed") as Array).size() == 8 and state.call(&"placed_at", Vector2i(6, 12)) >= 0, "what was built survives a save")
 	_check(state.call(&"owns_plan", &"fence") and state.call(&"owns_plan", &"path") and not state.call(&"owns_plan", &"lantern"), "plans survive a save")
 	# A save from before the shop keeps the plans for what it had built.
 	var older: Dictionary = (saved as Dictionary).duplicate(true)
@@ -61,6 +61,36 @@ func _initialize() -> void:
 	_check(state.call(&"unbuild", Vector2i(6, 12)) and _shed(state, &"wood") == 5, "taking a fence away gives back its wood")
 	_check(state.call(&"unbuild", Vector2i(4, 11)) and _shed(state, &"stone") == 2, "taking a path away gives back its stone")
 	_check(not state.call(&"unbuild", Vector2i(4, 11)), "nothing there, nothing to take away")
+	# Beds: every bed is room for one animal, and the first pen starts with six.
+	state.call(&"reset")
+	_check(state.call(&"bed_count") == 6 and state.call(&"room_left") == 10, "six starter beds and four waiting spots: room for ten")
+	state.set(&"tokens", 14)
+	_check(state.call(&"buy_plan", &"bed") and state.call(&"buy_plan", &"comfy_bed") and state.get(&"tokens") == 0, "bed plans cost 4 and 10")
+	var stockpile: Dictionary = state.get(&"shed")
+	stockpile[&"wood"] = 6
+	stockpile[&"feather"] = 8
+	_check(state.call(&"build", &"bed", Vector2i(12, 12)) and state.call(&"room_left") == 11, "a new bed is room for one more")
+	_check(_shed(state, &"wood") == 4 and _shed(state, &"feather") == 6, "a bed costs 2 wood and 2 feathers")
+	_check(state.call(&"upgrade_bed", Vector2i(12, 12)) and _shed(state, &"wood") == 2 and _shed(state, &"feather") == 2, "making it comfy gives back the plain bed and takes 4 wood and 6 feathers")
+	_check(not state.call(&"upgrade_bed", Vector2i(12, 12)), "a comfy bed cannot be made comfy again")
+	_check(not state.call(&"upgrade_bed", Vector2i(3, 2)) and _shed(state, &"wood") == 2 and _shed(state, &"feather") == 2, "short of materials, an upgrade changes nothing")
+	var uid: String = state.call(&"add_rescued", state.call(&"species_by_id", "bunny"))
+	var record: Dictionary = (state.get(&"animals") as Dictionary)[uid]
+	record.bed = [12, 12]
+	_check(state.call(&"sleeper_at", Vector2i(12, 12)) == uid, "the bed knows who sleeps in it")
+	_check(not state.call(&"unbuild", Vector2i(12, 12)), "a bed with someone in it cannot be taken away")
+	_check(state.call(&"move_built", Vector2i(12, 12), Vector2i(13, 12)) and state.call(&"bed_of", record) == Vector2i(13, 12), "moving a bed takes its sleeper along")
+	record.status = "adopted"
+	_check(state.call(&"unbuild", Vector2i(13, 12)), "once the sleeper has a home the bed can go")
+	# An older save, from before beds were things: it gains the starter beds.
+	var old_save: Dictionary = JSON.parse_string(JSON.stringify(state.call(&"to_save")))
+	old_save.erase("starter_beds")
+	old_save.placed = [{"id": "fence", "x": 12, "y": 12}]
+	state.call(&"load_save", old_save)
+	_check(state.call(&"bed_count") == 6 and (state.get(&"placed") as Array).size() == 7, "an older save gains the six starter beds")
+	var again: Variant = JSON.parse_string(JSON.stringify(state.call(&"to_save")))
+	state.call(&"load_save", again)
+	_check(state.call(&"bed_count") == 6 and (state.get(&"placed") as Array).size() == 7, "and they are not added twice")
 	print("test_building: %s" % ("FAILED %d" % _failed if _failed > 0 else "all passed"))
 	quit(1 if _failed > 0 else 0)
 

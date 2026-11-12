@@ -18,6 +18,12 @@ extends RefCounted
 const NEEDS_AVAILABLE: Array[String] = ["hungry", "lonely", "dirty"]
 ## Needs to meet in a day for it to count towards healing.
 const DAILY_TARGET: int = 3
+## Needs for a care day by where the animal sleeps. DAILY_TARGET is a bed in
+## a pen; a bed outside a pen and no bed at all ask for more. A comfy bed
+## takes COMFY_BONUS off.
+const TARGET_BED: int = 4
+const TARGET_NO_BED: int = 5
+const COMFY_BONUS: int = 1
 ## Seconds to the next need after the first one of the day is met.
 const BASE_INTERVAL: float = 16.0
 ## Each need met that day multiplies the wait by this.
@@ -71,9 +77,22 @@ static func clear_need(record: Dictionary, need: String, now: float) -> void:
 	record.next_need_at = now + interval(record)
 
 
+## Needs for a care day, given where an animal sleeps.
+static func target_for(has_bed: bool, in_pen: bool, comfy: bool) -> int:
+	if not has_bed:
+		return TARGET_NO_BED
+	return (DAILY_TARGET if in_pen else TARGET_BED) - (COMFY_BONUS if comfy else 0)
+
+
+## Needs this animal must have met for today to count. The sanctuary writes
+## `care_target` into the record whenever its sleeping place changes.
+static func daily_target(record: Dictionary) -> int:
+	return int(record.get("care_target", DAILY_TARGET))
+
+
 ## Enough needs met today for the day to count.
 static func is_cared_for(record: Dictionary) -> bool:
-	return record.met_today >= DAILY_TARGET
+	return record.met_today >= daily_target(record)
 
 
 static func progress(record: Dictionary, care_days_needed: int) -> float:

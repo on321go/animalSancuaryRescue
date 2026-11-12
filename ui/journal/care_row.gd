@@ -40,7 +40,7 @@ func _draw() -> void:
 		return
 	if show_needs:
 		# Today's dots, then a tick if the day will count, or what it wants now.
-		var target: int = CareSystem.DAILY_TARGET
+		var target: int = CareSystem.daily_target(record)
 		var cared: bool = CareSystem.is_cared_for(record)
 		for i: int in target:
 			var dot: Vector2 = Vector2(x + 10.0 + i * 30.0, y)

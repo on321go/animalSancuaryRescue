@@ -25,6 +25,8 @@ var _items: Array[BuildItemButton] = []
 ## What is picked: a thing from the tray, or something already built.
 var _item: StringName = &""
 var _piece: Vector2i = Vector2i(-1, -1)
+## Uid of the animal a bed is being chosen for; "" when building.
+var _assigning: String = ""
 var _press: Vector2 = Vector2.ZERO
 var _pressing: bool = false
 var _dragged: bool = false
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_done = _corner_button(&"tick", -122)
 	_done.pressed.connect(close)
 	_show_parts()
+	Events.bed_pick_requested.connect(open_for_bed)
 
 
 func _corner_button(icon: StringName, left: float) -> IconButton:
@@ -116,10 +119,28 @@ func open() -> void:
 	_show_parts()
 
 
+## Build mode's other job: choose a bed for one animal. Free beds glow; a
+## tap on one moves the animal in, and the tick backs out.
+func open_for_bed(animal_uid: String) -> void:
+	var sanctuary: Sanctuary = _sanctuary()
+	var player: Player = _player()
+	if active or sanctuary == null or player == null:
+		return
+	active = true
+	_assigning = animal_uid
+	player.stop()
+	player.input_enabled = false
+	sanctuary.set_build_view(true, true)
+	_item = &""
+	_piece = Vector2i(-1, -1)
+	_show_parts()
+
+
 func close() -> void:
 	if not active:
 		return
 	active = false
+	_assigning = ""
 	var sanctuary: Sanctuary = _sanctuary()
 	if sanctuary:
 		sanctuary.set_build_view(false)
@@ -152,9 +173,10 @@ func _process(_delta: float) -> void:
 
 func _show_parts() -> void:
 	_catcher.visible = active
-	_stock.visible = active
-	_tray.visible = active
-	_hint.visible = active and _items.is_empty()
+	_stock.visible = active and _assigning == ""
+	_tray.visible = active and _assigning == ""
+	_hint.visible = active and (_assigning != "" or _items.is_empty())
+	_hint.queue_redraw()
 	_done.visible = active
 	_bin.visible = active and _piece.x >= 0
 	if active:
@@ -199,6 +221,8 @@ func _mark() -> void:
 	var sanctuary: Sanctuary = _sanctuary()
 	if sanctuary:
 		sanctuary.pick(_piece)
+		# Glow where the picked thing could go.
+		sanctuary.show_spots_for(_item if _item != &"" else sanctuary.piece_id(_piece))
 
 
 func _remove_picked() -> void:
@@ -235,7 +259,13 @@ func _tap(screen_pos: Vector2) -> void:
 		return
 	var world_pos: Vector2 = sanctuary.get_canvas_transform().affine_inverse() * screen_pos
 	var cell: Vector2i = sanctuary.cell_at(world_pos)
-	if sanctuary.has_piece(cell):
+	if _assigning != "":
+		if sanctuary.assign_bed(_assigning, cell):
+			close()
+		return
+	if _item == &"comfy_bed" and sanctuary.piece_id(cell) == &"bed":
+		sanctuary.try_upgrade(cell)
+	elif sanctuary.has_piece(cell):
 		if cell == _piece:
 			_pick_item(_first_item())
 		else:
@@ -277,7 +307,7 @@ func _draw_hint() -> void:
 	pill.set_corner_radius_all(32)
 	_hint.draw_style_box(pill, Rect2(Vector2.ZERO, _hint.size))
 	var font: Font = get_theme_default_font()
-	var text: String = "Buy plans at the shop in town"
+	var text: String = "Tap a free bed" if _assigning != "" else "Buy plans at the shop in town"
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 	_hint.draw_string(font, Vector2((_hint.size.x - width) / 2.0, 48), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("5a4a42"))
 

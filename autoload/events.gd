@@ -32,5 +32,7 @@ signal adoption_completed(animal_uid: String, adopter_id: StringName, grade: int
 signal tokens_changed(tokens: int)
 signal plan_bought(buildable_id: StringName)
 signal shop_opened
+## The player wants to choose a bed for an animal.
+signal bed_pick_requested(animal_uid: String)
 signal buildable_placed(buildable_id: StringName, cell: Vector2i)
 @warning_ignore_restore("unused_signal")
