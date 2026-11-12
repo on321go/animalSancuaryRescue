@@ -1,0 +1,22 @@
+# tools
+
+Not part of the game. Godot ignores this folder (`.gdignore`), so nothing here is imported or exported.
+
+## drivers/
+
+Scripts that play the game by themselves to test it: they load `scenes/main.tscn`, send taps, and print `FAILS n`.
+`drive_*.gd` each cover one feature; `measure*.gd` time the island rebuild and check the terrain cache.
+
+Run one from the project folder (Linux, headless display):
+
+    XDG_DATA_HOME=/some/scratch/dir SHOTS=/some/scratch/dir PHASE=1 \
+      xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 \
+      --resolution 1280x720 -s tools/drivers/drive_shop.gd
+
+Some drivers have a PHASE=2 that reloads the save written by phase 1. Keep the window at 1280x720; the taps assume it.
+
+## map/
+
+`home-island-layout.png` is the agreed rough layout of the long home island (12 Nov 2026).
+`home_island_layout.py` draws it; its coordinate lists (coast, river, roads, section patches) are the starting
+numbers for the real map, in spots, on an island about 330 by 150.
