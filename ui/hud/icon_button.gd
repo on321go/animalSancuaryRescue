@@ -1,6 +1,7 @@
 class_name IconButton
 extends BaseButton
-## Big round picture button. Icons: "home", "tree", "moon", "sun", "back", "gear".
+## Big round picture button. Icons: "home", "tree", "moon", "sun", "back", "gear",
+## "hammer", "tick", "bin".
 
 var icon: StringName = &"home"
 
@@ -36,6 +37,23 @@ func _draw() -> void:
 				draw_line(center + out * reach * 0.7, center + out * reach * 1.25, cog, radius * 0.24, false)
 			draw_circle(center, reach, cog)
 			draw_circle(center, reach * 0.42, Color("ffe2a8") if pressed_now else Color("fff7e8"))
+		&"hammer":
+			var handle: Color = Color("96673f")
+			draw_line(center + Vector2(-18, 22) * radius / 58.0, center + Vector2(10, -8) * radius / 58.0, handle, radius * 0.16, true)
+			draw_set_transform(center + Vector2(12, -12) * radius / 58.0, -PI / 4.0, Vector2.ONE * radius / 58.0)
+			draw_rect(Rect2(-22, -11, 44, 22), Color("8a949c"))
+			draw_rect(Rect2(-22, -11, 10, 22), Color("6f7a82"))
+			draw_set_transform(Vector2.ZERO)
+		&"tick":
+			TraitIcons.draw_tick(self, center, radius / 26.0)
+		&"bin":
+			var s: float = radius / 58.0
+			var ink: Color = Color("e8574f")
+			draw_rect(Rect2(center + Vector2(-18, -12) * s, Vector2(36, 38) * s), ink)
+			draw_rect(Rect2(center + Vector2(-24, -22) * s, Vector2(48, 8) * s), ink.darkened(0.15))
+			draw_rect(Rect2(center + Vector2(-8, -29) * s, Vector2(16, 8) * s), ink.darkened(0.15))
+			for x: float in [-9.0, 0.0, 9.0]:
+				draw_line(center + Vector2(x, -4) * s, center + Vector2(x, 18) * s, Color("fff7e8"), 3.0 * s, true)
 		_:
 			draw_tree(self, center, 1.0)
 

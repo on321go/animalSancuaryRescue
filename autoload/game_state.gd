@@ -8,6 +8,11 @@ const ADOPTER_IDS: Array[String] = ["baker", "gardener", "keeper"]
 const BAG_SLOTS: int = 6
 const BAG_STACK: int = 10
 
+## Everything that can be built, in the order the tray shows it. Their data
+## lives in data/buildables/<id>.tres. Until the shop sells plans, every one
+## here can be built from the start.
+const BUILDABLE_IDS: Array[StringName] = [&"fence", &"path"]
+
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
 ## this, so nothing happens while the game is closed.
@@ -29,6 +34,8 @@ var materials: Dictionary[StringName, int] = {}
 ## Building materials put away in the supply shed at the sanctuary. It has
 ## no limit, and build mode draws from it.
 var shed: Dictionary[StringName, int] = {}
+## Things built at the sanctuary: { id, x, y }, in cells from its corner.
+var placed: Array[Dictionary] = []
 ## AnimalInstance records keyed by uid. Plain dictionaries so they save as JSON.
 var animals: Dictionary[String, Dictionary] = {}
 var unlocks: Array[StringName] = []
@@ -117,6 +124,54 @@ func stow_bag() -> Dictionary[StringName, int]:
 	return moved
 
 
+# --- Building ---------------------------------------------------------------
+
+
+func buildable_by_id(buildable_id: StringName) -> BuildableData:
+	return load("res://data/buildables/%s.tres" % buildable_id) as BuildableData
+
+
+## Which built thing stands on a cell: its place in `placed`, or -1.
+func placed_at(cell: Vector2i) -> int:
+	for i: int in placed.size():
+		if int(placed[i].x) == cell.x and int(placed[i].y) == cell.y:
+			return i
+	return -1
+
+
+## Build something on a free cell, paid for from the shed. Returns false,
+## and changes nothing, if the shed cannot pay or the cell is taken.
+func build(buildable_id: StringName, cell: Vector2i) -> bool:
+	var data: BuildableData = buildable_by_id(buildable_id)
+	if data == null or placed_at(cell) >= 0 or not BuildRules.pay(data.cost_materials, shed):
+		return false
+	placed.append({"id": String(buildable_id), "x": cell.x, "y": cell.y})
+	Events.buildable_placed.emit(buildable_id, cell)
+	return true
+
+
+## Moving is free.
+func move_built(from: Vector2i, to: Vector2i) -> bool:
+	var index: int = placed_at(from)
+	if index < 0 or placed_at(to) >= 0:
+		return false
+	placed[index].x = to.x
+	placed[index].y = to.y
+	return true
+
+
+## Take something away. Every material it cost goes back into the shed.
+func unbuild(cell: Vector2i) -> bool:
+	var index: int = placed_at(cell)
+	if index < 0:
+		return false
+	var data: BuildableData = buildable_by_id(StringName(placed[index].id))
+	if data:
+		BuildRules.refund(data.cost_materials, shed)
+	placed.remove_at(index)
+	return true
+
+
 func helper_on(helper: StringName) -> bool:
 	return helpers.get(helper, false)
 
@@ -153,6 +208,7 @@ func to_save() -> Dictionary:
 		"tokens": tokens,
 		"materials": stock,
 		"shed": stored,
+		"placed": placed,
 		"animals": animals,
 		"unlocks": unlocked,
 		"requests": requests,
@@ -180,6 +236,8 @@ func load_save(data: Dictionary) -> void:
 	var stored: Dictionary = data.get("shed", {})
 	for material: String in stored:
 		shed[StringName(material)] = int(stored[material])
+	for piece: Dictionary in data.get("placed", []):
+		placed.append({"id": String(piece.id), "x": int(piece.x), "y": int(piece.y)})
 	var saved_animals: Dictionary = data.get("animals", {})
 	for uid: String in saved_animals:
 		animals[uid] = saved_animals[uid]
@@ -210,6 +268,7 @@ func reset() -> void:
 	berries = 0
 	materials.clear()
 	shed.clear()
+	placed.clear()
 	animals.clear()
 	unlocks.clear()
 	requests.clear()

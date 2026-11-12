@@ -23,12 +23,25 @@ var origin: Vector2i
 var _biome: Biome
 ## Uid of the animal in each bed or waiting spot ("" = free).
 var _spots: Array[String] = []
+## Cells nothing may be built on: the spots people stand on to use things.
+var _reserved: Dictionary[Vector2i, bool] = {}
+## Reserved cells that must stay reachable on foot.
+var _keys: Array[Vector2i] = []
+var _pieces: Dictionary[Vector2i, BuiltPiece] = {}
+## Build mode's markings: where things can go, what is picked, a refusal.
+var _overlay: Node2D
+var _build_view: bool = false
+var _open_cells: Array[Vector2i] = []
+var _picked: Vector2i = Vector2i(-1, -1)
+var _refused: Vector2i = Vector2i(-1, -1)
+var _refused_time: float = 0.0
 
 
 ## Build the sanctuary into a map, with its top-left corner at a cell.
 func setup(biome: Biome, at: Vector2i) -> void:
 	_biome = biome
 	origin = at
+	add_to_group(&"sanctuary")
 	position = Vector2(at * Biome.CELL)
 	for y: int in range(cottage_rect.position.y, cottage_rect.end.y):
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
@@ -40,6 +53,10 @@ func setup(biome: Biome, at: Vector2i) -> void:
 		cottage_rect.end.y * Biome.CELL + 6.0
 	)
 	biome.entities.add_child(door)
+	var door_cell: Vector2i = Vector2i(cottage_rect.position.x + cottage_rect.size.x / 2, cottage_rect.end.y)
+	for dx: int in [-1, 0]:
+		_reserved[door_cell + Vector2i(dx, 0)] = true
+	_keys.append(door_cell)
 	# Fast travel, the board of wishes, and the post.
 	var meadow_sign: Signpost = Signpost.new()
 	meadow_sign.destination = &"meadow"
@@ -50,6 +67,14 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_stand(NoticeBoard.new(), board_cell)
 	_stand(Mailbox.new(), mailbox_cell)
 	_stand(SupplyShed.new(), shed_cell)
+	for cell: Vector2i in bed_cells + overflow_cells:
+		_reserved[cell] = true
+	_overlay = Node2D.new()
+	_overlay.z_index = 20
+	_overlay.draw.connect(_draw_overlay)
+	add_child(_overlay)
+	for piece: Dictionary in GameState.placed:
+		_add_piece(StringName(piece.id), Vector2i(int(piece.x), int(piece.y)))
 	# Everyone is home: nobody is left sitting in the wagon.
 	GameState.travelling.clear()
 	_spots.resize(bed_cells.size() + overflow_cells.size())
@@ -95,8 +120,188 @@ func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade:
 		_spots[index] = ""
 
 
-## Put a prop on a cell and block that cell for walking.
+# --- Building ---------------------------------------------------------------
+
+
+func cell_at(world_pos: Vector2) -> Vector2i:
+	return _biome.world_to_cell(world_pos) - origin
+
+
+## Switch build mode's markings on or off.
+func set_build_view(on: bool) -> void:
+	_build_view = on
+	_picked = Vector2i(-1, -1)
+	_refresh_open_cells()
+
+
+## Mark the built thing that is picked up, or none with (-1, -1).
+func pick(cell: Vector2i) -> void:
+	_picked = cell
+	_overlay.queue_redraw()
+
+
+func has_piece(cell: Vector2i) -> bool:
+	return _pieces.has(cell)
+
+
+## Whether something could be built on a cell: sanctuary grass with nothing
+## on it, away from the pen and from the spots people stand on.
+func can_build_at(cell: Vector2i) -> bool:
+	if not Rect2i(Vector2i.ZERO, size_cells).has_point(cell):
+		return false
+	if _reserved.has(cell) or _pieces.has(cell) or pen_rect.grow(1).has_point(cell):
+		return false
+	var at: Vector2i = origin + cell
+	if not _biome.is_walkable(at):
+		return false
+	var island: Island = _biome as Island
+	if island and island.terrain_at(at) != Island.Terrain.HOME:
+		return false
+	if _biome.world_to_cell(_biome.player.position) == at:
+		return false
+	return _biome.wagon == null or _biome.world_to_cell(_biome.wagon.position) != at
+
+
+## Build something on a cell. Returns "ok", "no" (not a free spot), "poor"
+## (the shed cannot pay) or "walled" (it would cut off somewhere needed).
+func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
+	var data: BuildableData = GameState.buildable_by_id(buildable_id)
+	var result: StringName = &"ok"
+	if data == null or not can_build_at(cell):
+		result = &"no"
+	elif not BuildRules.can_afford(data.cost_materials, GameState.shed):
+		result = &"poor"
+	elif data.blocks and not _stays_open(cell):
+		result = &"walled"
+	if result != &"ok":
+		_refuse(cell)
+		return result
+	GameState.build(buildable_id, cell)
+	_add_piece(buildable_id, cell)
+	_refresh_open_cells()
+	return result
+
+
+## Move something already built to a free cell, at no cost.
+func try_move(from: Vector2i, to: Vector2i) -> StringName:
+	var piece: BuiltPiece = _pieces.get(from)
+	if piece == null or not can_build_at(to):
+		_refuse(to)
+		return &"no"
+	var id: StringName = piece.data.id
+	_remove_piece(from)
+	if piece.data.blocks and not _stays_open(to):
+		_add_piece(id, from)
+		_refuse(to)
+		return &"walled"
+	GameState.move_built(from, to)
+	_add_piece(id, to)
+	_refresh_open_cells()
+	return &"ok"
+
+
+## Take something away; its materials go back into the shed.
+func remove_built(cell: Vector2i) -> void:
+	if not _pieces.has(cell):
+		return
+	GameState.unbuild(cell)
+	_remove_piece(cell)
+	_refresh_open_cells()
+
+
+func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
+	var data: BuildableData = GameState.buildable_by_id(buildable_id)
+	if data == null:
+		return
+	var piece: BuiltPiece = BuiltPiece.new()
+	piece.data = data
+	_pieces[cell] = piece
+	if data.blocks:
+		# Stands up, so it sorts with everyone walking round it.
+		_biome.grid.set_point_solid(origin + cell, true)
+		piece.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)
+		_biome.entities.add_child(piece)
+	else:
+		# Lies flat on the ground, under everything.
+		piece.position = (Vector2(cell) + Vector2(0.5, 0.5)) * Biome.CELL
+		add_child(piece)
+		move_child(piece, 0)
+
+
+func _remove_piece(cell: Vector2i) -> void:
+	var piece: BuiltPiece = _pieces[cell]
+	_pieces.erase(cell)
+	if piece.data.blocks:
+		_biome.grid.set_point_solid(origin + cell, false)
+	piece.queue_free()
+
+
+## Whether every spot that matters can still be walked to with a cell blocked.
+func _stays_open(cell: Vector2i) -> bool:
+	var grid: AStarGrid2D = _biome.grid
+	var from: Vector2i = _biome.world_to_cell(_biome.player.position)
+	grid.set_point_solid(origin + cell, true)
+	var open: bool = true
+	for key: Vector2i in _keys:
+		if origin + key != from and grid.get_id_path(from, origin + key).is_empty():
+			open = false
+			break
+	grid.set_point_solid(origin + cell, false)
+	return open
+
+
+func _refuse(cell: Vector2i) -> void:
+	_refused = cell
+	_refused_time = 0.45
+
+
+func _refresh_open_cells() -> void:
+	_open_cells.clear()
+	if _build_view:
+		for y: int in size_cells.y:
+			for x: int in size_cells.x:
+				if can_build_at(Vector2i(x, y)):
+					_open_cells.append(Vector2i(x, y))
+	_overlay.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _refused_time > 0.0:
+		_refused_time -= delta
+		_overlay.queue_redraw()
+
+
+func _draw_overlay() -> void:
+	if not _build_view:
+		return
+	var cell_size: float = Biome.CELL
+	var spot: StyleBoxFlat = StyleBoxFlat.new()
+	spot.bg_color = Color(1, 1, 1, 0.22)
+	spot.border_color = Color(1, 1, 1, 0.6)
+	spot.set_border_width_all(2)
+	spot.set_corner_radius_all(12)
+	for cell: Vector2i in _open_cells:
+		_overlay.draw_style_box(spot, Rect2(Vector2(cell) * cell_size + Vector2(4, 4), Vector2(cell_size - 8, cell_size - 8)))
+	if _pieces.has(_picked):
+		var ring: StyleBoxFlat = StyleBoxFlat.new()
+		ring.bg_color = Color(1, 0.82, 0.25, 0.25)
+		ring.border_color = Color("ffd23f")
+		ring.set_border_width_all(5)
+		ring.set_corner_radius_all(12)
+		_overlay.draw_style_box(ring, Rect2(Vector2(_picked) * cell_size, Vector2(cell_size, cell_size)))
+	if _refused_time > 0.0:
+		_overlay.draw_rect(
+			Rect2(Vector2(_refused) * cell_size + Vector2(4, 4), Vector2(cell_size - 8, cell_size - 8)),
+			Color(0.91, 0.34, 0.31, 0.6 * _refused_time / 0.45)
+		)
+
+
+## Put a prop on a cell and block that cell for walking. The cell below it,
+## where people stand to use it, is kept clear and reachable.
 func _stand(prop: Node2D, cell: Vector2i) -> void:
+	for beside: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		_reserved[cell + beside] = true
+	_keys.append(cell + Vector2i.DOWN)
 	_biome.grid.set_point_solid(origin + cell, true)
 	prop.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)
 	_biome.entities.add_child(prop)
