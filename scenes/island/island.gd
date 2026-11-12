@@ -194,6 +194,7 @@ var _tree_spots: Array[Vector2] = []
 
 
 func _build(rng: RandomNumberGenerator) -> void:
+	add_to_group(&"island")
 	_make_terrain()
 	_lay_ground()
 	# The sanctuary and town draw over the ground and under everything else.
@@ -246,6 +247,7 @@ func _on_land_bought() -> void:
 				_terrain[cell.y * size_cells.x + cell.x] = Terrain.HOME
 	for piece: Node2D in _ground_pieces:
 		piece.queue_redraw()
+	_land_cache.erase("picture")
 	sanctuary.land_changed()
 
 
@@ -253,6 +255,19 @@ func terrain_at(cell: Vector2i) -> Terrain:
 	if not grid.is_in_boundsv(cell):
 		return Terrain.SEA
 	return _terrain[cell.y * size_cells.x + cell.x] as Terrain
+
+
+## A picture of the whole island, one pixel a cell, for the mini-map. Kept
+## with the lie of the land until the land changes.
+func map_image() -> Image:
+	if not _land_cache.has("picture"):
+		var picture: Image = Image.create(size_cells.x, size_cells.y, false, Image.FORMAT_RGBA8)
+		for index: int in _terrain.size():
+			var kind: int = _terrain[index]
+			if kind != Terrain.SEA:
+				picture.set_pixel(index % size_cells.x, index / size_cells.x, COLOURS[kind][0])
+		_land_cache["picture"] = picture
+	return _land_cache.picture
 
 
 ## Which kind of place a cell is.

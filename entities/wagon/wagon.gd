@@ -12,8 +12,9 @@ extends Interactable
 @export var drive_speed: float = 430.0
 ## Speed with a flat battery.
 @export var limp_speed: float = 120.0
-## How far a full battery goes, in cells.
-@export var range_cells: float = 170.0
+## How far a full battery goes, in cells: from one end of the island to the
+## other (about 280) and most of the way back.
+@export var range_cells: float = 520.0
 ## Seconds of standing still to charge from empty to full.
 @export var recharge_seconds: float = 90.0
 

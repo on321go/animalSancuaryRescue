@@ -7,7 +7,7 @@ Not part of the game. Godot ignores this folder (`.gdignore`), so nothing here i
 Scripts that play the game by themselves to test it: they load `scenes/main.tscn`, send taps, and print `FAILS n`.
 `drive_*.gd` each cover one feature; `measure*.gd` time the island rebuild and check the terrain cache.
 `drive_island.gd` checks the long home island: sections, rivers and crossings, that every part can be walked to,
-the signs, and a walk from end to end. `map_picture.gd` saves a picture of the whole island's terrain to
+the signs, and a walk from end to end. `drive_minimap.gd` checks the mini-map and how far the wagon's battery goes. `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
 Run one from the project folder (Linux, headless display):
