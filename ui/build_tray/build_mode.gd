@@ -29,7 +29,15 @@ var _piece: Vector2i = Vector2i(-1, -1)
 var _assigning: String = ""
 ## The picked-up pen's place in GameState.pens, or -1.
 var _pen: int = -1
-var _scroll: ScrollContainer
+## The window the tray is seen through; the tray slides sideways inside it
+## under a finger.
+var _strip: Control
+var _edges: Control
+var _tray_offset: float = 0.0
+var _tray_press: float = 0.0
+var _tray_pressing: bool = false
+## True once a press on the tray has become a swipe, so it picks nothing.
+var _tray_swiped: bool = false
 var _press: Vector2 = Vector2.ZERO
 var _pressing: bool = false
 var _dragged: bool = false
@@ -63,24 +71,30 @@ func _ready() -> void:
 	_stock.offset_bottom = 74
 	_stock.draw.connect(_draw_stock)
 	add_child(_stock)
-	# The tray sits between the bag and the corner buttons, and scrolls
-	# sideways when there are more plans than fit.
-	_scroll = ScrollContainer.new()
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.anchor_left = 0.0
-	_scroll.anchor_right = 1.0
-	_scroll.anchor_top = 1.0
-	_scroll.anchor_bottom = 1.0
-	_scroll.offset_left = 136.0
-	_scroll.offset_right = -262.0
-	_scroll.offset_top = -164.0
-	_scroll.offset_bottom = -10.0
-	add_child(_scroll)
+	# The tray sits between the bag and the corner buttons, and slides
+	# sideways under a finger when there are more plans than fit.
+	_strip = Control.new()
+	_strip.clip_contents = true
+	_strip.anchor_left = 0.0
+	_strip.anchor_right = 1.0
+	_strip.anchor_top = 1.0
+	_strip.anchor_bottom = 1.0
+	_strip.offset_left = 136.0
+	_strip.offset_right = -262.0
+	_strip.offset_top = -156.0
+	_strip.offset_bottom = -12.0
+	_strip.gui_input.connect(_on_tray_input)
+	add_child(_strip)
 	_tray = HBoxContainer.new()
 	_tray.add_theme_constant_override(&"separation", 12)
-	_tray.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_tray)
+	_tray.position.y = 6.0
+	_tray.mouse_filter = Control.MOUSE_FILTER_PASS
+	_strip.add_child(_tray)
+	_edges = Control.new()
+	_edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_edges.draw.connect(_draw_tray_edges)
+	_strip.add_child(_edges)
 	_hint = Control.new()
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -170,6 +184,7 @@ func _process(_delta: float) -> void:
 			close()
 			return
 		_stock.queue_redraw()
+		_place_tray()
 		return
 	var sanctuary: Sanctuary = _sanctuary()
 	var player: Player = _player()
@@ -185,7 +200,7 @@ func _process(_delta: float) -> void:
 func _show_parts() -> void:
 	_catcher.visible = active
 	_stock.visible = active and _assigning == ""
-	_scroll.visible = active and _assigning == ""
+	_strip.visible = active and _assigning == ""
 	_hint.visible = active and (_assigning != "" or _items.is_empty())
 	_hint.queue_redraw()
 	_done.visible = active
@@ -203,9 +218,63 @@ func _fill_tray() -> void:
 	for buildable_id: StringName in GameState.owned_buildables():
 		var button: BuildItemButton = BuildItemButton.new()
 		button.data = GameState.buildable_by_id(buildable_id)
-		button.pressed.connect(_pick_item.bind(buildable_id))
+		button.pressed.connect(_on_item_pressed.bind(buildable_id))
 		_tray.add_child(button)
 		_items.append(button)
+	_tray_offset = 0.0
+	# Shrink back to fit, or a tray that once held more stays that wide.
+	_tray.reset_size()
+
+
+## A tap on a tray button picks it; the end of a swipe does not.
+func _on_item_pressed(buildable_id: StringName) -> void:
+	if not _tray_swiped:
+		_pick_item(buildable_id)
+
+
+## Presses on the tray reach here from its buttons too. One that travels
+## sideways becomes a swipe and slides the tray.
+func _on_tray_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click and click.button_index == MOUSE_BUTTON_LEFT:
+		_tray_pressing = click.pressed
+		if click.pressed:
+			_tray_press = click.global_position.x
+			_tray_swiped = false
+		return
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion and _tray_pressing:
+		if absf(motion.global_position.x - _tray_press) > DRAG_SLOP:
+			_tray_swiped = true
+		if _tray_swiped:
+			_tray_offset -= motion.relative.x
+			_place_tray()
+
+
+## How far the tray can slide: 0 when it all fits.
+func _tray_slack() -> float:
+	return maxf(0.0, _tray.size.x - _strip.size.x)
+
+
+## Put the tray where its offset says: centred when it fits, else slid.
+func _place_tray() -> void:
+	_tray_offset = clampf(_tray_offset, 0.0, _tray_slack())
+	_tray.position.x = (_strip.size.x - _tray.size.x) / 2.0 if _tray_slack() == 0.0 else -_tray_offset
+	_edges.queue_redraw()
+
+
+## An arrow at each end where more of the tray is out of sight.
+func _draw_tray_edges() -> void:
+	var mid: float = _strip.size.y / 2.0
+	for side: int in [-1, 1]:
+		if (side < 0 and _tray_offset <= 1.0) or (side > 0 and _tray_offset >= _tray_slack() - 1.0):
+			continue
+		var x: float = 22.0 if side < 0 else _strip.size.x - 22.0
+		_edges.draw_circle(Vector2(x, mid), 20.0, Color(0.35, 0.29, 0.26, 0.85))
+		_edges.draw_polyline(
+			PackedVector2Array([Vector2(x - 4 * side, mid - 9), Vector2(x + 5 * side, mid), Vector2(x - 4 * side, mid + 9)]),
+			Color.WHITE, 4.0, true
+		)
 
 
 ## The thing picked when nothing else is: the first plan owned, or none.
