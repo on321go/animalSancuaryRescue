@@ -86,6 +86,8 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_overlay.z_index = 20
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	# The cottage window is lit at night.
+	add_child(Glow.make(Vector2(cottage_rect.position * Biome.CELL) + Vector2(54, 113), 210.0))
 	_place_land_sign()
 	for pen: Dictionary in GameState.pens:
 		_add_pen_node(pen)
@@ -530,6 +532,8 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 		_biome.grid.set_point_solid(origin + cell, true)
 	if data.id == &"duck_pond":
 		piece.add_to_group(&"duck_pond")
+	if data.id == &"lantern":
+		piece.add_child(Glow.make(Vector2(0, -54), 190.0))
 	if data.blocks and not data.flat:
 		# Stands up, so it sorts with everyone walking round it.
 		piece.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)

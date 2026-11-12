@@ -36,6 +36,13 @@ func setup(biome: Biome) -> void:
 		var person: Adopter = Adopter.new()
 		person.setup(adopter, biome.cell_to_world(spot) + Vector2(0, Biome.CELL * 0.3))
 		biome.entities.add_child(person)
+		# Someone lives here, so there is a light on at night. The lighthouse
+		# lamp reaches much further than a window.
+		var house: Vector2 = Vector2(house_cells[i] * Biome.CELL)
+		if adopter.id == &"keeper":
+			add_child(Glow.make(house + Vector2(house_size.x * Biome.CELL / 2.0, -63), 520.0, 1.2))
+		else:
+			add_child(Glow.make(house + Vector2(54, 113), 210.0))
 	for lot: Vector2i in empty_lots:
 		_block_house(lot)
 	_stand(NoticeBoard.new(), board_cell)
@@ -43,6 +50,7 @@ func setup(biome: Biome) -> void:
 	home_sign.destination = &"home"
 	_stand(home_sign, home_sign_cell)
 	_stand(PlanShop.new(), shop_cell)
+	add_child(Glow.make(Vector2(shop_cell * Biome.CELL) + Vector2(32, -10), 170.0))
 	for record: Dictionary in GameState.animals_with_status(&"adopted"):
 		_add_yard_pet(record)
 	Events.adoption_completed.connect(_on_adoption_completed)

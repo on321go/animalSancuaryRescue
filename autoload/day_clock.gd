@@ -1,19 +1,25 @@
 extends Node
 ## The shape of a day. Tracks how long today has been going, turns the light
-## golden and then to dusk as a cue to wind down, and ends the day when the
-## player sleeps. Nothing is ever forced: the day lasts until the player
+## golden, then to dusk, then to night, and ends the day when the player
+## sleeps. Nothing is ever forced: the day lasts until the player
 ## chooses to go to bed.
 
 ## Seconds into the day when the light starts to turn golden, and when dusk
 ## (and the fireflies) arrive. Design Bible: about 8 and 12 minutes.
 const GOLDEN_AT: float = 480.0
 const DUSK_AT: float = 720.0
+## Seconds into the day when dusk starts turning to night.
+const NIGHT_AT: float = 840.0
 ## How long each change of light takes to fade in.
 const FADE_SECONDS: float = 60.0
 
 const DAYLIGHT: Color = Color(1, 1, 1)
 const GOLDEN: Color = Color(1.0, 0.93, 0.8)
 const DUSK: Color = Color(0.76, 0.77, 0.96)
+## Dark, but everything can still be made out.
+const NIGHT: Color = Color(0.34, 0.38, 0.62)
+## How far the lights have come up by the end of dusk, before night proper.
+const DUSK_DARKNESS: float = 0.4
 
 ## Seconds of play since this morning.
 var day_seconds: float = 0.0
@@ -55,8 +61,24 @@ func is_dusk() -> bool:
 	return day_seconds >= DUSK_AT
 
 
+func is_night() -> bool:
+	return day_seconds >= NIGHT_AT
+
+
+## How dark it is, from 0 in daylight to 1 at full night. Lights that come
+## on by themselves follow this.
+func darkness() -> float:
+	if day_seconds >= NIGHT_AT:
+		return lerpf(DUSK_DARKNESS, 1.0, clampf((day_seconds - NIGHT_AT) / FADE_SECONDS, 0.0, 1.0))
+	if day_seconds >= DUSK_AT:
+		return DUSK_DARKNESS * clampf((day_seconds - DUSK_AT) / FADE_SECONDS, 0.0, 1.0)
+	return 0.0
+
+
 ## The tint for the world right now.
 func light() -> Color:
+	if day_seconds >= NIGHT_AT:
+		return DUSK.lerp(NIGHT, clampf((day_seconds - NIGHT_AT) / FADE_SECONDS, 0.0, 1.0))
 	if day_seconds >= DUSK_AT:
 		return GOLDEN.lerp(DUSK, clampf((day_seconds - DUSK_AT) / FADE_SECONDS, 0.0, 1.0))
 	if day_seconds >= GOLDEN_AT:
