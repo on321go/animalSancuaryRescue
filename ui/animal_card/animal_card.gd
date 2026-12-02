@@ -7,7 +7,8 @@ extends Control
 ## also carries the ride button: tapping the animal only ever opens this card,
 ## and the button sends it to the wagon (or back out again at home). Beside
 ## it is the pal button, which keeps the animal as the player's own instead:
-## one tap asks "sure?", a second tap does it.
+## it asks "Adopt <name> yourself?" first, with a tick to confirm and a cross
+## to cancel.
 
 const PANEL_SIZE: Vector2 = Vector2(880, 560)
 ## Seconds between trust filling and the card opening, for the celebration.
@@ -17,9 +18,12 @@ var _panel: Control
 var _dice: BaseButton
 var _ok: BaseButton
 var _ride: BaseButton
-## Keep a ready animal as a pal. The first tap arms it, the second keeps.
+## Keep a ready animal as a pal: opens the question below.
 var _pal: BaseButton
-var _pal_armed: bool = false
+## "Adopt <name> yourself?" is showing, with only these two buttons.
+var _asking: bool = false
+var _yes: BaseButton
+var _no: BaseButton
 ## For an animal living at the sanctuary: choose which bed it sleeps in.
 var _bed: BaseButton
 ## The animal in the world this card is about, if it lives at the sanctuary.
@@ -56,6 +60,10 @@ func _ready() -> void:
 	_ride.pressed.connect(_on_ride_pressed)
 	_pal = _button(Vector2(PANEL_SIZE.x - 400, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_pal)
 	_pal.pressed.connect(_on_pal_pressed)
+	_yes = _button(_ok.position, _ok.size, _draw_ok)
+	_yes.pressed.connect(_on_pal_confirmed)
+	_no = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(104, 104), _draw_cancel)
+	_no.pressed.connect(_set_asking.bind(false))
 	# Up under the dice, clear of the needs row along the bottom.
 	_bed = _button(Vector2(PANEL_SIZE.x - 144, 134), Vector2(112, 92), _draw_bed)
 	_bed.pressed.connect(_on_bed_pressed)
@@ -118,10 +126,7 @@ func _show_next() -> void:
 	_time = 0.0
 	_dice.visible = _new_friend
 	_resident = null if _new_friend else _find_resident(String(_who.get("uid", "")))
-	_ride.visible = _resident != null and String(_who.get("status", "")) == "ready"
-	_pal.visible = _ride.visible
-	_pal_armed = false
-	_bed.visible = _resident != null and not _resident.is_riding()
+	_set_asking(false)
 	_visual = _species.visual_scene.instantiate()
 	_visual.position = Vector2(232, 430)
 	_visual.scale = Vector2.ONE * _species.visual_scale * 4.4
@@ -164,13 +169,28 @@ func _pal_possible() -> bool:
 
 
 func _on_pal_pressed() -> void:
-	if not _pal_possible():
-		return
-	if not _pal_armed:
-		_pal_armed = true
-		return
-	if GameState.keep_as_pal(String(_who.get("uid", ""))):
+	if _pal_possible():
+		_set_asking(true)
+
+
+func _on_pal_confirmed() -> void:
+	if _pal_possible() and GameState.keep_as_pal(String(_who.get("uid", ""))):
 		_close()
+	else:
+		_set_asking(false)
+
+
+## Swap the card's buttons for the question's tick and cross, or back.
+func _set_asking(on: bool) -> void:
+	_asking = on
+	var at_home: bool = is_instance_valid(_resident)
+	var ready: bool = at_home and String(_who.get("status", "")) == "ready"
+	_ride.visible = ready and not on
+	_pal.visible = ready and not on
+	_bed.visible = at_home and not on and not _resident.is_riding()
+	_ok.visible = not on
+	_yes.visible = on
+	_no.visible = on
 
 
 ## Close the card and let the player tap the bed this animal should have.
@@ -200,6 +220,8 @@ func _process(delta: float) -> void:
 	_ok.queue_redraw()
 	_ride.queue_redraw()
 	_pal.queue_redraw()
+	_yes.queue_redraw()
+	_no.queue_redraw()
 	_bed.queue_redraw()
 
 
@@ -252,6 +274,15 @@ func _draw_panel() -> void:
 			_centred(font, TraitIcons.label(_who.traits[axis]), at + Vector2(0, 62), 20, soft)
 		else:
 			TraitIcons.draw_unknown(_panel, at, 1.25)
+	if _asking:
+		# The question takes the place of the healing row and the buttons.
+		var question: String = "Adopt %s yourself?" % String(_who.get("nickname", ""))
+		var font_size: int = 34
+		while font_size > 20 and font.get_string_size(question, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > 380.0:
+			font_size -= 2
+		_panel.draw_string(font, Vector2(left, 400), question, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+		_draw_pal_heart(_panel, Vector2(left + 34, 480), 1.0 + 0.06 * sin(_time * 6.0))
+		return
 	# Healing: one sun per care day, lit when done, then a heart for ready.
 	var days: int = _species.care_days
 	var done: int = int(_who.get("care_days_done", 0))
@@ -355,28 +386,22 @@ func _draw_ride(button: BaseButton) -> void:
 
 
 ## The pal button: a heart with a paw print, and a dot for each spot in the
-## pal space (filled when taken). Armed, it turns pink with a tick: tap again
-## to keep. Greyed when the pal space is full or the animal is in the wagon.
+## pal space (filled when taken). Greyed when the pal space is full or the
+## animal is in the wagon.
 func _draw_pal(button: BaseButton) -> void:
 	var possible: bool = _pal_possible()
 	var pressed_now: bool = possible and button.get_draw_mode() == BaseButton.DRAW_PRESSED
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color("ffe2a8") if pressed_now else (Color("ffd9e2") if _pal_armed else Color.WHITE)
-	style.border_color = Color("ff6f8f") if _pal_armed else Color("e2c98f")
-	style.set_border_width_all(5 if _pal_armed else 3)
+	style.bg_color = Color("ffe2a8") if pressed_now else Color.WHITE
+	style.border_color = Color("e2c98f")
+	style.set_border_width_all(3)
 	style.set_corner_radius_all(24)
 	style.shadow_color = Color(0, 0, 0, 0.14)
 	style.shadow_size = 4
 	style.shadow_offset = Vector2(0, 3)
 	button.draw_style_box(style, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
 	var c: Vector2 = button.size / 2.0 + (Vector2(0, 2) if pressed_now else Vector2.ZERO)
-	var beat: float = 1.0 + (0.08 * sin(_time * 7.0) if _pal_armed else 0.0)
-	_draw_pal_heart(button, c + Vector2(0, -12), beat)
-	if _pal_armed:
-		button.draw_circle(c + Vector2(34, 22), 15.0, Color("4fae5a"))
-		button.draw_polyline(
-			PackedVector2Array([c + Vector2(27, 22), c + Vector2(32, 28), c + Vector2(41, 16)]), Color.WHITE, 4.0, true
-		)
+	_draw_pal_heart(button, c + Vector2(0, -12), 1.0)
 	var taken: int = GameState.PAL_SPOTS - GameState.pal_spots_free()
 	for i: int in GameState.PAL_SPOTS:
 		var dot: Vector2 = c + Vector2((i - (GameState.PAL_SPOTS - 1) / 2.0) * 14.0, 32)
@@ -415,6 +440,18 @@ func _draw_ok(button: BaseButton) -> void:
 		PackedVector2Array([c + Vector2(-20, 0), c + Vector2(-5, 16), c + Vector2(22, -16)]),
 		Color.WHITE, 10.0, true
 	)
+
+
+## The cross that answers "no" to the pal question.
+func _draw_cancel(button: BaseButton) -> void:
+	var pressed_now: bool = button.get_draw_mode() == BaseButton.DRAW_PRESSED
+	var c: Vector2 = button.size / 2.0
+	button.draw_circle(c + Vector2(0, 4), 46.0, Color(0, 0, 0, 0.15))
+	if pressed_now:
+		c += Vector2(0, 3)
+	button.draw_circle(c, 46.0, Color("c9584f") if pressed_now else Color("e8574f"))
+	button.draw_line(c + Vector2(-17, -17), c + Vector2(17, 17), Color.WHITE, 10.0, true)
+	button.draw_line(c + Vector2(17, -17), c + Vector2(-17, 17), Color.WHITE, 10.0, true)
 
 
 func _centred(font: Font, text: String, at: Vector2, font_size: int, color: Color) -> void:

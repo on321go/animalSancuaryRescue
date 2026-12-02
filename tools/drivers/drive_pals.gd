@@ -1,6 +1,6 @@
 extends SceneTree
 ## Animal pals, slice 1: the "keep as a pal" button on a ready animal's card
-## (two taps), the pal space at the sanctuary and its three spots, and that
+## (it asks first, with a tick and a cross), the pal space at the sanctuary and its three spots, and that
 ## pals are saved. PHASE=1 keeps three pals and saves; PHASE=2 loads that
 ## save and sleeps a night.
 var out: String = OS.get_environment("SHOTS")
@@ -106,6 +106,8 @@ func phase_one() -> void:
 	var ride: Control = card.get(&"_ride")
 	var ok: Control = card.get(&"_ok")
 	var bed: Control = card.get(&"_bed")
+	var yes: Control = card.get(&"_yes")
+	var no: Control = card.get(&"_no")
 	# The pal space: on the sanctuary's own ground, walkable, never built on.
 	var island: Node2D = main.get_tree().get_first_node_in_group(&"island")
 	var r: Rect2i = sanc.get(&"pal_rect")
@@ -141,23 +143,27 @@ func phase_one() -> void:
 	var panel: Control = pal.get_parent()
 	check(pal.visible and ride.visible and apart and panel.get_global_rect().encloses(rects[0]), "a ready animal's card has the pal button and the ride button, clear of each other")
 	await shot("p1_card_ready")
-	# One tap arms it, and nothing has happened yet.
+	# The pal button asks first, and nothing has happened yet.
 	await click(center(pal))
 	await wait(0.2)
-	check(card.get(&"_pal_armed") and rec(uids[0]).status == "ready" and card.visible, "one tap asks 'sure?' and keeps nothing yet")
-	await shot("p2_card_armed")
+	check(card.get(&"_asking") and yes.visible and no.visible and not ok.visible and not pal.visible and not ride.visible and not bed.visible, "the pal button asks 'Adopt ... yourself?' with only a tick and a cross")
+	check(rec(uids[0]).status == "ready" and not yes.get_global_rect().intersects(no.get_global_rect()), "nothing is kept yet")
+	await shot("p2_card_asking")
+	await click(center(no))
+	await wait(0.2)
+	check(card.visible and not card.get(&"_asking") and pal.visible and ride.visible and ok.visible and bed.visible and rec(uids[0]).status == "ready" and with_status(&"pal").is_empty(), "the cross goes back to the card and keeps nothing")
 	await click(center(ok))
 	await wait(0.2)
-	check(rec(uids[0]).status == "ready" and with_status(&"pal").is_empty(), "closing the card instead keeps nothing")
 	await open_card(uids[0])
-	check(not card.get(&"_pal_armed"), "opened again, the button is back to one tap")
-	# Two taps keep it.
+	check(not card.get(&"_asking") and ok.visible, "opened again, the card is not asking")
+	# The tick keeps it.
 	var bed_cell: Vector2i = state.call(&"bed_of", rec(uids[0]))
 	var care: int = state.call(&"animals_in_care")
 	await click(center(pal))
-	await click(center(pal))
+	await wait(0.1)
+	await click(center(yes))
 	await wait(0.2)
-	check(rec(uids[0]).status == "pal" and int(rec(uids[0]).pal_spot) == 0 and not card.visible, "a second tap keeps it as a pal on the first spot and closes the card")
+	check(rec(uids[0]).status == "pal" and int(rec(uids[0]).pal_spot) == 0 and not card.visible, "the tick keeps it as a pal on the first spot and closes the card")
 	check(bed_cell.x >= 0 and state.call(&"sleeper_at", bed_cell) == "" and state.call(&"animals_in_care") == care - 1, "its bed is free and it no longer counts as in care")
 	check(in_group(&"resident", uids[0]) == null and in_group(&"pal", uids[0]) != null, "it is a pal in the world, not a resident")
 	await wait(6.5)
@@ -172,9 +178,8 @@ func phase_one() -> void:
 	check(rider.call(&"is_riding"), "the second animal is in the wagon")
 	await open_card(uids[1])
 	await click(center(pal))
-	await click(center(pal))
 	await wait(0.2)
-	check(card.visible and rec(uids[1]).status == "ready" and not state.call(&"keep_as_pal", uids[1]), "aboard the wagon the pal button is greyed and does nothing")
+	check(card.visible and not card.get(&"_asking") and rec(uids[1]).status == "ready" and not state.call(&"keep_as_pal", uids[1]), "aboard the wagon the pal button is greyed and does nothing")
 	await shot("p3_card_riding")
 	await click(center(ride))
 	await wait(5.0)
@@ -183,7 +188,8 @@ func phase_one() -> void:
 	for i: int in [1, 2]:
 		await open_card(uids[i])
 		await click(center(pal))
-		await click(center(pal))
+		await wait(0.1)
+		await click(center(yes))
 		await wait(0.2)
 		check(rec(uids[i]).status == "pal" and int(rec(uids[i]).pal_spot) == i, "animal %d is kept on spot %d" % [i + 1, i + 1])
 	await wait(6.5)
@@ -191,9 +197,8 @@ func phase_one() -> void:
 	check(state.call(&"pal_spots_free") == 0, "the pal space is full")
 	await open_card(uids[3])
 	await click(center(pal))
-	await click(center(pal))
 	await wait(0.2)
-	check(card.visible and rec(uids[3]).status == "ready" and not state.call(&"keep_as_pal", uids[3]), "with three pals the button is greyed and a fourth stays ready for a home")
+	check(card.visible and not card.get(&"_asking") and rec(uids[3]).status == "ready" and not state.call(&"keep_as_pal", uids[3]), "with three pals the button is greyed and a fourth stays ready for a home")
 	await shot("p4_card_full")
 	await click(center(ok))
 	await wait(0.2)
