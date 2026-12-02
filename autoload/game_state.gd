@@ -30,6 +30,8 @@ const STARTER_BEDS: Array[Vector2i] = [
 
 ## Waiting spots beside the first pen, for animals with no bed.
 const BASE_WAITING_CAPACITY: int = 4
+## How many pals the pal space at the sanctuary holds.
+const PAL_SPOTS: int = 3
 
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
@@ -628,6 +630,40 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 	return result
 
 
+## The animals the player has kept as their own, oldest first.
+func pals() -> Array[Dictionary]:
+	return animals_with_status(&"pal")
+
+
+func pal_spots_free() -> int:
+	return maxi(0, PAL_SPOTS - pals().size())
+
+
+## Keep a healed, ready animal as a pal instead of finding it a home. It
+## leaves care for good, so its bed is free again. False if it is not ready,
+## is out in the wagon, or the pal space is full.
+func keep_as_pal(animal_uid: String) -> bool:
+	if not animals.has(animal_uid):
+		return false
+	var record: Dictionary = animals[animal_uid]
+	if record.status != "ready" or travelling.has(animal_uid) or pal_spots_free() <= 0:
+		return false
+	var taken: Array[int] = []
+	for pal: Dictionary in pals():
+		taken.append(int(pal.get("pal_spot", -1)))
+	var spot: int = 0
+	while spot in taken:
+		spot += 1
+	record.status = "pal"
+	record.pal_spot = spot
+	record.pal_since_day = day
+	record.erase("bed")
+	# Its own family knows it through and through, as an adopter would.
+	record.revealed = Matchmaking.AXES.duplicate()
+	Events.pal_kept.emit(animal_uid)
+	return true
+
+
 ## Give a visual the look of one particular animal.
 func dress(visual: Node, record: Dictionary) -> void:
 	if record.has("coat") and visual.has_method(&"set_coat"):
@@ -649,7 +685,7 @@ func can_explore() -> StringName:
 	return &"ok" if room_left() > 0 else &"full"
 
 
-## Records with a status (wild, healing, ready, adopted, forever), oldest first.
+## Records with a status (wild, healing, ready, adopted, pal), oldest first.
 func animals_with_status(status: StringName) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for uid: String in animals:

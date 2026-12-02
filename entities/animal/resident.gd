@@ -128,6 +128,11 @@ func can_hop_in() -> bool:
 	return wagon != null and wagon.is_parked() and wagon.has_free_seat()
 
 
+## Ready for a home, at home and not in the wagon: could be kept as a pal.
+func can_become_pal() -> bool:
+	return not _busy and not _riding and record.status == "ready"
+
+
 ## Only gets out at home; anywhere else it stays put for the ride.
 func can_hop_out() -> bool:
 	return _riding and not _busy and global_position.distance_to(_home) < Biome.CELL * 14.0

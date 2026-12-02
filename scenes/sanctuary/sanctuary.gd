@@ -15,6 +15,9 @@ extends Node2D
 @export var board_cell: Vector2i = Vector2i(10, 4)
 @export var mailbox_cell: Vector2i = Vector2i(16, 4)
 @export var shed_cell: Vector2i = Vector2i(12, 8)
+## The pal space: where the animals the player keeps as pals live. Across
+## the road from the cottage. Nothing can be built on it.
+@export var pal_rect: Rect2i = Rect2i(15, 13, 5, 2)
 
 ## Top-left cell of the sanctuary on the map.
 var origin: Vector2i
@@ -82,6 +85,10 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_stand(SupplyShed.new(), shed_cell)
 	for cell: Vector2i in overflow_cells:
 		_reserved[cell] = true
+	for y: int in range(pal_rect.position.y, pal_rect.end.y):
+		for x: int in range(pal_rect.position.x, pal_rect.end.x):
+			_reserved[Vector2i(x, y)] = true
+	_keys.append(pal_rect.position + pal_rect.size / 2)
 	_overlay = Node2D.new()
 	_overlay.z_index = 20
 	_overlay.draw.connect(_draw_overlay)
@@ -105,9 +112,12 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	for record: Dictionary in GameState.animals.values():
 		if record.status == "healing" or record.status == "ready":
 			_add_resident(record)
+	for record: Dictionary in GameState.pals():
+		_add_pal(record)
 	# Everyone is home: nobody is left sitting in the wagon.
 	GameState.travelling.clear()
 	Events.adoption_completed.connect(_on_adoption_completed)
+	Events.pal_kept.connect(_on_pal_kept)
 
 
 ## One rectangle round all the land the sanctuary owns.
@@ -270,6 +280,36 @@ func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade:
 	var index: int = _spots.find(animal_uid)
 	if index >= 0:
 		_spots[index] = ""
+
+
+# --- Pals -------------------------------------------------------------------
+
+
+## Where a pal spot's cushion is, in the sanctuary's own pixels.
+func _pal_spot(spot: int) -> Vector2:
+	var along: float = (spot % GameState.PAL_SPOTS + 0.5) / GameState.PAL_SPOTS
+	return (Vector2(pal_rect.position) + Vector2(pal_rect.size.x * along, pal_rect.size.y * 0.5)) * Biome.CELL
+
+
+func _add_pal(record: Dictionary) -> Pal:
+	var pal: Pal = Pal.new()
+	var roam: Rect2 = Rect2(position + Vector2(pal_rect.position * Biome.CELL), pal_rect.size * Biome.CELL)
+	pal.setup(record, position + _pal_spot(int(record.get("pal_spot", 0))) + Vector2(0, 10), roam)
+	_biome.entities.add_child(pal)
+	return pal
+
+
+## A ready animal was kept: it gives up its place in care and hops over to
+## the pal space.
+func _on_pal_kept(animal_uid: String) -> void:
+	var index: int = _spots.find(animal_uid)
+	if index >= 0:
+		_spots[index] = ""
+	var pal: Pal = _add_pal(GameState.animals[animal_uid])
+	var resident: Resident = _resident_of(animal_uid)
+	if resident:
+		pal.arrive_from(resident.position)
+		resident.queue_free()
 
 
 # --- Building ---------------------------------------------------------------
@@ -682,9 +722,34 @@ func _draw_hedge() -> void:
 					draw_circle(mid + along * step, 9.0, light)
 
 
+## The pal space: a rug with a cushion for each pal, and a little flag.
+func _draw_pal_space() -> void:
+	var rug: Rect2 = Rect2(Vector2(pal_rect.position * Biome.CELL), Vector2(pal_rect.size * Biome.CELL)).grow(-6.0)
+	var cloth: StyleBoxFlat = StyleBoxFlat.new()
+	cloth.bg_color = Color("f6e3b8")
+	cloth.border_color = Color("e9a9b6")
+	cloth.set_border_width_all(6)
+	cloth.set_corner_radius_all(26)
+	draw_style_box(cloth, rug)
+	for spot: int in GameState.PAL_SPOTS:
+		var at: Vector2 = _pal_spot(spot) + Vector2(0, 12)
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.55))
+		draw_circle(Vector2(0, 5), 30.0, Color(0, 0, 0, 0.1))
+		draw_circle(Vector2.ZERO, 30.0, Color("f29bb0"))
+		draw_circle(Vector2.ZERO, 20.0, Color("f7b9c8"))
+		draw_set_transform(Vector2.ZERO)
+	var post: Vector2 = rug.position + Vector2(18, 20)
+	draw_line(post, post + Vector2(0, -52), Color("8a5a34"), 5.0)
+	draw_colored_polygon(
+		PackedVector2Array([post + Vector2(2, -52), post + Vector2(40, -40), post + Vector2(2, -28)]), Color("fffaf0")
+	)
+	Emote.draw_heart(self, post + Vector2(14, -43), 13.0, Color("ff6f8f"))
+
+
 func _draw() -> void:
 	var cell_size: float = Biome.CELL
 	_draw_hedge()
+	_draw_pal_space()
 	# The player's cottage.
 	var house: Rect2 = Rect2(cottage_rect.position * cell_size, cottage_rect.size * cell_size)
 	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 78)), Color("f3d9a4"))
