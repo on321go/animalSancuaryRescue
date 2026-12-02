@@ -8,7 +8,8 @@ extends Interactable
 ## is standing still. A flat battery never strands the player: the wagon
 ## just crawls until it has had some sun.
 
-@export var capacity: int = 2
+## How many animals ride at once.
+@export var capacity: int = 3
 @export var drive_speed: float = 430.0
 ## Speed with a flat battery.
 @export var limp_speed: float = 120.0
@@ -70,7 +71,8 @@ func seat(node: Node2D, hop: bool = true) -> bool:
 	add_child(node)
 	move_child(_front, -1)
 	node.global_position = from
-	var place: Vector2 = Vector2(14.0 - 26.0 * index, -24)
+	# Spread along the cab, the first rider at the front.
+	var place: Vector2 = Vector2(lerpf(22.0, -22.0, index / maxf(1.0, capacity - 1.0)), -24)
 	if not hop:
 		node.position = place
 		return true
