@@ -294,7 +294,7 @@ func _pal_spot(spot: int) -> Vector2:
 func _add_pal(record: Dictionary) -> Pal:
 	var pal: Pal = Pal.new()
 	var roam: Rect2 = Rect2(position + Vector2(pal_rect.position * Biome.CELL), pal_rect.size * Biome.CELL)
-	pal.setup(record, position + _pal_spot(int(record.get("pal_spot", 0))) + Vector2(0, 10), roam)
+	pal.setup(record, _biome, position + _pal_spot(int(record.get("pal_spot", 0))) + Vector2(0, 10), roam)
 	_biome.entities.add_child(pal)
 	return pal
 

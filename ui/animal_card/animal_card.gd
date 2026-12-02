@@ -8,7 +8,8 @@ extends Control
 ## and the button sends it to the wagon (or back out again at home). Beside
 ## it is the pal button, which keeps the animal as the player's own instead:
 ## it asks "Adopt <name> yourself?" first, with a tick to confirm and a cross
-## to cancel.
+## to cancel. A pal's own card has the come-along button: it sends the pal
+## out with the player, or back home.
 
 const PANEL_SIZE: Vector2 = Vector2(880, 560)
 ## Seconds between trust filling and the card opening, for the celebration.
@@ -24,6 +25,10 @@ var _pal: BaseButton
 var _asking: bool = false
 var _yes: BaseButton
 var _no: BaseButton
+## On a pal's card: come along on outings, or stay home.
+var _along: BaseButton
+## The pal in the world this card is about, if it is one.
+var _pal_node: Pal
 ## For an animal living at the sanctuary: choose which bed it sleeps in.
 var _bed: BaseButton
 ## The animal in the world this card is about, if it lives at the sanctuary.
@@ -60,6 +65,8 @@ func _ready() -> void:
 	_ride.pressed.connect(_on_ride_pressed)
 	_pal = _button(Vector2(PANEL_SIZE.x - 400, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_pal)
 	_pal.pressed.connect(_on_pal_pressed)
+	_along = _button(_ride.position, _ride.size, _draw_along)
+	_along.pressed.connect(_on_along_pressed)
 	_yes = _button(_ok.position, _ok.size, _draw_ok)
 	_yes.pressed.connect(_on_pal_confirmed)
 	_no = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(104, 104), _draw_cancel)
@@ -126,6 +133,11 @@ func _show_next() -> void:
 	_time = 0.0
 	_dice.visible = _new_friend
 	_resident = null if _new_friend else _find_resident(String(_who.get("uid", "")))
+	_pal_node = null
+	if String(_who.get("status", "")) == "pal":
+		for node: Node in get_tree().get_nodes_in_group(&"pal"):
+			if (node as Pal).record.uid == _who.uid and not node.is_queued_for_deletion():
+				_pal_node = node as Pal
 	_set_asking(false)
 	_visual = _species.visual_scene.instantiate()
 	_visual.position = Vector2(232, 430)
@@ -180,6 +192,17 @@ func _on_pal_confirmed() -> void:
 		_set_asking(false)
 
 
+func _along_possible() -> bool:
+	return is_instance_valid(_pal_node) and (_pal_node.is_along() or GameState.pals_along() < GameState.PALS_ALONG_MAX)
+
+
+func _on_along_pressed() -> void:
+	if not _along_possible():
+		return
+	_pal_node.set_along(not _pal_node.is_along())
+	_close()
+
+
 ## Swap the card's buttons for the question's tick and cross, or back.
 func _set_asking(on: bool) -> void:
 	_asking = on
@@ -188,6 +211,7 @@ func _set_asking(on: bool) -> void:
 	_ride.visible = ready and not on
 	_pal.visible = ready and not on
 	_bed.visible = at_home and not on and not _resident.is_riding()
+	_along.visible = is_instance_valid(_pal_node) and not on
 	_ok.visible = not on
 	_yes.visible = on
 	_no.visible = on
@@ -220,6 +244,7 @@ func _process(delta: float) -> void:
 	_ok.queue_redraw()
 	_ride.queue_redraw()
 	_pal.queue_redraw()
+	_along.queue_redraw()
 	_yes.queue_redraw()
 	_no.queue_redraw()
 	_bed.queue_redraw()
@@ -406,6 +431,45 @@ func _draw_pal(button: BaseButton) -> void:
 	for i: int in GameState.PAL_SPOTS:
 		var dot: Vector2 = c + Vector2((i - (GameState.PAL_SPOTS - 1) / 2.0) * 14.0, 32)
 		button.draw_circle(dot, 5.0, Color("ff6f8f") if i < taken else Color("e6ddc9"))
+	if not possible:
+		var veil: StyleBoxFlat = StyleBoxFlat.new()
+		veil.bg_color = Color(1.0, 0.98, 0.94, 0.72)
+		veil.set_corner_radius_all(24)
+		button.draw_style_box(veil, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+
+
+## The come-along button on a pal's card: an arrow to a little walker with
+## paw prints behind, or an arrow to a house when it is already along.
+func _draw_along(button: BaseButton) -> void:
+	if not is_instance_valid(_pal_node):
+		return
+	var possible: bool = _along_possible()
+	var pressed_now: bool = possible and button.get_draw_mode() == BaseButton.DRAW_PRESSED
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("ffe2a8") if pressed_now else Color.WHITE
+	style.border_color = Color("e2c98f")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(24)
+	style.shadow_color = Color(0, 0, 0, 0.14)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 3)
+	button.draw_style_box(style, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+	var c: Vector2 = button.size / 2.0 + (Vector2(0, 2) if pressed_now else Vector2.ZERO)
+	if _pal_node.is_along():
+		_draw_arrow(button, c + Vector2(-34, 4), c + Vector2(-8, 4))
+		IconButton.draw_house(button, c + Vector2(20, 10), 0.6)
+	else:
+		# The walker, with two paw prints following.
+		var walker: Vector2 = c + Vector2(22, 0)
+		button.draw_circle(walker + Vector2(0, -20), 10.0, Color("f6d3b4"))
+		button.draw_rect(Rect2(walker + Vector2(-9, -9), Vector2(18, 24)), Color("e8574f"))
+		button.draw_line(walker + Vector2(-5, 15), walker + Vector2(-8, 26), Color("5a4a42"), 4.0)
+		button.draw_line(walker + Vector2(5, 15), walker + Vector2(9, 26), Color("5a4a42"), 4.0)
+		for print: Vector2 in [Vector2(-34, 16), Vector2(-12, 22)]:
+			button.draw_circle(c + print, 5.0, Color("ff6f8f"))
+			for toe: Vector2 in [Vector2(-6, -6), Vector2(0, -9), Vector2(6, -6)]:
+				button.draw_circle(c + print + toe, 2.4, Color("ff6f8f"))
+		_draw_arrow(button, c + Vector2(-40, -24), c + Vector2(-14, -12))
 	if not possible:
 		var veil: StyleBoxFlat = StyleBoxFlat.new()
 		veil.bg_color = Color(1.0, 0.98, 0.94, 0.72)

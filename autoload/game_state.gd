@@ -32,6 +32,8 @@ const STARTER_BEDS: Array[Vector2i] = [
 const BASE_WAITING_CAPACITY: int = 4
 ## How many pals the pal space at the sanctuary holds.
 const PAL_SPOTS: int = 3
+## How many pals can come along on an outing at once.
+const PALS_ALONG_MAX: int = 3
 
 var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
@@ -637,6 +639,26 @@ func pals() -> Array[Dictionary]:
 
 func pal_spots_free() -> int:
 	return maxi(0, PAL_SPOTS - pals().size())
+
+
+## Tell a pal to come along on outings, or to stay home. Saved with it.
+## False if it is not a pal or too many are coming along already.
+func set_pal_along(animal_uid: String, along: bool) -> bool:
+	if not animals.has(animal_uid) or animals[animal_uid].status != "pal":
+		return false
+	if along and not animals[animal_uid].get("pal_along", false) and pals_along() >= PALS_ALONG_MAX:
+		return false
+	animals[animal_uid].pal_along = along
+	Events.pal_along_changed.emit(animal_uid)
+	return true
+
+
+func pals_along() -> int:
+	var count: int = 0
+	for pal: Dictionary in pals():
+		if pal.get("pal_along", false):
+			count += 1
+	return count
 
 
 ## Keep a healed, ready animal as a pal instead of finding it a home. It
