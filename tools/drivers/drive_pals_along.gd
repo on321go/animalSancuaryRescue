@@ -237,8 +237,24 @@ func phase_one() -> void:
 	await process_frame
 	await process_frame
 	check(player.call(&"is_driving") and cells_from_player(pal_of(two[0])) <= 3.0 and cells_from_player(pal_of(two[1])) <= 3.0, "a sign taken in the wagon brings the pals too")
+	var faced: float = wagon.get(&"facing")
 	events.emit_signal(&"fast_travel_requested", &"meadow")
 	await wait(0.5)
+	check(wagon.get(&"facing") == faced, "a sign does not turn the wagon round")
+	# Driving each way, the pals' places beside the wagon mirror with it.
+	var sides: Array[float] = []
+	for way: float in [-1.0, 1.0]:
+		var start: Vector2 = wagon.position
+		player.call(&"move_to", wagon.position + Vector2(way * 64 * 9, 0))
+		await wait(4.0)
+		var close: bool = true
+		for uid: String in two:
+			close = close and pal_of(uid).position.distance_to(wagon.position) / 64.0 <= 3.0 and on_ground(pal_of(uid))
+		check(wagon.get(&"facing") == way and absf(wagon.position.x - start.x) > 200.0 and close, "driving %s the wagon faces that way and the pals stand beside it" % ("left" if way < 0.0 else "right"))
+		sides.append(signf(pal_of(two[0]).position.x - wagon.position.x) * way)
+		if way < 0.0:
+			await shot("a4d_wagon_left")
+	check(sides[0] == sides[1], "a pal keeps the same side of the wagon, counted from its front, both ways")
 	player.call(&"exit_vehicle")
 	await wait(3.0)
 	check(cells_from_player(pal_of(uids[0])) <= 2.6 and cells_from_player(pal_of(uids[1])) <= 2.6, "out of the wagon, the two pals are beside the player")

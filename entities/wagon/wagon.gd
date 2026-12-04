@@ -26,8 +26,17 @@ const CART_LENGTHS: Array[float] = [0.0, 64.0, 104.0]
 ## Seconds of standing still to charge from empty to full.
 @export var recharge_seconds: float = 90.0
 
+## Sideways travel against the way it faces before it turns round (pixels),
+## and how sideways a move has to be to count (share of the distance), so
+## driving straight up or down never flips it.
+const TURN_AFTER: float = 12.0
+const TURN_SIDEWAYS: float = 0.35
+
 ## 0 = flat, 1 = full.
 var battery: float = 1.0
+## Which way it faces: 1 = right, -1 = left. The cart trails behind, and the
+## seats, the driver and the headlight all mirror with it.
+var facing: float = 1.0
 var driver: Player
 var riders: Array[Animal] = []
 ## Who is in each seat (null = free). Wild animals just befriended, and
@@ -38,6 +47,7 @@ var _front: Node2D
 var _roll: float = 0.0
 var _moved: bool = false
 var _time: float = 0.0
+var _against: float = 0.0
 
 
 func _init() -> void:
@@ -71,8 +81,17 @@ func _free_seat() -> int:
 	return _seats.find(null)
 
 
-## Where the cart's box is, from the wagon's middle. Empty with no cart.
+## Where the cart's box is, from the wagon's middle: behind it, whichever
+## way it faces. Empty with no cart.
 func cart_box() -> Rect2:
+	var box: Rect2 = _cart_box_right()
+	if facing < 0.0:
+		box.position.x = -box.end.x
+	return box
+
+
+## The cart's box as drawn, with the wagon facing right.
+func _cart_box_right() -> Rect2:
 	var length: float = CART_LENGTHS[GameState.cart]
 	return Rect2(-CART_HITCH - length, -26.0, length, 18.0)
 
@@ -81,10 +100,32 @@ func cart_box() -> Rect2:
 ## along the cart.
 func _seat_place(index: int) -> Vector2:
 	if index < capacity:
-		return Vector2(lerpf(22.0, -22.0, index / maxf(1.0, capacity - 1.0)), -24)
-	var box: Rect2 = cart_box()
+		return Vector2(facing * lerpf(22.0, -22.0, index / maxf(1.0, capacity - 1.0)), -24)
+	var box: Rect2 = _cart_box_right()
 	var along: float = (index - capacity) / maxf(1.0, seats() - capacity - 1.0)
-	return Vector2(lerpf(box.end.x - 14.0, box.position.x + 14.0, along), -21)
+	return Vector2(facing * lerpf(box.end.x - 14.0, box.position.x + 14.0, along), -21)
+
+
+## Turn to face left (-1) or right (1). Everyone seated moves to the same
+## seat on the mirrored side and looks the way the wagon is going.
+func face(direction_x: float) -> void:
+	_against = 0.0
+	if absf(direction_x) < 0.01 or signf(direction_x) == facing:
+		return
+	facing = signf(direction_x)
+	for index: int in _seats.size():
+		var node: Node2D = _seats[index]
+		if node and is_instance_valid(node) and node.get_parent() == self:
+			node.position = _seat_place(index)
+			_look_ahead(node)
+	queue_redraw()
+	_front.queue_redraw()
+
+
+func _look_ahead(node: Node2D) -> void:
+	var visual: Variant = node.get(&"visual")
+	if visual is Node and (visual as Node).has_method(&"face"):
+		(visual as Node).call(&"face", facing)
 
 
 ## Put any animal's node in a free seat. It becomes a child of the wagon and
@@ -100,12 +141,18 @@ func seat(node: Node2D, hop: bool = true) -> bool:
 	move_child(_front, -1)
 	node.global_position = from
 	var place: Vector2 = _seat_place(index)
+	_look_ahead(node)
 	if not hop:
 		node.position = place
 		return true
 	var tween: Tween = node.create_tween()
 	tween.tween_property(node, "position", Vector2(place.x, -70), 0.22).set_ease(Tween.EASE_OUT)
 	tween.tween_property(node, "position", place, 0.18).set_ease(Tween.EASE_IN)
+	# If the wagon turned round mid-hop, land in the seat where it now is.
+	tween.tween_callback(func() -> void:
+		var now: int = _seats.find(node)
+		if now >= 0 and node.get_parent() == self:
+			node.position = _seat_place(now))
 	return true
 
 
@@ -130,6 +177,14 @@ func _on_interact(by: Player) -> void:
 
 ## Called by the driver every frame with where they now are.
 func driven_to(world_pos: Vector2, distance: float) -> void:
+	var sideways: float = world_pos.x - position.x
+	if absf(sideways) > distance * TURN_SIDEWAYS and distance > 0.01:
+		if sideways * facing < 0.0:
+			_against += absf(sideways)
+			if _against >= TURN_AFTER:
+				face(sideways)
+		else:
+			_against = 0.0
 	position = world_pos
 	if distance > 0.01:
 		_moved = true
@@ -165,11 +220,13 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if GameState.cart > 0:
 		# The cart's shadow and the inside of its box, behind whoever rides.
-		var box: Rect2 = cart_box()
-		draw_set_transform(Vector2(box.get_center().x, 4), 0.0, Vector2(1.0, 0.35))
+		var box: Rect2 = _cart_box_right()
+		draw_set_transform(Vector2(box.get_center().x * facing, 4), 0.0, Vector2(1.0, 0.35))
 		draw_circle(Vector2.ZERO, box.size.x * 0.55, Color(0, 0, 0, 0.16))
-		draw_set_transform(Vector2.ZERO)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0))
 		draw_rect(Rect2(box.position.x, -38, box.size.x, 22), Color("8a6238"))
+	# From here on everything is drawn facing right and mirrored when it faces left.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0))
 	# Inside of the cab, behind driver and riders.
 	draw_rect(Rect2(-34, -44, 68, 30), Color("3f8a9a"))
 	if driver:
@@ -180,9 +237,11 @@ func _draw() -> void:
 
 func _draw_front() -> void:
 	var canvas: Node2D = _front
+	# Drawn facing right, and mirrored when the wagon faces left.
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0))
 	if GameState.cart > 0:
 		# The cart: a wooden box on two wheels, on a bar behind the wagon.
-		var box: Rect2 = cart_box()
+		var box: Rect2 = _cart_box_right()
 		canvas.draw_line(Vector2(-38, -14), Vector2(box.end.x, -14), Color("47606a"), 4.0)
 		canvas.draw_rect(box, Color("b9895a"))
 		canvas.draw_rect(Rect2(box.position, Vector2(box.size.x, 4)), Color("d3a676"))
@@ -211,7 +270,8 @@ func _draw_front() -> void:
 	for i: int in range(1, 6):
 		canvas.draw_line(Vector2(-42 + i * 14, -74), Vector2(-42 + i * 14, -64), Color("5b7fc4"), 1.5)
 	canvas.draw_rect(Rect2(-42, -74, 84, 10), Color("5b7fc4"), false, 1.5)
-	# Battery gauge above the roof.
+	# Battery gauge above the roof: it reads the same way round either way.
+	canvas.draw_set_transform(Vector2.ZERO)
 	var gauge: Rect2 = Rect2(-24, -94, 48, 13)
 	canvas.draw_rect(gauge.grow(2.0), Color(1, 1, 1, 0.9))
 	canvas.draw_rect(Rect2(gauge.end.x + 2.0, gauge.position.y + 3.0, 3.0, 7.0), Color(1, 1, 1, 0.9))

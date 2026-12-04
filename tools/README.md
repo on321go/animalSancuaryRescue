@@ -10,7 +10,8 @@ Scripts that play the game by themselves to test it: they load `scenes/main.tscn
 the signs, and a walk from end to end. `drive_minimap.gd` checks the mini-map and how far the wagon's battery goes.
 `drive_sleep.gd` checks the bedtime card with many animals in care. `drive_wagon.gd` checks the wagon's seats. `drive_cart.gd` checks the wagon cart: one cart plan in the shop at a time,
 building it from the tray onto the wagon, six then eight seats, riders along the cart, pals keeping clear of it, all eight
-on an adopter's card, and (PHASE=2) that the cart is saved. `drive_pals.gd` checks animal pals: the pal button and its question on a ready animal's card,
+on an adopter's card, the wagon turning to face the way it drives with the cart, the seats and the pals' places mirrored,
+and (PHASE=2) that the cart is saved. `drive_pals.gd` checks animal pals: the pal button and its question on a ready animal's card,
 the pal space and its three spots, and (PHASE=2) that pals come back from the save and stay through a night.
 `drive_pals_along.gd` checks the come-along button on a pal's card, pals following on foot, going through a sign
 with the player, running beside the wagon, being sent home, and (PHASE=2) that who is along is saved. `drive_pals_back.gd` checks pals hanging back while a wild animal is out:

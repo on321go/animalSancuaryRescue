@@ -193,9 +193,25 @@ func phase_one() -> void:
 		for j: int in range(i + 1, 3):
 			apart = apart and pal_of(pal_uids[i]).position.distance_to(pal_of(pal_uids[j]).position) > 40.0
 	check(wagon.position.distance_to(from) > 300.0 and clear and apart, "after a drive the three pals stand by the wagon, clear of the cart, each in its own place")
+	check(wagon.get(&"facing") == 1.0 and box.end.x < 0.0, "driving right the wagon faces right and the cart trails on its left")
 	await shot("k6_pals_and_cart")
 	player.call(&"move_to", from)
 	await wait(5.0)
+	# Driving back left it turns round: the cart trails, and the pals' places mirror.
+	box = wagon.call(&"cart_box")
+	cart_area = Rect2(box.position.x - 8.0, -44.0, box.size.x + 16.0, 56.0)
+	clear = true
+	apart = true
+	for i: int in 3:
+		var off: Vector2 = pal_of(pal_uids[i]).position - wagon.position
+		clear = clear and not cart_area.has_point(off) and off.length() / 64.0 <= 3.2 and on_ground(pal_of(pal_uids[i]))
+		for j: int in range(i + 1, 3):
+			apart = apart and pal_of(pal_uids[i]).position.distance_to(pal_of(pal_uids[j]).position) > 40.0
+	check(wagon.get(&"facing") == -1.0 and box.position.x > 0.0, "driving left the wagon faces left and the cart trails on its right")
+	check(wagon.position.distance_to(from) < 80.0 and clear and apart, "after the drive back the three pals stand by the wagon, clear of the cart, each in its own place")
+	var below: Vector2 = pal_of(pal_uids[0]).position - wagon.position
+	check(below.x > 0.0 and below.y > 40.0, "the pal that runs below the cart is on the cart's side (%.0f, %.0f)" % [below.x, below.y])
+	await shot("k6b_facing_left")
 	player.call(&"exit_vehicle")
 	await wait(0.5)
 	for uid: String in pal_uids:
@@ -221,6 +237,7 @@ func phase_one() -> void:
 		r.call(&"toggle_ride")
 		await wait(0.25)
 	await wait(5.0)
+	box = wagon.call(&"cart_box")
 	var riding: int = 0
 	var in_cab: int = 0
 	var in_cart: int = 0
@@ -240,6 +257,8 @@ func phase_one() -> void:
 	check(riding == 8 and (state.get(&"travelling") as Array).size() == 8, "all eight get in (%d)" % riding)
 	check(in_cab == 3 and in_cart == 5 and spaced, "three sit in the wagon and five along the cart, each in its own seat (%d and %d)" % [in_cab, in_cart])
 	check(not wagon.call(&"has_free_seat"), "and then it is full")
+	var seated: Array = wagon.get(&"_seats")
+	check(wagon.get(&"facing") == -1.0 and (seated[0] as Node2D).position.x < -15.0 and (seated[7] as Node2D).position.x > box.get_center().x, "facing left, the first seat is at the front and the last at the back of the cart")
 	await shot("k7_eight_riding")
 	# One gets out at home and its seat can be taken again.
 	residents[5].call(&"toggle_ride")
@@ -254,8 +273,21 @@ func phase_one() -> void:
 	var seat_was: Vector2 = residents[7].position
 	player.call(&"move_to", wagon.position + Vector2(64 * 10, 0))
 	await wait(3.0)
-	check(residents[7].get_parent() == wagon and residents[7].position.is_equal_approx(seat_was) and wagon.position.distance_to(from) > 200.0, "the cart's riders ride along when the wagon drives")
+	check(residents[7].get_parent() == wagon and residents[7].position.is_equal_approx(Vector2(-seat_was.x, seat_was.y)) and wagon.position.distance_to(from) > 200.0, "the cart's riders ride along when the wagon drives, in the same seats mirrored once it turns right")
+	check(wagon.get(&"facing") == 1.0 and (seated[0] as Node2D).position.x > 15.0 and (seated[7] as Node2D).position.x < -100.0 and (wagon.call(&"cart_box") as Rect2).end.x < 0.0, "and the wagon faces right again with the cart behind")
 	await shot("k8_driving")
+	# Straight up or down it keeps the way it last faced.
+	var before_up: Vector2 = wagon.position
+	player.call(&"move_to", wagon.position + Vector2(0, 64 * 3))
+	await wait(1.5)
+	var went: float = wagon.position.distance_to(before_up)
+	player.call(&"move_to", before_up)
+	await wait(1.5)
+	check(wagon.get(&"facing") == 1.0 and went > 60.0, "driving straight down and back up it keeps facing right (went %.0f)" % went)
+	player.call(&"move_to", wagon.position + Vector2(-64 * 3, 0))
+	await wait(1.5)
+	check(wagon.get(&"facing") == -1.0 and residents[7].position.is_equal_approx(seat_was), "a short drive left turns it round and the riders are back in their left-facing seats")
+	await shot("k8b_driving_left")
 	player.call(&"exit_vehicle")
 	await wait(0.4)
 	# An adopter's card shows all eight, and the eighth can be chosen.
