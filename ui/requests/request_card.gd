@@ -3,7 +3,9 @@ extends Control
 ## The card for wishes and adoptions. From a notice board it shows what all
 ## three adopters are wishing for beside the animals that are ready. From an
 ## adopter it shows their wishes beside the animals in the wagon; tapping
-## one adopts it out and shows how good the match was.
+## one shows how good the match would be. From there the undo button takes
+## it back as if nothing had happened; the tick, or a tap anywhere else,
+## closes the card and only then is the animal adopted.
 
 const PANEL_SIZE: Vector2 = Vector2(1040, 630)
 const TILE_SIZE: Vector2 = Vector2(150, 206)
@@ -18,9 +20,12 @@ var _adopter_ids: Array[String] = []
 var _animal_uids: Array[String] = []
 ## True when opened from an adopter who can take an animal now.
 var _choosing: bool = false
-## Filled once an adoption is made: Matchmaking.grade() plus uid, adopter_id
-## and the wishes that were asked for.
+## Filled once an animal is chosen: Matchmaking.grade() plus uid, adopter_id
+## and the wishes that were asked for. Nothing in GameState changes until
+## the card closes, which is what lets the undo button take it back.
 var _result: Dictionary = {}
+var _undo: IconButton
+var _keep: IconButton
 var _result_visual: Node2D
 var _time: float = 0.0
 
@@ -45,6 +50,8 @@ func _ready() -> void:
 	_back.position = Vector2(14, 14)
 	_back.pressed.connect(_close)
 	_panel.add_child(_back)
+	_undo = _result_button(&"undo", Vector2(22, PANEL_SIZE.y - 132), _undo_choice)
+	_keep = _result_button(&"tick", Vector2(PANEL_SIZE.x - 132, PANEL_SIZE.y - 132), _close)
 	visible = false
 	Events.board_requested.connect(_open_board)
 	Events.adopter_visited.connect(_open_adopter)
@@ -75,15 +82,54 @@ func _open_adopter(adopter_id: StringName) -> void:
 	_open(GameState.travelling.duplicate())
 
 
+func _result_button(icon: StringName, at: Vector2, pressed_do: Callable) -> IconButton:
+	var button: IconButton = IconButton.new()
+	button.icon = icon
+	button.custom_minimum_size = Vector2(110, 110)
+	button.size = Vector2(110, 110)
+	button.position = at
+	button.visible = false
+	button.pressed.connect(pressed_do)
+	_panel.add_child(button)
+	return button
+
+
+## The result screen's buttons, or the choosing screen's back button.
+func _show_result_buttons(showing: bool) -> void:
+	_undo.visible = showing
+	_keep.visible = showing
+	_back.visible = not showing
+
+
 func _open(uids: Array[String]) -> void:
-	_result = {}
+	_settle()
+	_show_result_buttons(false)
 	_animal_uids = uids.slice(0, MAX_TILES)
 	_build_tiles()
 	_set_player_input(false)
 	visible = true
 
 
+## Make the adoption on the result screen real. Until now it was only shown.
+func _settle() -> void:
+	if not _result.is_empty():
+		GameState.adopt(_result.uid, _result.adopter_id)
+	_result = {}
+
+
+## Take the choice back: the animal, the wishes and the tokens are as they
+## were, because nothing had been changed yet.
+func _undo_choice() -> void:
+	if _result.is_empty():
+		return
+	_result = {}
+	_show_result_buttons(false)
+	_build_tiles()
+
+
 func _close() -> void:
+	_settle()
+	_show_result_buttons(false)
 	visible = false
 	_clear_tiles()
 	_set_player_input(true)
@@ -146,10 +192,10 @@ func _adopt(uid: String) -> void:
 	if not _choosing or not _result.is_empty():
 		return
 	var adopter_id: String = _adopter_ids[0]
-	var wishes: Array = GameState.requests[adopter_id].wishes
-	var result: Dictionary = GameState.adopt(uid, adopter_id)
-	if result.is_empty():
+	if not GameState.requests.has(adopter_id) or not GameState.animals.has(uid):
 		return
+	var wishes: Array = GameState.requests[adopter_id].wishes
+	var result: Dictionary = Matchmaking.grade(GameState.animals[uid], wishes)
 	result.uid = uid
 	result.adopter_id = adopter_id
 	result.wishes = wishes
@@ -158,9 +204,10 @@ func _adopt(uid: String) -> void:
 	_result_visual = _animal_visual(uid, Vector2(PANEL_SIZE.x / 2.0 + 110.0, 400), 1.5)
 	_result_visual.call(&"play", &"happy")
 	_panel.add_child(_result_visual)
+	_show_result_buttons(true)
 
 
-## After an adoption, a tap anywhere closes the card.
+## On the result screen, a tap anywhere off the buttons closes the card.
 func _on_dim_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if not _result.is_empty() and click and click.pressed:

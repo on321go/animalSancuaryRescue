@@ -1,7 +1,7 @@
 class_name IconButton
 extends BaseButton
 ## Big round picture button. Icons: "home", "tree", "moon", "sun", "back", "gear",
-## "hammer", "tick", "bin".
+## "hammer", "tick", "bin", "undo".
 
 var icon: StringName = &"home"
 
@@ -54,6 +54,16 @@ func _draw() -> void:
 			draw_rect(Rect2(center + Vector2(-8, -29) * s, Vector2(16, 8) * s), ink.darkened(0.15))
 			for x: float in [-9.0, 0.0, 9.0]:
 				draw_line(center + Vector2(x, -4) * s, center + Vector2(x, 18) * s, Color("fff7e8"), 3.0 * s, true)
+		&"undo":
+			# An arrow curling back round to the left.
+			var s: float = radius / 58.0
+			var ink: Color = Color("e0803a")
+			var middle: Vector2 = center + Vector2(2, 6) * s
+			draw_arc(middle, 22.0 * s, -PI * 0.75, PI * 0.6, 20, ink, 9.0 * s, true)
+			var tip: Vector2 = middle + Vector2.RIGHT.rotated(-PI * 0.75) * 22.0 * s
+			draw_colored_polygon(PackedVector2Array([
+				tip + Vector2(-17, 2) * s, tip + Vector2(6, -15) * s, tip + Vector2(8, 13) * s,
+			]), ink)
 		_:
 			draw_tree(self, center, 1.0)
 

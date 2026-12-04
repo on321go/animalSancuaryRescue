@@ -307,9 +307,9 @@ func phase_one() -> void:
 	var last_uid: String = (card.get(&"_animal_uids") as Array)[7]
 	await click((tiles[7] as Control).get_global_rect().get_center())
 	await wait(0.5)
-	check(rec(last_uid).status == "adopted" and (state.get(&"travelling") as Array).size() == 7, "tapping the eighth gives it its home")
 	await click(Vector2(40, 700))
 	await wait(0.3)
+	check(rec(last_uid).status == "adopted" and (state.get(&"travelling") as Array).size() == 7, "tapping the eighth and closing the card gives it its home")
 	main.call(&"save_game")
 	check(true, "saved")
 

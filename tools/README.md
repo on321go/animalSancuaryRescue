@@ -17,7 +17,8 @@ the pal space and its three spots, and (PHASE=2) that pals come back from the sa
 with the player, running beside the wagon, being sent home, and (PHASE=2) that who is along is saved. `drive_pals_back.gd` checks pals hanging back while a wild animal is out:
 nothing given away while it hides, keeping their distance, no taps, and coming back once it is a friend or has hidden. `drive_pals_care.gd` checks the pet and treat buttons on a pal's card:
 what makes a pal happy for the day and how it shows, that a berry is never wasted, a treat on an outing, and (PHASE=2)
-that happy is saved and gone the next morning with nothing else changed. `map_picture.gd` saves a picture of the whole island's terrain to
+that happy is saved and gone the next morning with nothing else changed. `drive_undo.gd` checks undoing a wrong adoption: the result screen changes nothing until it is closed,
+the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
 Run one from the project folder (Linux, headless display):
