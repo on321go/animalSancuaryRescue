@@ -33,6 +33,8 @@ signal adoption_completed(animal_uid: String, adopter_id: StringName, grade: int
 signal pal_kept(animal_uid: String)
 ## A pal was told to come along, or to stay home.
 signal pal_along_changed(animal_uid: String)
+## A pal was petted or given a treat, and that made it happy for today.
+signal pal_cheered(animal_uid: String)
 signal tokens_changed(tokens: int)
 signal plan_bought(buildable_id: StringName)
 ## A plan was picked up out in the world.

@@ -661,6 +661,45 @@ func pals_along() -> int:
 	return count
 
 
+## True if this pal was petted or given a treat today. It lasts until the
+## next morning; nothing is lost when it lapses.
+func pal_is_happy(record: Dictionary) -> bool:
+	return record.get("status", "") == "pal" and int(record.get("pal_happy_day", 0)) == day
+
+
+## Pet a pal: free, and as often as the player likes. True if this was the
+## first pet or treat of the day, which is what makes it happy.
+func pet_pal(animal_uid: String) -> bool:
+	if not animals.has(animal_uid) or animals[animal_uid].status != "pal":
+		return false
+	return _cheer_pal(animals[animal_uid])
+
+
+## A treat is one berry from the bag, and only for a pal that is not happy
+## yet today, so a berry is never wasted.
+func can_treat_pal(animal_uid: String) -> bool:
+	return (
+		berries > 0 and animals.has(animal_uid) and animals[animal_uid].status == "pal"
+		and not pal_is_happy(animals[animal_uid])
+	)
+
+
+## Give a pal a berry. False, and no berry taken, if it cannot have one.
+func treat_pal(animal_uid: String) -> bool:
+	if not can_treat_pal(animal_uid):
+		return false
+	berries -= 1
+	return _cheer_pal(animals[animal_uid])
+
+
+func _cheer_pal(record: Dictionary) -> bool:
+	if pal_is_happy(record):
+		return false
+	record.pal_happy_day = day
+	Events.pal_cheered.emit(record.uid)
+	return true
+
+
 ## Keep a healed, ready animal as a pal instead of finding it a home. It
 ## leaves care for good, so its bed is free again. False if it is not ready,
 ## is out in the wagon, or the pal space is full.

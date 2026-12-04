@@ -7,7 +7,9 @@ extends Interactable
 ## wagon, and goes through signs with them, until it is told to stay home
 ## again. While the player befriends a wild animal it hangs back out of the
 ## way. A pal is company only: it never helps find animals, and wild animals
-## take no notice of it.
+## take no notice of it. From its card it can also be petted, or given a berry
+## as a treat: the first of either makes it happy until the next morning,
+## which only shows. Nothing happens if a day is skipped.
 
 enum Mode { HOME, ALONG, GOING_HOME }
 
@@ -31,6 +33,13 @@ const HANG_BACK_CELLS: float = 6.5
 const HANG_LINGER: float = 1.5
 ## Sent home from further than this, it trots off and is simply home.
 const WALK_HOME_CELLS: float = 16.0
+## A happy pal lets a small heart go this often (seconds, least and most).
+const HAPPY_HEART_EVERY: Vector2 = Vector2(7.0, 12.0)
+## And hops this much higher than usual when it trots.
+const HAPPY_BOUNCE: float = 1.7
+## For a pet or a treat it steps up this far to one side of the player
+## (pixels), where the player's hand reaches.
+const CARE_REACH: float = 58.0
 
 @export var follow_speed: float = 300.0
 ## When it has fallen a few cells behind.
@@ -59,6 +68,14 @@ var _player_was: Vector2
 var _player_velocity: Vector2
 var _hanging: bool = false
 var _hang_linger: float = 0.0
+## Being petted or fed just now: nothing else moves it until that is done.
+var _caring: bool = false
+## Its card is open: at home it stays where it is, so the player is still
+## beside it for a pet or a treat.
+var held: bool = false
+## The player is on the way over to say hello: at home it waits for them.
+var _awaited: bool = false
+var _happy_heart: float = 0.0
 
 
 func setup(animal_record: Dictionary, biome: Biome, home_pos: Vector2, roam: Rect2) -> void:
@@ -81,6 +98,8 @@ func _ready() -> void:
 	visual.call(&"set_healing", 1.0)
 	visual.call(&"play", &"idle")
 	_roam_wait = randf_range(1.5, 4.0)
+	_show_mood()
+	Events.morning_started.connect(func(_day: int) -> void: _show_mood())
 	if is_along():
 		mode = Mode.ALONG
 		if _biome.player:
@@ -111,6 +130,86 @@ func set_along(along: bool) -> void:
 		_head_home()
 
 
+func is_happy() -> bool:
+	return GameState.pal_is_happy(record)
+
+
+## Not while it is hanging back from a wild animal.
+func can_be_cared_for() -> bool:
+	return not _hanging
+
+
+## Petted from its card: always hearts, and the first pet or treat of the
+## day makes it happy.
+func pet() -> void:
+	if not can_be_cared_for():
+		return
+	var first: bool = GameState.pet_pal(record.uid)
+	var step: float = _begin_care(1.0, &"reach")
+	get_tree().create_timer(step).timeout.connect(_celebrate.bind(first))
+
+
+## Given a berry from its card: it eats from the player's hand, then is as
+## pleased as can be. False if it could not have one.
+func give_treat() -> bool:
+	if not can_be_cared_for() or not GameState.treat_pal(record.uid):
+		return false
+	var step: float = _begin_care(1.3, &"offer_berry")
+	get_tree().create_timer(step).timeout.connect(visual.call.bind(&"play", &"eat"))
+	get_tree().create_timer(step + 1.1).timeout.connect(_celebrate.bind(true))
+	return true
+
+
+## Stop what it was doing and step up to the player's hand, which reaches out
+## to one side with `pose`. Returns how long the step takes.
+func _begin_care(reach_seconds: float, pose: StringName) -> float:
+	if _roam_tween:
+		_roam_tween.kill()
+	_stop()
+	_busy = true
+	_caring = true
+	var player: Player = _biome.player
+	if player == null:
+		return 0.0
+	var side: float = -1.0 if position.x < player.position.x else 1.0
+	var spot: Vector2 = player.position + Vector2(side * CARE_REACH, 6.0)
+	if not _biome.is_walkable(_biome.world_to_cell(spot)):
+		spot = position
+	var step: float = clampf(position.distance_to(spot) / 260.0, 0.0, 0.5)
+	player.reach(spot, reach_seconds + step, pose)
+	if step > 0.05:
+		visual.call(&"play", &"hop")
+		create_tween().tween_property(self, "position", spot, step)
+	else:
+		step = 0.0
+	_face(player.position.x - spot.x)
+	return step
+
+
+## A happy hop and a burst of hearts: a bigger one for the pet or treat that
+## made its day.
+func _celebrate(big: bool) -> void:
+	_show_mood()
+	visual.call(&"play", &"happy")
+	_emote(Emote.Kind.BIG_HEART)
+	for i: int in (4 if big else 2):
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		get_tree().create_timer(0.12 + 0.14 * i).timeout.connect(
+			_emote.bind(Emote.Kind.HEART, Vector2(side * (18.0 + 9.0 * i), 6.0 * i))
+		)
+	get_tree().create_timer(1.3 if big else 0.9).timeout.connect(func() -> void:
+		_caring = false
+		_rest()
+	)
+
+
+## Happy today or not, as it shows: a springier hop, and a heart to come.
+func _show_mood() -> void:
+	if visual.has_method(&"set_bounce"):
+		visual.call(&"set_bounce", HAPPY_BOUNCE if is_happy() else 1.0)
+	_happy_heart = randf_range(HAPPY_HEART_EVERY.x, HAPPY_HEART_EVERY.y)
+
+
 ## Just kept: start where it stood and hop over to its spot.
 func arrive_from(world_pos: Vector2) -> void:
 	position = world_pos
@@ -123,7 +222,20 @@ func arrive_from(world_pos: Vector2) -> void:
 	_emote(Emote.Kind.BIG_HEART)
 
 
+func on_targeted() -> void:
+	if mode == Mode.HOME and not _busy:
+		_awaited = true
+		if _roam_tween:
+			_roam_tween.kill()
+		visual.call(&"play", &"idle")
+
+
+func on_untargeted() -> void:
+	_awaited = false
+
+
 func _on_interact(by: Player) -> void:
+	_awaited = false
 	if _busy:
 		return
 	if _roam_tween:
@@ -138,6 +250,8 @@ func _on_interact(by: Player) -> void:
 
 
 func _rest() -> void:
+	if _caring:
+		return
 	_busy = false
 	_set_moving(false, true)
 
@@ -145,6 +259,11 @@ func _rest() -> void:
 func _process(delta: float) -> void:
 	if _busy:
 		return
+	if not _hanging and is_happy():
+		_happy_heart -= delta
+		if _happy_heart <= 0.0:
+			_happy_heart = randf_range(HAPPY_HEART_EVERY.x, HAPPY_HEART_EVERY.y)
+			_emote(Emote.Kind.HEART)
 	match mode:
 		Mode.HOME:
 			_process_home(delta)
@@ -158,6 +277,8 @@ func _process(delta: float) -> void:
 
 
 func _process_home(delta: float) -> void:
+	if held or _awaited:
+		return
 	_roam_wait -= delta
 	if _roam_wait > 0.0:
 		return
@@ -341,8 +462,8 @@ func _face(direction_x: float) -> void:
 		visual.call(&"face", direction_x)
 
 
-func _emote(kind: Emote.Kind) -> void:
+func _emote(kind: Emote.Kind, offset: Vector2 = Vector2.ZERO) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
-	emote.position = Vector2(4, -78.0 * species.visual_scale - 62.0)
+	emote.position = Vector2(4, -78.0 * species.visual_scale - 62.0) + offset
 	add_child(emote)

@@ -9,7 +9,9 @@ extends Control
 ## it is the pal button, which keeps the animal as the player's own instead:
 ## it asks "Adopt <name> yourself?" first, with a tick to confirm and a cross
 ## to cancel. A pal's own card has the come-along button: it sends the pal
-## out with the player, or back home.
+## out with the player, or back home. Beside that are a hand to pet it and a
+## berry to give it as a treat, and a small heart that is filled when the pal
+## has been made happy today.
 
 const PANEL_SIZE: Vector2 = Vector2(880, 560)
 ## Seconds between trust filling and the card opening, for the celebration.
@@ -27,6 +29,9 @@ var _yes: BaseButton
 var _no: BaseButton
 ## On a pal's card: come along on outings, or stay home.
 var _along: BaseButton
+## On a pal's card: pet it, or give it a berry.
+var _pet: BaseButton
+var _treat: BaseButton
 ## The pal in the world this card is about, if it is one.
 var _pal_node: Pal
 ## For an animal living at the sanctuary: choose which bed it sleeps in.
@@ -67,6 +72,10 @@ func _ready() -> void:
 	_pal.pressed.connect(_on_pal_pressed)
 	_along = _button(_ride.position, _ride.size, _draw_along)
 	_along.pressed.connect(_on_along_pressed)
+	_pet = _button(_pal.position, _pal.size, _draw_pet)
+	_pet.pressed.connect(_on_pet_pressed)
+	_treat = _button(Vector2(PANEL_SIZE.x - 532, PANEL_SIZE.y - 136), Vector2(120, 104), _draw_treat)
+	_treat.pressed.connect(_on_treat_pressed)
 	_yes = _button(_ok.position, _ok.size, _draw_ok)
 	_yes.pressed.connect(_on_pal_confirmed)
 	_no = _button(Vector2(PANEL_SIZE.x - 268, PANEL_SIZE.y - 136), Vector2(104, 104), _draw_cancel)
@@ -122,6 +131,9 @@ func _show_next() -> void:
 	if is_instance_valid(_visual):
 		_visual.queue_free()
 	_visual = null
+	if is_instance_valid(_pal_node):
+		_pal_node.held = false
+	_pal_node = null
 	if _waiting.is_empty():
 		visible = false
 		_set_player_input(true)
@@ -138,6 +150,7 @@ func _show_next() -> void:
 		for node: Node in get_tree().get_nodes_in_group(&"pal"):
 			if (node as Pal).record.uid == _who.uid and not node.is_queued_for_deletion():
 				_pal_node = node as Pal
+				_pal_node.held = true
 	_set_asking(false)
 	_visual = _species.visual_scene.instantiate()
 	_visual.position = Vector2(232, 430)
@@ -203,6 +216,30 @@ func _on_along_pressed() -> void:
 	_close()
 
 
+func _pet_possible() -> bool:
+	return is_instance_valid(_pal_node) and _pal_node.can_be_cared_for()
+
+
+func _on_pet_pressed() -> void:
+	if not _pet_possible():
+		return
+	var pal: Pal = _pal_node
+	_close()
+	pal.pet()
+
+
+func _treat_possible() -> bool:
+	return _pet_possible() and GameState.can_treat_pal(String(_who.get("uid", "")))
+
+
+func _on_treat_pressed() -> void:
+	if not _treat_possible():
+		return
+	var pal: Pal = _pal_node
+	_close()
+	pal.give_treat()
+
+
 ## Swap the card's buttons for the question's tick and cross, or back.
 func _set_asking(on: bool) -> void:
 	_asking = on
@@ -212,6 +249,8 @@ func _set_asking(on: bool) -> void:
 	_pal.visible = ready and not on
 	_bed.visible = at_home and not on and not _resident.is_riding()
 	_along.visible = is_instance_valid(_pal_node) and not on
+	_pet.visible = _along.visible
+	_treat.visible = _along.visible
 	_ok.visible = not on
 	_yes.visible = on
 	_no.visible = on
@@ -245,6 +284,8 @@ func _process(delta: float) -> void:
 	_ride.queue_redraw()
 	_pal.queue_redraw()
 	_along.queue_redraw()
+	_pet.queue_redraw()
+	_treat.queue_redraw()
 	_yes.queue_redraw()
 	_no.queue_redraw()
 	_bed.queue_redraw()
@@ -308,6 +349,19 @@ func _draw_panel() -> void:
 		_panel.draw_string(font, Vector2(left, 400), question, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 		_draw_pal_heart(_panel, Vector2(left + 34, 480), 1.0 + 0.06 * sin(_time * 6.0))
 		return
+	if String(_who.get("status", "")) == "pal":
+		# A pal is past healing and needing care: it wears the pal heart, and
+		# beside it a heart that is filled when it has been made happy today.
+		_draw_pal_heart(_panel, Vector2(left + 34, 392), 1.0)
+		var mood: Vector2 = Vector2(left + 112, 388)
+		if GameState.pal_is_happy(_who):
+			Emote.draw_heart(_panel, mood, 26.0 * (1.0 + 0.08 * sin(_time * 5.0)), Color("ff6f8f"))
+			for i: int in 3:
+				var ray: Vector2 = Vector2.UP.rotated((i - 1) * 0.7)
+				_panel.draw_line(mood + Vector2(0, 4) + ray * 30.0, mood + Vector2(0, 4) + ray * 40.0, Color("ffb23e"), 4.0, true)
+		else:
+			Emote.draw_heart(_panel, mood, 26.0, Color("efe6d4"))
+		return
 	# Healing: one sun per care day, lit when done, then a heart for ready.
 	var days: int = _species.care_days
 	var done: int = int(_who.get("care_days_done", 0))
@@ -326,10 +380,6 @@ func _draw_panel() -> void:
 	# The care it will ask for. A ready animal is past that, and the ride
 	# button takes the room.
 	if _ride.visible:
-		return
-	if String(_who.get("status", "")) == "pal":
-		# A pal is past needing care: it wears the pal heart instead.
-		_draw_pal_heart(_panel, Vector2(left + 34, 480), 1.0)
 		return
 	var needs: Array[String] = ["hungry", "lonely", "dirty"]
 	for i: int in needs.size():
@@ -475,6 +525,65 @@ func _draw_along(button: BaseButton) -> void:
 		veil.bg_color = Color(1.0, 0.98, 0.94, 0.72)
 		veil.set_corner_radius_all(24)
 		button.draw_style_box(veil, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+
+
+## The pet button on a pal's card: an open hand with a little heart.
+func _draw_pet(button: BaseButton) -> void:
+	var c: Vector2 = _care_button(button, _pet_possible())
+	var skin: Color = Color("f6d3b4")
+	var palm: StyleBoxFlat = StyleBoxFlat.new()
+	palm.bg_color = skin
+	palm.set_corner_radius_all(12)
+	button.draw_style_box(palm, Rect2(c + Vector2(-20, -4), Vector2(36, 34)))
+	for i: int in 4:
+		var finger: Vector2 = c + Vector2(-15.5 + i * 9.0, -4)
+		button.draw_line(finger, finger + Vector2(0, -16.0 - (4.0 if i == 1 or i == 2 else 0.0)), skin, 8.0, true)
+		button.draw_circle(finger + Vector2(0, -16.0 - (4.0 if i == 1 or i == 2 else 0.0)), 4.0, skin)
+	button.draw_line(c + Vector2(14, 14), c + Vector2(26, 2), skin, 9.0, true)
+	button.draw_circle(c + Vector2(26, 2), 4.5, skin)
+	Emote.draw_heart(button, c + Vector2(30, -26), 15.0, Color("ff6f8f"))
+	_care_veil(button, _pet_possible())
+
+
+## The treat button: berries, and how many are in the bag. Greyed when there
+## are none, or when the pal is already happy today (so none is wasted).
+func _draw_treat(button: BaseButton) -> void:
+	var possible: bool = _treat_possible()
+	var c: Vector2 = _care_button(button, possible)
+	BerryBush.draw_berry(button, c + Vector2(-16, -10), 13.0)
+	BerryBush.draw_berry(button, c + Vector2(6, -12), 13.0)
+	BerryBush.draw_berry(button, c + Vector2(-5, 8), 13.0)
+	var count: Vector2 = c + Vector2(32, 24)
+	button.draw_circle(count, 15.0, Color("5a4a42"))
+	var number: String = str(GameState.berries)
+	var font: Font = get_theme_default_font()
+	var width: float = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	button.draw_string(font, count + Vector2(-width / 2.0, 6), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+	_care_veil(button, possible)
+
+
+## The white box behind a pet or treat button. Returns its middle.
+func _care_button(button: BaseButton, possible: bool) -> Vector2:
+	var pressed_now: bool = possible and button.get_draw_mode() == BaseButton.DRAW_PRESSED
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("ffe2a8") if pressed_now else Color.WHITE
+	style.border_color = Color("e2c98f")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(24)
+	style.shadow_color = Color(0, 0, 0, 0.14)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 3)
+	button.draw_style_box(style, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
+	return button.size / 2.0 + (Vector2(0, 2) if pressed_now else Vector2.ZERO)
+
+
+func _care_veil(button: BaseButton, possible: bool) -> void:
+	if possible:
+		return
+	var veil: StyleBoxFlat = StyleBoxFlat.new()
+	veil.bg_color = Color(1.0, 0.98, 0.94, 0.72)
+	veil.set_corner_radius_all(24)
+	button.draw_style_box(veil, Rect2(Vector2(6, 6), button.size - Vector2(12, 12)))
 
 
 ## A heart with a paw print in it: the mark of a pal.

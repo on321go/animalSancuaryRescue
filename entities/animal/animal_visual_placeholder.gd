@@ -10,6 +10,8 @@ var _healing: float = 1.0
 var _animation: StringName = &"idle"
 var _time: float = 0.0
 var _facing: float = 1.0
+## How high it hops, as a multiple of the usual. A happy pal trots bouncier.
+var _bounce: float = 1.0
 
 
 func set_species(species: SpeciesData) -> void:
@@ -34,6 +36,11 @@ func set_healing(progress: float) -> void:
 func face(direction_x: float) -> void:
 	if absf(direction_x) > 0.01:
 		_facing = signf(direction_x)
+
+
+## Optional for visuals: how springy its hop is. 1 is the usual.
+func set_bounce(amount: float) -> void:
+	_bounce = amount
 
 
 ## Animations: idle, hop, happy, sleep, eat.
@@ -63,7 +70,7 @@ func _draw() -> void:
 		&"idle":
 			squash = 1.0 + sin(_time * 2.5) * 0.03
 		&"hop":
-			lift = absf(sin(_time * 9.0)) * 8.0
+			lift = absf(sin(_time * 9.0)) * 8.0 * _bounce
 		&"happy":
 			lift = absf(sin(_time * 8.0)) * 18.0
 		&"sleep":

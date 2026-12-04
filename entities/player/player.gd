@@ -220,12 +220,13 @@ func show_action(action: TrustEncounter.Action, toward: Vector2) -> void:
 
 
 ## Reach a hand out towards something for a moment: a hello, or picking.
-func reach(toward: Vector2, seconds: float = 0.8) -> void:
+## With another pose (say "offer_berry") the hand holds that out instead.
+func reach(toward: Vector2, seconds: float = 0.8, pose: StringName = &"reach") -> void:
 	stop()
 	_steering = false
 	visual.face(toward.x - position.x)
-	visual.play_pose(&"reach")
-	get_tree().create_timer(seconds).timeout.connect(visual.end_pose.bind(&"reach"))
+	visual.play_pose(pose)
+	get_tree().create_timer(seconds).timeout.connect(visual.end_pose.bind(pose))
 
 
 func clear_action() -> void:
