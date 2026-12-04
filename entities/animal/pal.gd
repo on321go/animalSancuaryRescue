@@ -5,7 +5,9 @@ extends Interactable
 ## tapping it says hello and opens its card. From the card it can be told to
 ## come along, and then it trots after the player on foot, runs beside the
 ## wagon, and goes through signs with them, until it is told to stay home
-## again. A pal is company only: it never helps find animals.
+## again. While the player befriends a wild animal it hangs back out of the
+## way. A pal is company only: it never helps find animals, and wild animals
+## take no notice of it.
 
 enum Mode { HOME, ALONG, GOING_HOME }
 
@@ -20,6 +22,13 @@ const LEAD_SECONDS: float = 0.35
 ## A safety net only: if it is ever left this far behind (its way was blocked,
 ## say), it turns up beside the player instead of being lost.
 const LOST_CELLS: float = 18.0
+## A wild animal out in the open this close to the player (cells): the pal
+## hangs back and leaves the two of them to it.
+const HANG_NOTICE_CELLS: float = 10.0
+## Hanging back, it keeps at least this many cells from the wild animal.
+const HANG_BACK_CELLS: float = 6.5
+## It waits this long after the wild animal has gone before coming back.
+const HANG_LINGER: float = 1.5
 ## Sent home from further than this, it trots off and is simply home.
 const WALK_HOME_CELLS: float = 16.0
 
@@ -48,6 +57,8 @@ var _goal_cell: Vector2i = Vector2i(-1, -1)
 var _moving: bool = false
 var _player_was: Vector2
 var _player_velocity: Vector2
+var _hanging: bool = false
+var _hang_linger: float = 0.0
 
 
 func setup(animal_record: Dictionary, biome: Biome, home_pos: Vector2, roam: Rect2) -> void:
@@ -87,6 +98,7 @@ func set_along(along: bool) -> void:
 	if _roam_tween:
 		_roam_tween.kill()
 	_stop()
+	_hanging = false
 	if along:
 		mode = Mode.ALONG
 		_think = 0.0
@@ -176,7 +188,18 @@ func _process_along(delta: float) -> void:
 	if _think <= 0.0:
 		_think = 0.15 if driving else 0.3
 		var away: float = position.distance_to(player.position)
-		if away > LOST_CELLS * Biome.CELL:
+		var wild: Animal = null if driving else _wild_near(player)
+		if wild:
+			if not _hanging:
+				_hanging = true
+				_stop()
+			_hang_linger = HANG_LINGER
+			_hang_back_from(wild, player)
+		elif _hanging:
+			_hang_linger -= _think
+			if _hang_linger <= 0.0 or driving:
+				_hanging = false
+		elif away > LOST_CELLS * Biome.CELL:
 			_turn_up_beside_player()
 		else:
 			var lead: Vector2 = _player_velocity * LEAD_SECONDS if driving else Vector2.ZERO
@@ -194,6 +217,48 @@ func _process_along(delta: float) -> void:
 			else:
 				_speed = catch_up_speed if away > Biome.CELL * 4.0 else follow_speed
 	_set_moving(_advance(delta))
+
+
+## The nearest wild animal out in the open near the player, or null. One
+## still hiding in its bush is never noticed.
+func _wild_near(player: Player) -> Animal:
+	var best: Animal = null
+	var best_distance: float = HANG_NOTICE_CELLS * Biome.CELL
+	for node: Node in get_tree().get_nodes_in_group(&"animal"):
+		var animal: Animal = node as Animal
+		if animal == null or not _biome.is_ancestor_of(animal) or not animal.is_wild_in_the_open():
+			continue
+		var distance: float = animal.position.distance_to(player.position)
+		if distance <= best_distance:
+			best_distance = distance
+			best = animal
+	return best
+
+
+## Keep well back from a wild animal the player is befriending: stay put if
+## far enough already, otherwise walk to a spot behind the player.
+func _hang_back_from(wild: Animal, player: Player) -> void:
+	var enough: float = (HANG_BACK_CELLS - 0.5) * Biome.CELL
+	if position.distance_to(wild.position) >= enough:
+		return
+	if _path_index < _path.size() and _biome.cell_to_world(_goal_cell).distance_to(wild.position) >= enough:
+		return
+	var back: Vector2 = (player.position - wild.position).normalized()
+	if back == Vector2.ZERO:
+		back = Vector2.RIGHT
+	var place: Vector2 = PLACES[int(record.get("pal_spot", 0)) % PLACES.size()]
+	var spot: Vector2 = wild.position + (back * (HANG_BACK_CELLS + 0.5) + back.orthogonal() * place.x) * Biome.CELL
+	_goal_cell = _biome.nearest_walkable(_biome.world_to_cell(spot))
+	_path = _biome.find_path(position, _biome.cell_to_world(_goal_cell))
+	if _path.size() > 1:
+		_path.remove_at(0)
+	_path_index = 0
+	_speed = follow_speed
+
+
+## Hanging back, a pal is not in the way of a tap either.
+func is_hit(world_pos: Vector2) -> bool:
+	return not _hanging and super.is_hit(world_pos)
 
 
 ## This pal's own walkable cell beside the player, or beside the wagon when
@@ -215,6 +280,7 @@ func _turn_up_beside_player() -> void:
 	position = _biome.cell_to_world(_place_cell(_biome.player))
 	_player_was = _biome.player.position
 	_player_velocity = Vector2.ZERO
+	_hanging = false
 	_set_moving(false, true)
 
 

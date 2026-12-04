@@ -133,6 +133,12 @@ func is_wild_and_out() -> bool:
 	return _state == State.WANDER and visible and not befriended and not _popping
 
 
+## Wild and out of its bush, whatever it is doing. Pals keep their distance
+## from it. A hidden animal never counts, so pals give nothing away.
+func is_wild_in_the_open() -> bool:
+	return not befriended and visible and _state != State.HIDDEN and _state != State.RIDING
+
+
 ## Settled and close enough to eat from the player's hand.
 func will_hand_feed() -> bool:
 	return (
