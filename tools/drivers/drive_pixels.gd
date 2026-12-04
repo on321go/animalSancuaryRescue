@@ -1,7 +1,9 @@
 extends SceneTree
-## The pixel-animal trial: the switch in the settings draws the six species
-## with their pixel pictures, in the world and on cards, and switching it off
-## puts the code-drawn animals back. PHASE=2 checks the switch is saved.
+## The look trial: the settings offer three looks. "As it is" is the
+## code-drawn art, "Storybook" lays its sheet over the same art, and "Pixel"
+## draws the six species with their pixel pictures, in the world and on
+## cards. PHASE=2 checks the choice is saved, and that an older save with
+## the on/off "pixels" helper comes back as the right look.
 var out: String = OS.get_environment("SHOTS")
 var phase: String = OS.get_environment("PHASE")
 var fails: int = 0
@@ -117,11 +119,19 @@ func _run() -> void:
 	refind()
 	wagon = main.get_tree().get_first_node_in_group(&"wagon")
 	if phase == "2":
-		check(state.call(&"helper_on", &"pixels"), "the switch is still on after a relaunch")
+		check(state.get(&"look") == &"pixel", "the pixel look is still chosen after a relaunch")
 		await wait(2.0)
 		var again: Array[int] = visuals_with_paint()
 		check(again[0] == 6 and again[1] == 0, "and all six animals at home are drawn as pixels (%d)" % again[0])
 		await shot("p6_loaded")
+		var old: Dictionary = state.call(&"to_save")
+		old.erase("look")
+		old.helpers["pixels"] = true
+		state.call(&"load_save", old)
+		check(state.get(&"look") == &"pixel" and not (state.get(&"helpers") as Dictionary).has(&"pixels"), "an older save with pixel animals on comes back as the pixel look")
+		old.helpers["pixels"] = false
+		state.call(&"load_save", old)
+		check(state.get(&"look") == &"current", "and one with them off comes back as the look as it is")
 		print("FAILS %d" % fails)
 		quit(fails)
 		return
@@ -138,7 +148,8 @@ func _run() -> void:
 	player.position = middle + Vector2(0, 150)
 	player.get("camera").call(&"reset_smoothing")
 	await wait(0.5)
-	check(not state.call(&"helper_on", &"pixels") and visuals_with_paint()[0] == 0, "to begin with the switch is off and every animal is code-drawn")
+	var sheet: CanvasLayer = find_script(main, "StorybookLook")
+	check(state.get(&"look") == &"current" and visuals_with_paint()[0] == 0 and not sheet.visible, "to begin with the look is as it is: every animal code-drawn, no storybook sheet")
 	await shot("p1_off")
 	var settings: Control = find_script(main, "SettingsCard")
 	settings.call(&"open")
@@ -148,11 +159,25 @@ func _run() -> void:
 		if c is BaseButton and not (c is IconButton):
 			rows.append(c)
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(1280, 720))
-	check(rows.size() == 4 and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has a fourth row and still fits the screen")
-	await click(center(rows[3]))
+	var looks: Array = settings.get(&"_look_buttons")
+	var inside: bool = true
+	for b: Control in looks:
+		inside = inside and (settings.get(&"_panel") as Control).get_global_rect().encloses(b.get_global_rect())
+	check(rows.size() == 3 and looks.size() == 3 and inside and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has three helper rows and three looks, and still fits the screen")
+	await shot("p2_settings_current")
+	await click(center(looks[1]))
+	await wait(0.4)
+	check(state.get(&"look") == &"storybook" and sheet.visible and visuals_with_paint()[0] == 0, "a tap on Storybook lays the sheet over the code-drawn animals")
+	await shot("p2_settings_storybook")
+	settings.call(&"close")
+	await wait(0.4)
+	await shot("p2b_storybook")
+	settings.call(&"open")
+	await wait(0.3)
+	await click(center(looks[2]))
 	await wait(0.4)
 	await shot("p2_settings_on")
-	check(state.call(&"helper_on", &"pixels") and not state.call(&"helper_on", &"tracks") and not state.call(&"helper_on", &"rings"), "a tap on the row switches pixel animals on, and nothing else")
+	check(state.get(&"look") == &"pixel" and not sheet.visible and not state.call(&"helper_on", &"tracks") and not state.call(&"helper_on", &"rings"), "a tap on Pixel chooses the pixel look, lifts the sheet, and changes nothing else")
 	settings.call(&"close")
 	await wait(0.6)
 	var now: Array[int] = visuals_with_paint()
@@ -214,10 +239,10 @@ func _run() -> void:
 	find_script(main, "AnimalCard").call(&"_close")
 	await wait(0.3)
 	# And off again.
-	state.call(&"set_helper", &"pixels", false)
+	state.call(&"set_look", &"current")
 	await wait(0.5)
-	check(visuals_with_paint()[0] == 0, "switched off, every animal is code-drawn again")
-	state.call(&"set_helper", &"pixels", true)
+	check(visuals_with_paint()[0] == 0, "back to the look as it is, every animal is code-drawn again")
+	state.call(&"set_look", &"pixel")
 	await wait(0.5)
 	main.call(&"save_game")
 	print("FAILS %d" % fails)

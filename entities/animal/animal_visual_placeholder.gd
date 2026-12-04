@@ -3,7 +3,7 @@ extends Node2D
 ## Code-drawn animal. Final art replaces this scene and keeps the same
 ## three calls: set_species(), set_healing(), play().
 ##
-## A trial (4 Dec 2026): with the "pixels" switch on in the settings, a
+## A trial (4 Dec 2026): with the pixel look chosen in the settings, a
 ## species that has a picture in art/animals/pixel is drawn with it instead,
 ## moved by the same code. Switch it off and nothing here has changed.
 
@@ -71,14 +71,14 @@ func _process(delta: float) -> void:
 static func top(species: SpeciesData) -> float:
 	var usual: float = 78.0 * species.visual_scale
 	var path: String = PIXEL_ART % species.id
-	if not GameState.helper_on(&"pixels") or not ResourceLoader.exists(path):
+	if not GameState.pixel_look() or not ResourceLoader.exists(path):
 		return usual
 	return maxf(usual, (load(path) as Texture2D).get_height() + 14.0)
 
 
 ## This species' pixel picture, or null when the switch is off or it has none.
 func _pixel_texture() -> Texture2D:
-	if not GameState.helper_on(&"pixels"):
+	if not GameState.pixel_look():
 		return null
 	var coat: int = _coat_index()
 	var named: String = String(_species.id) if coat == 0 else "%s_%d" % [_species.id, coat]

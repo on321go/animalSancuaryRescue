@@ -19,6 +19,11 @@ func _ready() -> void:
 	# The day's light tints the world but not the HUD, which is on its own layer.
 	_light = CanvasModulate.new()
 	add_child(_light)
+	# The storybook look is a sheet between the world and the HUD.
+	var storybook: StorybookLook = StorybookLook.new()
+	storybook.layer = 1
+	hud.layer = 2
+	add_child(storybook)
 	var dial: DayDial = DayDial.new()
 	hud.add_child(dial)
 	hud.move_child(dial, 0)
