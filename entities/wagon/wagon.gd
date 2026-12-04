@@ -7,9 +7,16 @@ extends Interactable
 ## Driving uses the battery and the roof panel refills it whenever the wagon
 ## is standing still. A flat battery never strands the player: the wagon
 ## just crawls until it has had some sun.
+##
+## A cart can be built and hitched on behind: the small one seats three more,
+## the big one five more. Which cart there is lives in GameState.
 
-## How many animals ride at once.
+## How many animals ride in the wagon itself. A cart adds more: see seats().
 @export var capacity: int = 3
+## The cart's box, from the wagon's middle: how far back it starts, and how
+## long it is with none, the small cart and the big cart (pixels).
+const CART_HITCH: float = 54.0
+const CART_LENGTHS: Array[float] = [0.0, 64.0, 104.0]
 @export var drive_speed: float = 430.0
 ## Speed with a flat battery.
 @export var limp_speed: float = 120.0
@@ -54,9 +61,30 @@ func has_free_seat() -> bool:
 	return _free_seat() >= 0
 
 
+## Seats in all: the wagon's own and the cart's.
+func seats() -> int:
+	return capacity + GameState.cart_seats()
+
+
 func _free_seat() -> int:
-	_seats.resize(capacity)
+	_seats.resize(seats())
 	return _seats.find(null)
+
+
+## Where the cart's box is, from the wagon's middle. Empty with no cart.
+func cart_box() -> Rect2:
+	var length: float = CART_LENGTHS[GameState.cart]
+	return Rect2(-CART_HITCH - length, -26.0, length, 18.0)
+
+
+## Where a seat is: the first ones along the cab, front to back, the rest
+## along the cart.
+func _seat_place(index: int) -> Vector2:
+	if index < capacity:
+		return Vector2(lerpf(22.0, -22.0, index / maxf(1.0, capacity - 1.0)), -24)
+	var box: Rect2 = cart_box()
+	var along: float = (index - capacity) / maxf(1.0, seats() - capacity - 1.0)
+	return Vector2(lerpf(box.end.x - 14.0, box.position.x + 14.0, along), -21)
 
 
 ## Put any animal's node in a free seat. It becomes a child of the wagon and
@@ -71,8 +99,7 @@ func seat(node: Node2D, hop: bool = true) -> bool:
 	add_child(node)
 	move_child(_front, -1)
 	node.global_position = from
-	# Spread along the cab, the first rider at the front.
-	var place: Vector2 = Vector2(lerpf(22.0, -22.0, index / maxf(1.0, capacity - 1.0)), -24)
+	var place: Vector2 = _seat_place(index)
 	if not hop:
 		node.position = place
 		return true
@@ -136,6 +163,13 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.35))
 	draw_circle(Vector2.ZERO, 40.0, Color(0, 0, 0, 0.16))
 	draw_set_transform(Vector2.ZERO)
+	if GameState.cart > 0:
+		# The cart's shadow and the inside of its box, behind whoever rides.
+		var box: Rect2 = cart_box()
+		draw_set_transform(Vector2(box.get_center().x, 4), 0.0, Vector2(1.0, 0.35))
+		draw_circle(Vector2.ZERO, box.size.x * 0.55, Color(0, 0, 0, 0.16))
+		draw_set_transform(Vector2.ZERO)
+		draw_rect(Rect2(box.position.x, -38, box.size.x, 22), Color("8a6238"))
 	# Inside of the cab, behind driver and riders.
 	draw_rect(Rect2(-34, -44, 68, 30), Color("3f8a9a"))
 	if driver:
@@ -146,6 +180,21 @@ func _draw() -> void:
 
 func _draw_front() -> void:
 	var canvas: Node2D = _front
+	if GameState.cart > 0:
+		# The cart: a wooden box on two wheels, on a bar behind the wagon.
+		var box: Rect2 = cart_box()
+		canvas.draw_line(Vector2(-38, -14), Vector2(box.end.x, -14), Color("47606a"), 4.0)
+		canvas.draw_rect(box, Color("b9895a"))
+		canvas.draw_rect(Rect2(box.position, Vector2(box.size.x, 4)), Color("d3a676"))
+		var plank: float = box.position.x + 20.0
+		while plank < box.end.x - 4.0:
+			canvas.draw_line(Vector2(plank, box.position.y + 4), Vector2(plank, box.end.y), Color("9a6b3f"), 1.5)
+			plank += 20.0
+		for x: float in [box.position.x + 15.0, box.end.x - 15.0]:
+			canvas.draw_circle(Vector2(x, -5), 10.0, Color("3d3a3a"))
+			canvas.draw_circle(Vector2(x, -5), 4.5, Color("d5d0c8"))
+			var turn: Vector2 = Vector2.RIGHT.rotated(_roll) * 8.0
+			canvas.draw_line(Vector2(x, -5) - turn, Vector2(x, -5) + turn, Color("3d3a3a"), 2.0)
 	# Body.
 	canvas.draw_rect(Rect2(-38, -30, 76, 22), Color("5fb7c9"))
 	canvas.draw_rect(Rect2(-38, -30, 76, 5), Color("8fd3e0"))

@@ -18,6 +18,8 @@ enum Mode { HOME, ALONG, GOING_HOME }
 const PLACES: Array[Vector2] = [Vector2(-1.2, 0.7), Vector2(1.2, 0.8), Vector2(0.0, 1.5)]
 ## The same beside the wagon: wider, so nobody runs under the wheels.
 const WAGON_PLACES: Array[Vector2] = [Vector2(-1.7, 0.5), Vector2(1.7, 0.6), Vector2(0.0, 1.7)]
+## And with a cart hitched on behind: the one on that side drops below it.
+const CART_PLACES: Array[Vector2] = [Vector2(-1.6, 1.5), Vector2(1.7, 0.6), Vector2(0.2, 1.8)]
 ## Beside the wagon it heads for where the wagon will be this many seconds
 ## on, so it runs alongside and not behind.
 const LEAD_SECONDS: float = 0.35
@@ -385,7 +387,9 @@ func is_hit(world_pos: Vector2) -> bool:
 ## This pal's own walkable cell beside the player, or beside the wagon when
 ## they are driving. `lead` shifts it to where the wagon is heading.
 func _place_cell(player: Player, lead: Vector2 = Vector2.ZERO) -> Vector2i:
-	var places: Array[Vector2] = WAGON_PLACES if player.is_driving() else PLACES
+	var places: Array[Vector2] = PLACES
+	if player.is_driving():
+		places = CART_PLACES if GameState.cart > 0 else WAGON_PLACES
 	var place: Vector2 = places[int(record.get("pal_spot", 0)) % places.size()]
 	return _biome.nearest_walkable(_biome.world_to_cell(player.position + lead + place * Biome.CELL))
 

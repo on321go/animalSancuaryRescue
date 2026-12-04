@@ -63,6 +63,7 @@ func _ready() -> void:
 	Events.pal_kept.connect(func(_uid: String) -> void: save_game())
 	Events.pal_along_changed.connect(func(_uid: String) -> void: save_game())
 	Events.pal_cheered.connect(func(_uid: String) -> void: save_game())
+	Events.cart_built.connect(func(_cart: int) -> void: save_game())
 	Events.adoption_completed.connect(
 		func(_uid: String, _adopter: StringName, _grade: int) -> void: save_game()
 	)

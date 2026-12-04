@@ -7,7 +7,9 @@ extends Control
 
 const PANEL_SIZE: Vector2 = Vector2(1040, 630)
 const TILE_SIZE: Vector2 = Vector2(150, 206)
-const MAX_TILES: int = 6
+## As many as ride in the wagon with the big cart. More than six are drawn
+## smaller so the row still fits the card.
+const MAX_TILES: int = 8
 
 var _panel: Control
 var _back: IconButton
@@ -107,12 +109,17 @@ func _build_tiles() -> void:
 	var count: int = _animal_uids.size()
 	var gap: float = 16.0
 	var total: float = count * TILE_SIZE.x + (count - 1) * gap
+	var fit: float = minf(1.0, (PANEL_SIZE.x - 40.0) / maxf(total, 1.0))
 	for i: int in count:
 		var tile: BaseButton = BaseButton.new()
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.custom_minimum_size = TILE_SIZE
 		tile.size = TILE_SIZE
-		tile.position = Vector2((PANEL_SIZE.x - total) / 2.0 + i * (TILE_SIZE.x + gap), PANEL_SIZE.y - TILE_SIZE.y - 26.0)
+		tile.scale = Vector2(fit, fit)
+		tile.position = Vector2(
+			(PANEL_SIZE.x - total * fit) / 2.0 + i * (TILE_SIZE.x + gap) * fit,
+			PANEL_SIZE.y - TILE_SIZE.y * fit - 26.0
+		)
 		tile.disabled = not _choosing
 		tile.mouse_filter = Control.MOUSE_FILTER_STOP if _choosing else Control.MOUSE_FILTER_IGNORE
 		tile.draw.connect(_draw_tile.bind(tile, _animal_uids[i]))

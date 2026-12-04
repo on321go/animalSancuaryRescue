@@ -46,4 +46,6 @@ signal land_bought
 ## The player wants to choose a bed for an animal.
 signal bed_pick_requested(animal_uid: String)
 signal buildable_placed(buildable_id: StringName, cell: Vector2i)
+## A cart was built and hitched to the wagon. 1 = the small cart, 2 = the big.
+signal cart_built(cart: int)
 @warning_ignore_restore("unused_signal")

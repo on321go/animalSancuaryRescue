@@ -8,7 +8,9 @@ Scripts that play the game by themselves to test it: they load `scenes/main.tscn
 `drive_*.gd` each cover one feature; `measure*.gd` time the island rebuild and check the terrain cache.
 `drive_island.gd` checks the long home island: sections, rivers and crossings, that every part can be walked to,
 the signs, and a walk from end to end. `drive_minimap.gd` checks the mini-map and how far the wagon's battery goes.
-`drive_sleep.gd` checks the bedtime card with many animals in care. `drive_wagon.gd` checks the wagon's seats. `drive_pals.gd` checks animal pals: the pal button and its question on a ready animal's card,
+`drive_sleep.gd` checks the bedtime card with many animals in care. `drive_wagon.gd` checks the wagon's seats. `drive_cart.gd` checks the wagon cart: one cart plan in the shop at a time,
+building it from the tray onto the wagon, six then eight seats, riders along the cart, pals keeping clear of it, all eight
+on an adopter's card, and (PHASE=2) that the cart is saved. `drive_pals.gd` checks animal pals: the pal button and its question on a ready animal's card,
 the pal space and its three spots, and (PHASE=2) that pals come back from the save and stay through a night.
 `drive_pals_along.gd` checks the come-along button on a pal's card, pals following on foot, going through a sign
 with the player, running beside the wagon, being sent home, and (PHASE=2) that who is along is saved. `drive_pals_back.gd` checks pals hanging back while a wild animal is out:
@@ -24,6 +26,7 @@ Run one from the project folder (Linux, headless display):
       --resolution 1280x720 -s tools/drivers/drive_shop.gd
 
 Some drivers have a PHASE=2 that reloads the save written by phase 1. Keep the window at 1280x720; the taps assume it.
+Run them one or two at a time: several at once slow each other down and a few timing checks then fail.
 
 ## map/
 

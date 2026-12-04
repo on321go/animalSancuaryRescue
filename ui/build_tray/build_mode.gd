@@ -226,10 +226,32 @@ func _fill_tray() -> void:
 	_tray.reset_size()
 
 
-## A tap on a tray button picks it; the end of a swipe does not.
+## A tap on a tray button picks it; the end of a swipe does not. A cart is
+## not placed anywhere: a tap on it builds it straight onto the wagon.
 func _on_item_pressed(buildable_id: StringName) -> void:
-	if not _tray_swiped:
-		_pick_item(buildable_id)
+	if _tray_swiped:
+		return
+	if _is_cart(buildable_id):
+		if GameState.build_cart(buildable_id):
+			_show_wagon()
+			_fill_tray()
+			_pick_item(_first_item())
+			_show_parts()
+		return
+	_pick_item(buildable_id)
+
+
+func _is_cart(buildable_id: StringName) -> bool:
+	return GameState.CART_IDS.has(buildable_id)
+
+
+## Slide the view to the wagon, if it is at the sanctuary, to see its new cart.
+func _show_wagon() -> void:
+	var sanctuary: Sanctuary = _sanctuary()
+	var player: Player = _player()
+	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+	if sanctuary and player and wagon and sanctuary.contains(wagon.position):
+		_slide(wagon.position - (player.position + player.camera.offset))
 
 
 ## Presses on the tray reach here from its buttons too. One that travels
@@ -279,7 +301,10 @@ func _draw_tray_edges() -> void:
 
 ## The thing picked when nothing else is: the first plan owned, or none.
 func _first_item() -> StringName:
-	return _items[0].data.id if not _items.is_empty() else &""
+	for button: BuildItemButton in _items:
+		if not _is_cart(button.data.id):
+			return button.data.id
+	return &""
 
 
 func _pick_item(buildable_id: StringName) -> void:

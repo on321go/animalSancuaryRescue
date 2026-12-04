@@ -4,7 +4,8 @@ extends Resource
 
 @export var id: StringName
 @export var display_name: String
-## &"decoration", &"pen", &"comfort" or &"station".
+## &"decoration", &"pen", &"comfort" or &"station". &"wagon" is not placed at
+## all: it is built straight onto the wagon (the carts).
 @export var category: StringName = &"decoration"
 @export var footprint: Vector2i = Vector2i.ONE
 ## What the plan costs in the shop, once. 0 = needs no plan.

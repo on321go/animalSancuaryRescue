@@ -12,7 +12,13 @@ const BAG_STACK: int = 10
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
 const BUILDABLE_IDS: Array[StringName] = [
 	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big", &"duck_pond",
+	&"cart_small", &"cart_big",
 ]
+## The carts that hitch to the wagon, in the order they are built: the small
+## cart, then its upgrade to the big one. They are not placed anywhere.
+const CART_IDS: Array[StringName] = [&"cart_small", &"cart_big"]
+## Animals that ride in the cart: with none, the small one, the big one.
+const CART_SEATS: Array[int] = [0, 3, 5]
 ## Plans that are never sold: each lies somewhere in the world to be found.
 const FOUND_PLANS: Array[StringName] = [&"duck_pond"]
 ## The sanctuary's land, in cells from its corner: the land it starts with,
@@ -53,6 +59,8 @@ var materials: Dictionary[StringName, int] = {}
 ## Building materials put away in the supply shed at the sanctuary. It has
 ## no limit, and build mode draws from it.
 var shed: Dictionary[StringName, int] = {}
+## The cart hitched to the wagon: 0 = none, 1 = the small cart, 2 = the big.
+var cart: int = 0
 ## Things built at the sanctuary: { id, x, y }, in cells from its corner.
 var placed: Array[Dictionary] = []
 ## Pens built at the sanctuary: { id, x, y }, x and y being the top-left
@@ -167,9 +175,34 @@ func owns_plan(buildable_id: StringName) -> bool:
 func owned_buildables() -> Array[StringName]:
 	var owned: Array[StringName] = []
 	for buildable_id: StringName in BUILDABLE_IDS:
-		if owns_plan(buildable_id):
+		# A cart is in the tray only while it is the next one to build.
+		if owns_plan(buildable_id) and CART_IDS.find(buildable_id) in [-1, cart]:
 			owned.append(buildable_id)
 	return owned
+
+
+## False for a plan the shop does not offer just now. Only one cart plan is
+## on sale at a time: the small cart, then, once that is owned, the big one.
+func plan_on_sale(buildable_id: StringName) -> bool:
+	var step: int = CART_IDS.find(buildable_id)
+	return step < 0 or owns_plan(CART_IDS[0]) == (step == 1)
+
+
+func cart_seats() -> int:
+	return CART_SEATS[cart]
+
+
+## Build the next cart onto the wagon, paid for from the shed. False, and
+## nothing changes, without its plan, out of turn, or if the shed cannot pay.
+func build_cart(buildable_id: StringName) -> bool:
+	var data: BuildableData = buildable_by_id(buildable_id)
+	if data == null or not owns_plan(buildable_id) or CART_IDS.find(buildable_id) != cart:
+		return false
+	if not BuildRules.pay(data.cost_materials, shed):
+		return false
+	cart += 1
+	Events.cart_built.emit(cart)
+	return true
 
 
 ## Buy a plan with Heart Tokens. Returns false, and changes nothing, if it
@@ -177,6 +210,8 @@ func owned_buildables() -> Array[StringName]:
 func buy_plan(buildable_id: StringName) -> bool:
 	var data: BuildableData = buildable_by_id(buildable_id)
 	if data == null or owns_plan(buildable_id) or tokens < data.cost_tokens or FOUND_PLANS.has(buildable_id):
+		return false
+	if not plan_on_sale(buildable_id):
 		return false
 	plans.append(buildable_id)
 	tokens -= data.cost_tokens
@@ -415,6 +450,7 @@ func to_save() -> Dictionary:
 		"tokens": tokens,
 		"materials": stock,
 		"shed": stored,
+		"cart": cart,
 		"placed": placed,
 		"plans": owned,
 		"starter_beds": true,
@@ -447,6 +483,7 @@ func load_save(data: Dictionary) -> void:
 	var stored: Dictionary = data.get("shed", {})
 	for material: String in stored:
 		shed[StringName(material)] = int(stored[material])
+	cart = clampi(int(data.get("cart", 0)), 0, CART_IDS.size())
 	placed.clear()
 	for piece: Dictionary in data.get("placed", []):
 		placed.append({"id": String(piece.id), "x": int(piece.x), "y": int(piece.y)})
@@ -494,6 +531,7 @@ func reset() -> void:
 	berries = 0
 	materials.clear()
 	shed.clear()
+	cart = 0
 	placed.clear()
 	pens.clear()
 	_seed_pen()

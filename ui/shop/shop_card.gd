@@ -4,7 +4,10 @@ extends Control
 ## one costs to build, and a button with the plan's price in Heart Tokens.
 ## A plan already owned shows a tick instead.
 
+## Height of a row, and of a row when there are more of them than fit at that.
 const ROW: float = 82.0
+const ROW_TIGHT: float = 74.0
+const ROWS_BEFORE_TIGHT: int = 7
 ## Height of the title strip above the rows.
 const TOP: float = 96.0
 const WIDTH: float = 660.0
@@ -14,6 +17,9 @@ var _buttons: Dictionary[StringName, BaseButton] = {}
 ## Rises from 1 to 0 after a purchase, for the bump on that row.
 var _bump: float = 0.0
 var _bumped: StringName = &""
+## The plans on the shelf since the shop was last opened.
+var _shelf: Array[StringName] = []
+var _row: float = ROW
 
 
 func _ready() -> void:
@@ -28,7 +34,6 @@ func _ready() -> void:
 	)
 	add_child(dim)
 	_panel = Control.new()
-	_panel.size = Vector2(WIDTH, TOP + _stock().size() * ROW + 16.0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.draw.connect(_draw_panel)
 	add_child(_panel)
@@ -39,18 +44,30 @@ func _ready() -> void:
 	back.position = Vector2(14, 10)
 	back.pressed.connect(close)
 	_panel.add_child(back)
-	var stock: Array[StringName] = _stock()
-	for i: int in stock.size():
+	_fill_shelf()
+	visible = false
+	Events.shop_opened.connect(open)
+
+
+## Lay the shelf out afresh: a row and a price button for each plan on sale.
+## Done each time the shop opens, so a row does not change under a finger.
+func _fill_shelf() -> void:
+	for button: BaseButton in _buttons.values():
+		_panel.remove_child(button)
+		button.queue_free()
+	_buttons.clear()
+	_shelf = _stock()
+	_row = ROW if _shelf.size() <= ROWS_BEFORE_TIGHT else ROW_TIGHT
+	_panel.size = Vector2(WIDTH, TOP + _shelf.size() * _row + 16.0)
+	for i: int in _shelf.size():
 		# An unseen button over the price; the panel draws what it looks like.
 		var button: BaseButton = BaseButton.new()
 		button.focus_mode = Control.FOCUS_NONE
 		button.position = _price_rect(i).position
 		button.size = _price_rect(i).size
-		button.pressed.connect(_buy.bind(stock[i]))
+		button.pressed.connect(_buy.bind(_shelf[i]))
 		_panel.add_child(button)
-		_buttons[stock[i]] = button
-	visible = false
-	Events.shop_opened.connect(open)
+		_buttons[_shelf[i]] = button
 
 
 ## What the shop sells, in order.
@@ -58,16 +75,17 @@ func _stock() -> Array[StringName]:
 	var stock: Array[StringName] = []
 	for buildable_id: StringName in GameState.BUILDABLE_IDS:
 		var data: BuildableData = GameState.buildable_by_id(buildable_id)
-		if data and data.cost_tokens > 0:
+		if data and data.cost_tokens > 0 and GameState.plan_on_sale(buildable_id):
 			stock.append(buildable_id)
 	return stock
 
 
 func _price_rect(row: int) -> Rect2:
-	return Rect2(WIDTH - 176.0, TOP + row * ROW + 8.0, 148.0, ROW - 24.0)
+	return Rect2(WIDTH - 176.0, TOP + row * _row + 8.0, 148.0, _row - 24.0)
 
 
 func open() -> void:
+	_fill_shelf()
 	visible = true
 	_set_player_input(false)
 
@@ -110,24 +128,25 @@ func _draw_panel() -> void:
 	var purse_width: float = font.get_string_size(purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 	TraitIcons.draw_token(_panel, Vector2(WIDTH - 52.0 - purse_width - 26.0, 56), 1.0)
 	_panel.draw_string(font, Vector2(WIDTH - 40.0 - purse_width, 67), purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
-	var stock: Array[StringName] = _stock()
+	var stock: Array[StringName] = _shelf
+	var squeeze: float = (ROW - _row) / 2.0
 	for i: int in stock.size():
 		var data: BuildableData = GameState.buildable_by_id(stock[i])
 		var owned: bool = GameState.owns_plan(stock[i])
 		var can_pay: bool = GameState.tokens >= data.cost_tokens
 		var lift: float = -8.0 * sin(_bump * PI) if _bumped == stock[i] else 0.0
-		var row: Rect2 = Rect2(20.0, TOP + i * ROW + lift, WIDTH - 40.0, ROW - 8.0)
+		var row: Rect2 = Rect2(20.0, TOP + i * _row + lift, WIDTH - 40.0, _row - 8.0)
 		var box: StyleBoxFlat = StyleBoxFlat.new()
 		box.bg_color = Color("f6eedb")
 		box.set_corner_radius_all(22)
 		_panel.draw_style_box(box, row)
-		BuildIcons.draw(_panel, stock[i], row.position + Vector2(56, 37 + BuildIcons.lift(stock[i]) * 0.6), 0.6)
-		_panel.draw_string(font, row.position + Vector2(118, 32), data.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("5a4a42"))
+		BuildIcons.draw(_panel, stock[i], row.position + Vector2(56, 37 - squeeze + BuildIcons.lift(stock[i]) * 0.6), 0.6)
+		_panel.draw_string(font, row.position + Vector2(118, 32 - squeeze), data.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("5a4a42"))
 		# What one costs to build.
 		var x: float = row.position.x + 118.0
 		for item: Variant in data.cost_materials:
-			ItemIcons.draw(_panel, StringName(item), Vector2(x + 14, row.position.y + 54), 0.5)
-			_panel.draw_string(font, Vector2(x + 30, row.position.y + 62), str(int(data.cost_materials[item])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("8a7a6c"))
+			ItemIcons.draw(_panel, StringName(item), Vector2(x + 14, row.position.y + 54 - squeeze), 0.5)
+			_panel.draw_string(font, Vector2(x + 30, row.position.y + 62 - squeeze), str(int(data.cost_materials[item])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("8a7a6c"))
 			x += 58.0
 		var price: Rect2 = _price_rect(i)
 		price.position.y += lift

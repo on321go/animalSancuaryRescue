@@ -43,6 +43,17 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			canvas.draw_colored_polygon(_oval(base, Vector2(32, 22) * s), Color("5fb0e0"))
 			canvas.draw_colored_polygon(_oval(base + Vector2(-6, -5) * s, Vector2(18, 8) * s), Color("8ccbee"))
 			canvas.draw_colored_polygon(_oval(base + Vector2(14, 8) * s, Vector2(8, 5) * s), Color("66b35c"))
+		&"cart_small", &"cart_big":
+			# A wooden box on two wheels with a bar to hitch it; the big one
+			# is longer.
+			var half: float = (34.0 if buildable_id == &"cart_big" else 24.0) * s
+			var c: Vector2 = base + Vector2(-4, 2) * s
+			canvas.draw_line(c + Vector2(half, 2 * s), c + Vector2(half + 12 * s, 2 * s), Color("47606a"), 4.0 * s)
+			canvas.draw_rect(Rect2(c + Vector2(-half, -12 * s), Vector2(half * 2.0, 20 * s)), Color("b9895a"))
+			canvas.draw_rect(Rect2(c + Vector2(-half, -12 * s), Vector2(half * 2.0, 5 * s)), Color("d3a676"))
+			for x: float in [-half + 11 * s, half - 11 * s]:
+				canvas.draw_circle(c + Vector2(x, 12 * s), 9.0 * s, Color("3d3a3a"))
+				canvas.draw_circle(c + Vector2(x, 12 * s), 4.0 * s, Color("d5d0c8"))
 		&"path":
 			# Flat stepping stones.
 			var grey: Color = Color("b7bec3")
