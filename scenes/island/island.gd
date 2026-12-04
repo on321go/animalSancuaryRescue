@@ -137,7 +137,13 @@ const ARRIVALS: Dictionary[StringName, Vector2i] = {
 	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 80),
 }
 ## Cells along each side of one piece of ground.
-const GROUND_PIECE: int = 13
+## The small things on the ground (tufts, flowers, reeds, stones) are drawn
+## in square pieces this many cells a side, and only the pieces on or near
+## the screen exist. The cells' own colours are one picture for the whole
+## island, a pixel a cell.
+const GROUND_PIECE: int = 4
+## Pieces this far beyond the screen's edge are made ready, in pieces.
+const GROUND_AHEAD: int = 2
 const COLOURS: Dictionary[int, Array] = {
 	Terrain.SAND: [Color("f1e3b0"), Color("ecdda8")],
 	Terrain.GRASS: [Color("9ad37a"), Color("94cd74")],
@@ -172,6 +178,9 @@ const COLOURS: Dictionary[int, Array] = {
 ## mornings: { key, terrain, zones, sections, meadow, ponds }. The geography is fixed, so only
 ## a change of land owned makes it worth working out again.
 static var _land_cache: Dictionary = {}
+## A white disc, shared by every dot drawn on the ground.
+const DISC_SIZE: int = 48
+static var _disc: Texture2D
 
 var sanctuary: Sanctuary
 var town: Town
@@ -187,7 +196,17 @@ var _deliver_wait: float = 0.0
 ## Trails and other marks on the ground: over the ground, under everything else.
 var _ground_marks: Node2D
 var _pond_cells: Array[Vector2i] = []
-var _ground_pieces: Array[Node2D] = []
+var _ground: Node2D
+var _ground_base: Node2D
+## The two layers of small things, and each piece's node in each: every
+## line on the ground is drawn before every dot, so each kind goes to the
+## screen in one go.
+var _ground_layers: Array[Node2D] = []
+var _ground_pieces: Dictionary[Vector2i, Array] = {}
+## The trees, bushes and rocks standing on each piece. They are only shown
+## while their piece is near the screen, so the far ones cost nothing to draw.
+var _ground_things: Dictionary[Vector2i, Array] = {}
+var _ground_shown: Rect2i = Rect2i()
 ## True once tonight's animals have come out to hide.
 var _night_out: bool = false
 var _tree_spots: Array[Vector2] = []
@@ -245,8 +264,11 @@ func _on_land_bought() -> void:
 			var cell: Vector2i = sanctuary_origin + Vector2i(x, y)
 			if terrain_at(cell) == Terrain.GRASS:
 				_terrain[cell.y * size_cells.x + cell.x] = Terrain.HOME
-	for piece: Node2D in _ground_pieces:
-		piece.queue_redraw()
+	_land_cache.erase("ground")
+	_ground_base.queue_redraw()
+	for pair: Array in _ground_pieces.values():
+		for piece: Node2D in pair:
+			piece.queue_redraw()
 	_land_cache.erase("picture")
 	sanctuary.land_changed()
 
@@ -310,6 +332,7 @@ func fast_travel(destination: StringName) -> void:
 
 
 func _process(delta: float) -> void:
+	_show_ground_near()
 	_deliver_wait -= delta
 	if _deliver_wait > 0.0:
 		return
@@ -620,6 +643,12 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		obstacle.variation = rng.randf()
 		obstacle.cell = cell
 		obstacle.position = cell_to_world(cell) + Vector2(0, CELL * 0.3)
+		# Hidden until its piece of ground comes near the screen.
+		obstacle.visible = false
+		var piece: Vector2i = cell / GROUND_PIECE
+		if not _ground_things.has(piece):
+			_ground_things[piece] = []
+		_ground_things[piece].append(obstacle)
 		entities.add_child(obstacle)
 		if obstacle.is_hiding_place():
 			bushes.append(obstacle)
@@ -660,6 +689,11 @@ func _free_meadow_cell(rng: RandomNumberGenerator) -> Vector2i:
 
 ## Sort the meadow into the kinds of place animals favour.
 func _map_habitats() -> void:
+	# The same every morning, so kept with the lie of the land.
+	if _land_cache.has("habitats"):
+		for habitat: StringName in _land_cache.habitats:
+			_habitats[habitat] = (_land_cache.habitats[habitat] as Array).duplicate()
+		return
 	_habitats = {&"water": [], &"woods": [], &"flowers": []}
 	for cell: Vector2i in _meadow_cells:
 		var zone: Zone = zone_at(cell)
@@ -674,6 +708,7 @@ func _map_habitats() -> void:
 				near_water = near_water or terrain_at(cell + Vector2i(dx, dy)) == Terrain.WATER
 		if near_water:
 			_habitats[&"water"].append(cell)
+	_land_cache["habitats"] = _habitats.duplicate(true)
 
 
 ## Each animal hides in the kind of place its species favours, so the player
@@ -793,20 +828,81 @@ func _grow_berries(rng: RandomNumberGenerator) -> void:
 		placed += 1
 
 
-## The ground is drawn in pieces, so only the pieces on screen cost anything.
+## The ground is one picture of every cell's colour, with the small things
+## on it drawn in pieces that are only made near the screen.
 func _lay_ground() -> void:
-	var index: int = 0
-	for top: int in range(0, size_cells.y, GROUND_PIECE):
-		for left: int in range(0, size_cells.x, GROUND_PIECE):
-			var piece: Node2D = Node2D.new()
-			var cells: Rect2i = Rect2i(left, top, GROUND_PIECE, GROUND_PIECE).intersection(
+	_ground = Node2D.new()
+	add_child(_ground)
+	move_child(_ground, 0)
+	_ground_base = Node2D.new()
+	_ground_base.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ground_base.draw.connect(_draw_ground_base)
+	_ground.add_child(_ground_base)
+	for layer: int in 2:
+		_ground_layers.append(Node2D.new())
+		_ground.add_child(_ground_layers[layer])
+
+
+## Every cell's colour, a pixel a cell, in its chequered shades. Kept with
+## the lie of the land until the land changes.
+func _ground_picture() -> Texture2D:
+	if not _land_cache.has("ground"):
+		var picture: Image = Image.create(size_cells.x, size_cells.y, false, Image.FORMAT_RGBA8)
+		for index: int in _terrain.size():
+			var kind: int = _terrain[index]
+			if kind != Terrain.SEA:
+				var x: int = index % size_cells.x
+				var y: int = index / size_cells.x
+				picture.set_pixel(x, y, COLOURS[kind][(x + y) % 2])
+		_land_cache["ground"] = ImageTexture.create_from_image(picture)
+	return _land_cache.ground
+
+
+func _draw_ground_base() -> void:
+	_ground_base.draw_texture_rect(_ground_picture(), Rect2(Vector2.ZERO, Vector2(size_cells * CELL)), false)
+
+
+## Make the pieces on and just beyond the screen, and drop those left well
+## behind. Does nothing while the view stays over the same pieces.
+func _show_ground_near() -> void:
+	var view: Rect2 = get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var side: float = GROUND_PIECE * CELL
+	var first: Vector2i = Vector2i((view.position / side).floor()) - Vector2i(GROUND_AHEAD, GROUND_AHEAD)
+	var last: Vector2i = Vector2i((view.end / side).floor()) + Vector2i(GROUND_AHEAD, GROUND_AHEAD)
+	var all: Rect2i = Rect2i(Vector2i.ZERO, Vector2i((size_cells + Vector2i(GROUND_PIECE - 1, GROUND_PIECE - 1)) / GROUND_PIECE))
+	var near: Rect2i = Rect2i(first, last - first + Vector2i.ONE).intersection(all)
+	if near == _ground_shown:
+		return
+	_ground_shown = near
+	for y: int in range(near.position.y, near.end.y):
+		for x: int in range(near.position.x, near.end.x):
+			var at: Vector2i = Vector2i(x, y)
+			if _ground_pieces.has(at):
+				continue
+			var cells: Rect2i = Rect2i(at * GROUND_PIECE, Vector2i(GROUND_PIECE, GROUND_PIECE)).intersection(
 				Rect2i(Vector2i.ZERO, size_cells)
 			)
-			piece.draw.connect(_draw_ground.bind(piece, cells))
-			_ground_pieces.append(piece)
-			add_child(piece)
-			move_child(piece, index)
-			index += 1
+			var pair: Array[Node2D] = []
+			for layer: int in 2:
+				var piece: Node2D = Node2D.new()
+				piece.draw.connect(_draw_ground.bind(piece, cells, layer == 0))
+				_ground_layers[layer].add_child(piece)
+				pair.append(piece)
+			_ground_pieces[at] = pair
+			_show_things(at, true)
+	var keep: Rect2i = near.grow(GROUND_AHEAD + 1)
+	for at: Vector2i in _ground_pieces.keys():
+		if not keep.has_point(at):
+			for piece: Node2D in _ground_pieces[at]:
+				piece.queue_free()
+			_ground_pieces.erase(at)
+			_show_things(at, false)
+
+
+func _show_things(piece: Vector2i, showing: bool) -> void:
+	for thing: Variant in _ground_things.get(piece, []):
+		if is_instance_valid(thing):
+			(thing as CanvasItem).visible = showing
 
 
 func _draw() -> void:
@@ -814,17 +910,27 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(-2000, -2000), Vector2(size_cells * CELL) + Vector2(4000, 4000)), Color("7cc4e8"))
 
 
-func _draw_ground(canvas: Node2D, cells: Rect2i) -> void:
-	for y: int in range(cells.position.y, cells.end.y):
-		for x: int in range(cells.position.x, cells.end.x):
-			var kind: int = _terrain[y * size_cells.x + x]
-			if kind != Terrain.SEA:
-				canvas.draw_rect(Rect2(x * CELL, y * CELL, CELL, CELL), COLOURS[kind][(x + y) % 2])
+func _draw_ground(canvas: Node2D, cells: Rect2i, lines: bool) -> void:
 	# Small things on the ground, on top of every cell's colour. Each cell
-	# always gets the same ones, worked out from where it is.
+	# always gets the same ones, worked out from where it is. `lines` picks
+	# which of the two layers this is: the lines, or everything else.
 	for y: int in range(cells.position.y, cells.end.y):
 		for x: int in range(cells.position.x, cells.end.x):
-			_draw_ground_detail(canvas, Vector2i(x, y), _terrain[y * size_cells.x + x] as Terrain)
+			_draw_ground_detail(canvas, Vector2i(x, y), _terrain[y * size_cells.x + x] as Terrain, lines)
+
+
+## A filled circle on the ground, drawn from one shared picture of a disc so
+## that hundreds of them go to the screen together instead of one at a time.
+func _dot(canvas: Node2D, at: Vector2, radius: float, colour: Color) -> void:
+	if _disc == null:
+		var picture: Image = Image.create(DISC_SIZE, DISC_SIZE, false, Image.FORMAT_RGBA8)
+		var middle: float = (DISC_SIZE - 1) / 2.0
+		for y: int in DISC_SIZE:
+			for x: int in DISC_SIZE:
+				var from_edge: float = DISC_SIZE / 2.0 - Vector2(x - middle, y - middle).length()
+				picture.set_pixel(x, y, Color(1, 1, 1, clampf(from_edge, 0.0, 1.0)))
+		_disc = ImageTexture.create_from_image(picture)
+	canvas.draw_texture_rect(_disc, Rect2(at - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, colour)
 
 
 ## A number from 0 to 1 that is always the same for a cell and a purpose.
@@ -833,61 +939,69 @@ func _chance(cell: Vector2i, salt: int) -> float:
 	return float(posmod(n, 9973)) / 9973.0
 
 
-func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain) -> void:
+func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: bool) -> void:
 	var origin: Vector2 = Vector2(cell * CELL)
 	var at: Vector2 = origin + Vector2(12.0 + _chance(cell, 1) * 40.0, 14.0 + _chance(cell, 2) * 38.0)
 	var roll: float = _chance(cell, 3)
 	match kind:
 		Terrain.BRIDGE:
 			# Planks, with a rail down each side.
-			for plank: int in 4:
-				canvas.draw_rect(Rect2(origin.x + plank * 16.0, origin.y, 2.0, CELL), Color(0, 0, 0, 0.12))
+			if not lines:
+				for plank: int in 4:
+					canvas.draw_rect(Rect2(origin.x + plank * 16.0, origin.y, 2.0, CELL), Color(0, 0, 0, 0.12))
 		Terrain.FORD:
 			# Stepping stones.
-			for stone: Vector2 in [Vector2(18, 20), Vector2(44, 30), Vector2(24, 46)]:
-				canvas.draw_circle(origin + stone + Vector2(0, 2), 11.0, Color(0, 0, 0, 0.12))
-				canvas.draw_circle(origin + stone, 11.0, Color("b9bfc2"))
-				canvas.draw_circle(origin + stone + Vector2(-3, -3), 4.0, Color("d3d8da"))
+			if not lines:
+				for stone: Vector2 in [Vector2(18, 20), Vector2(44, 30), Vector2(24, 46)]:
+					_dot(canvas, origin + stone + Vector2(0, 2), 11.0, Color(0, 0, 0, 0.12))
+					_dot(canvas, origin + stone, 11.0, Color("b9bfc2"))
+					_dot(canvas, origin + stone + Vector2(-3, -3), 4.0, Color("d3d8da"))
 		Terrain.WATER:
 			var in_pond: bool = false
 			for pond: Vector4 in PONDS:
 				in_pond = in_pond or ((Vector2(cell) + Vector2(0.5, 0.5) - Vector2(pond.x, pond.y)) / Vector2(pond.z, pond.w)).length() < 0.92
 			if in_pond and roll < 0.3:
 				# A lily pad, some with a flower.
-				canvas.draw_circle(at, 10.0, Color("5fae62"))
-				canvas.draw_colored_polygon(PackedVector2Array([at, at + Vector2(11, -4), at + Vector2(11, 4)]), COLOURS[kind][0])
-				if roll < 0.12:
-					canvas.draw_circle(at + Vector2(-2, -1), 4.0, Color("ffb3cf"))
+				if not lines:
+					_dot(canvas, at, 10.0, Color("5fae62"))
+					canvas.draw_colored_polygon(PackedVector2Array([at, at + Vector2(11, -4), at + Vector2(11, 4)]), COLOURS[kind][0])
+					if roll < 0.12:
+						_dot(canvas, at + Vector2(-2, -1), 4.0, Color("ffb3cf"))
 			elif roll > 0.72:
 				# A ripple.
-				canvas.draw_line(at + Vector2(-9, 0), at + Vector2(9, 0), Color(1, 1, 1, 0.35), 2.0, true)
-				canvas.draw_line(at + Vector2(-3, 7), at + Vector2(7, 7), Color(1, 1, 1, 0.25), 2.0, true)
+				if lines:
+					canvas.draw_line(at + Vector2(-9, 0), at + Vector2(9, 0), Color(1, 1, 1, 0.35), 2.0)
+					canvas.draw_line(at + Vector2(-3, 7), at + Vector2(7, 7), Color(1, 1, 1, 0.25), 2.0)
 		Terrain.SAND:
-			if roll < 0.1:
-				canvas.draw_circle(at, 3.5, Color("d8c79a"))
-				canvas.draw_circle(at + Vector2(8, 5), 2.5, Color("fff6dd"))
+			if roll < 0.1 and not lines:
+				_dot(canvas, at, 3.5, Color("d8c79a"))
+				_dot(canvas, at + Vector2(8, 5), 2.5, Color("fff6dd"))
 		Terrain.MEADOW, Terrain.FOREST, Terrain.MARSH, Terrain.GRASS:
 			var zone: Zone = zone_at(cell) if kind != Terrain.GRASS else Zone.OPEN
 			if kind != Terrain.GRASS and _beside(cell, [Terrain.WATER]) and roll < 0.55:
-				# Reeds on the bank.
+				# Reeds on the bank: the stems are lines, the heads dots.
 				for i: int in 3:
 					var foot: Vector2 = at + Vector2(i * 7.0 - 7.0, 6.0)
-					canvas.draw_line(foot, foot + Vector2(i - 1.0, -20.0 - i * 3.0), Color("5c9a4c"), 2.0, true)
-					canvas.draw_circle(foot + Vector2(i - 1.0, -22.0 - i * 3.0), 3.0, Color("8a5a34"))
+					if lines:
+						canvas.draw_line(foot, foot + Vector2(i - 1.0, -20.0 - i * 3.0), Color("5c9a4c"), 2.0)
+					else:
+						_dot(canvas, foot + Vector2(i - 1.0, -22.0 - i * 3.0), 3.0, Color("8a5a34"))
 			elif zone == Zone.FLOWERS and roll < 0.7:
-				var petals: Color = [Color("ff9fc0"), Color("fff1a8"), Color("c9b6ff"), Color("ffffff")][int(_chance(cell, 4) * 3.99)]
-				for i: int in 1 + int(roll * 4.0):
-					var flower: Vector2 = origin + Vector2(8.0 + _chance(cell, 10 + i) * 48.0, 8.0 + _chance(cell, 20 + i) * 48.0)
-					canvas.draw_circle(flower, 4.5, petals)
-					canvas.draw_circle(flower, 1.8, Color("f2b01e"))
+				if not lines:
+					var petals: Color = [Color("ff9fc0"), Color("fff1a8"), Color("c9b6ff"), Color("ffffff")][int(_chance(cell, 4) * 3.99)]
+					for i: int in 1 + int(roll * 4.0):
+						var flower: Vector2 = origin + Vector2(8.0 + _chance(cell, 10 + i) * 48.0, 8.0 + _chance(cell, 20 + i) * 48.0)
+						_dot(canvas, flower, 4.5, petals)
+						_dot(canvas, flower, 1.8, Color("f2b01e"))
 			elif kind == Terrain.FOREST and roll < 0.07:
 				# A red mushroom.
-				canvas.draw_rect(Rect2(at + Vector2(-2, -2), Vector2(4, 8)), Color("f4ead8"))
-				canvas.draw_circle(at + Vector2(0, -3), 6.5, Color("d9483f"))
-				canvas.draw_circle(at + Vector2(-2, -5), 1.5, Color.WHITE)
-				canvas.draw_circle(at + Vector2(3, -2), 1.3, Color.WHITE)
-			elif roll > 0.62:
+				if not lines:
+					canvas.draw_rect(Rect2(at + Vector2(-2, -2), Vector2(4, 8)), Color("f4ead8"))
+					_dot(canvas, at + Vector2(0, -3), 6.5, Color("d9483f"))
+					_dot(canvas, at + Vector2(-2, -5), 1.5, Color.WHITE)
+					_dot(canvas, at + Vector2(3, -2), 1.3, Color.WHITE)
+			elif roll > 0.62 and lines:
 				# A tuft of grass.
 				var blade: Color = (COLOURS[kind][0] as Color).darkened(0.16)
 				for i: int in 3:
-					canvas.draw_line(at + Vector2(i * 5.0 - 5.0, 0), at + Vector2(i * 7.0 - 7.0, -9.0), blade, 2.0, true)
+					canvas.draw_line(at + Vector2(i * 5.0 - 5.0, 0), at + Vector2(i * 7.0 - 7.0, -9.0), blade, 2.0)
