@@ -47,3 +47,9 @@ How the pictures in `art/animals/pixel` were made (4 Dec 2026) from seven 1254 b
 cut out the cream background, shrink each to its sprite height by taking the commonest colour in every cell,
 and bring all seven to one shared 48-colour palette. The kitten's baked shadow is removed by a rule at the end.
 The source pictures are not in the project; the paths in the script are where they were when it ran.
+
+## make_pixel_coats.py
+
+Makes coats 2 to 5 of each pixel animal (`<species>_1.png` to `_4.png`) from the picture as drawn, by recolouring
+only its fur colours. Each coat is one colour in the script. Run it from the project folder after changing one;
+pass a file name to also save a sheet of every coat. The order matches each species' `coat_colors`.

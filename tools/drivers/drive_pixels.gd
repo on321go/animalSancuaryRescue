@@ -158,8 +158,41 @@ func _run() -> void:
 	var now: Array[int] = visuals_with_paint()
 	check(now[0] == 6 and now[1] == 0, "all six animals at home are now drawn as pixels (%d)" % now[0])
 	await shot("p3_on")
-	# Half-healed and a different coat still read.
-	rec(uids[1]).coat = "8a8a92"
+	# Every coat in a species' list has its own picture.
+	var all_five: bool = true
+	for kind: String in kinds:
+		var species: Resource = state.call(&"species_by_id", kind)
+		var coats: Array = species.get(&"coat_colors")
+		var seen: Dictionary = {}
+		var look: Node2D = (species.get(&"visual_scene") as PackedScene).instantiate()
+		root.add_child(look)
+		look.call(&"set_species", species)
+		for coat: Color in coats:
+			look.call(&"set_coat", coat)
+			var picture: Texture2D = look.call(&"_pixel_texture")
+			if picture:
+				seen[picture.resource_path] = true
+		look.queue_free()
+		all_five = all_five and coats.size() == 5 and seen.size() == 5
+	check(all_five, "each of the six species has five coats and a different picture for each")
+	# One of each coat side by side, to look at.
+	var row: Array[Node2D] = []
+	for i: int in 5:
+		for k: int in kinds.size():
+			var species: Resource = state.call(&"species_by_id", kinds[k])
+			var look: Node2D = (species.get(&"visual_scene") as PackedScene).instantiate()
+			island.add_child(look)
+			look.call(&"set_species", species)
+			look.call(&"set_coat", (species.get(&"coat_colors") as Array)[i])
+			look.scale = Vector2.ONE * float(species.get(&"visual_scale"))
+			look.position = player.position + Vector2(-260 + i * 90, -20 + k * 46)
+			look.z_index = 50
+			row.append(look)
+	await wait(0.3)
+	await shot("p3b_all_coats")
+	for look: Node2D in row:
+		look.queue_free()
+	rec(uids[1]).coat = (state.call(&"species_by_id", "kitten").get(&"coat_colors") as Array)[2].to_html(false)
 	for n: Node in main.get_tree().get_nodes_in_group(&"resident"):
 		if (n.get(&"record") as Dictionary).uid == uids[1]:
 			state.call(&"dress", n.get(&"visual"), rec(uids[1]))

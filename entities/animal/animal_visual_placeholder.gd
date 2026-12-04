@@ -7,9 +7,11 @@ extends Node2D
 ## species that has a picture in art/animals/pixel is drawn with it instead,
 ## moved by the same code. Switch it off and nothing here has changed.
 
+## Each coat in the species' list has its own picture: <id>.png for the
+## first (as drawn), then <id>_1.png and so on.
 const PIXEL_ART: String = "res://art/animals/pixel/%s.png"
 const PIXEL_SHADER: Shader = preload("res://shaders/animal_sprite.gdshader")
-static var _pixel_textures: Dictionary[StringName, Texture2D] = {}
+static var _pixel_textures: Dictionary[String, Texture2D] = {}
 
 var _species: SpeciesData
 ## This individual's coat. Null until set, which means the species' own colour.
@@ -67,10 +69,31 @@ func _process(delta: float) -> void:
 func _pixel_texture() -> Texture2D:
 	if not GameState.helper_on(&"pixels"):
 		return null
-	if not _pixel_textures.has(_species.id):
-		var path: String = PIXEL_ART % _species.id
-		_pixel_textures[_species.id] = load(path) as Texture2D if ResourceLoader.exists(path) else null
-	return _pixel_textures[_species.id]
+	var coat: int = _coat_index()
+	var named: String = String(_species.id) if coat == 0 else "%s_%d" % [_species.id, coat]
+	if not _pixel_textures.has(named):
+		var path: String = PIXEL_ART % named
+		_pixel_textures[named] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	if _pixel_textures[named] == null and coat != 0:
+		# No picture for this coat: fall back to the one as drawn.
+		_pixel_textures[named] = _pixel_textures.get(String(_species.id), load(PIXEL_ART % _species.id) as Texture2D if ResourceLoader.exists(PIXEL_ART % _species.id) else null)
+	return _pixel_textures[named]
+
+
+## Which of the species' coats this individual has: the nearest in its list.
+func _coat_index() -> int:
+	if _coat == null or _species.coat_colors.is_empty():
+		return 0
+	var mine: Color = _coat as Color
+	var best: int = 0
+	var nearest: float = INF
+	for i: int in _species.coat_colors.size():
+		var other: Color = _species.coat_colors[i]
+		var apart: float = Vector3(mine.r - other.r, mine.g - other.g, mine.b - other.b).length_squared()
+		if apart < nearest:
+			nearest = apart
+			best = i
+	return best
 
 
 ## Draw the pixel picture with its feet at the origin. Each of its pixels is
@@ -82,11 +105,6 @@ func _draw_pixel(picture: Texture2D, lift: float, squash: float, eating: bool) -
 		paint.shader = PIXEL_SHADER
 		material = paint
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var usual: Color = _species.body_color
-	var coat: Color = usual if _coat == null else (_coat as Color)
-	paint.set_shader_parameter(&"hue_shift", coat.h - usual.h if coat.s > 0.05 and usual.s > 0.05 else 0.0)
-	paint.set_shader_parameter(&"sat_mul", clampf(coat.s / maxf(usual.s, 0.05), 0.0, 1.6))
-	paint.set_shader_parameter(&"val_mul", clampf(coat.v / maxf(usual.v, 0.05), 0.6, 1.25))
 	paint.set_shader_parameter(&"healing", _healing)
 	var on_screen: float = maxf(0.01, absf(get_global_transform().get_scale().y))
 	var each: float = maxf(1.0, roundf(on_screen / _species.visual_scale + 0.01)) / on_screen
