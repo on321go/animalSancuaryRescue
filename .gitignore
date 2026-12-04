@@ -2,3 +2,5 @@
 .godot/
 /android/
 .DS_Store
+# Bought art packs: kept on disk, not in the repo; the pieces in use are copied into art/
+art_assets/

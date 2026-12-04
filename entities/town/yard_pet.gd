@@ -43,7 +43,7 @@ func _on_interact(by: Player) -> void:
 	_cheer(0.9, &"happy")
 	var emote: Emote = Emote.new()
 	emote.kind = Emote.Kind.BIG_HEART
-	emote.position = Vector2(4, -78.0 * species.visual_scale - 30.0)
+	emote.position = Vector2(4, -AnimalVisualPlaceholder.top(species) - 30.0)
 	add_child(emote)
 
 

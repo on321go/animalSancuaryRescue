@@ -47,10 +47,12 @@ func _ready() -> void:
 	visual.call(&"set_species", species)
 	GameState.dress(visual, record)
 	_bubbles = Node2D.new()
-	_bubbles.position = Vector2(0, -78.0 * species.visual_scale - 30.0)
+	_bubbles.position = Vector2(0, -AnimalVisualPlaceholder.top(species) - 30.0)
 	_bubbles.z_index = 5
 	_bubbles.draw.connect(_draw_bubbles)
 	add_child(_bubbles)
+	# The pixel pictures stand taller: move the bubbles when the look is switched.
+	Events.helpers_changed.connect(func() -> void: _bubbles.position.y = -AnimalVisualPlaceholder.top(species) - 30.0)
 	Events.brush_finished.connect(_on_brush_finished)
 	Events.adoption_completed.connect(_on_adoption_completed)
 	_rng.randomize()
@@ -280,7 +282,7 @@ func _process(delta: float) -> void:
 func _emote(kind: Emote.Kind) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
-	emote.position = Vector2(4, -78.0 * species.visual_scale - 62.0)
+	emote.position = Vector2(4, -AnimalVisualPlaceholder.top(species) - 62.0)
 	add_child(emote)
 
 

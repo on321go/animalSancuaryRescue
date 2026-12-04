@@ -44,13 +44,16 @@ the picture still shows the working names from before the sections were named.
 
 ## clean_pixel_animals.py
 
-How the pictures in `art/animals/pixel` were made (4 Dec 2026) from seven 1254 by 1254 pixel-style pictures:
-cut out the cream background, shrink each to its sprite height by taking the commonest colour in every cell,
-and bring all seven to one shared 48-colour palette. The kitten's baked shadow is removed by a rule at the end.
-The source pictures are not in the project; the paths in the script are where they were when it ran.
+How the pictures in `art/animals/pixel` were made from seven 1254 by 1254 pixel-style pictures (re-done 4 Dec 2026, evening).
+Each drawing has its own grid of big pixels, about 8 to 10 source pixels each. The script finds that grid and writes
+one picture pixel per drawn pixel, so outlines and small details stay as drawn; a cell that is a good part outline
+becomes outline. The owl and hedgehog were drawn twice as fine, with outlines two pixels thick, and are halved.
+All seven share one 96-colour palette. The kitten's drawn shadow is removed by a rule at the end.
+The first version shrank every picture below its grid (32 to 40 tall), which thinned the outlines and lost detail;
+the pictures are now 36 to 59 tall. The source pictures are not in the project: pass them as `name=file`.
 
 ## make_pixel_coats.py
 
 Makes coats 2 to 5 of each pixel animal (`<species>_1.png` to `_4.png`) from the picture as drawn, by recolouring
-only its fur colours. Each coat is one colour in the script. Run it from the project folder after changing one;
+only its fur colours (a pixel is fur when the nearest known colour to it is a fur colour). Each coat is one colour in the script. Run it from the project folder after changing one;
 pass a file name to also save a sheet of every coat. The order matches each species' `coat_colors`.

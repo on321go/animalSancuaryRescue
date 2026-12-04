@@ -208,6 +208,11 @@ func _run() -> void:
 	var req_card: Control = find_script(main, "RequestCard")
 	req_card.call(&"_close")
 	await wait(0.3)
+	events.emit_signal(&"animal_card_requested", uids[0])
+	await wait(0.6)
+	await shot("p5b_animal_card")
+	find_script(main, "AnimalCard").call(&"_close")
+	await wait(0.3)
 	# And off again.
 	state.call(&"set_helper", &"pixels", false)
 	await wait(0.5)

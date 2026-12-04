@@ -107,7 +107,7 @@ func _ready() -> void:
 	visual.call(&"play", &"idle")
 	# Trust meter above its head.
 	_badge = Node2D.new()
-	_badge.position = Vector2(0, -78.0 * species.visual_scale - 14.0)
+	_badge.position = Vector2(0, -AnimalVisualPlaceholder.top(species) - 14.0)
 	_badge.z_index = 5
 	_badge.draw.connect(_draw_badge)
 	add_child(_badge)
@@ -600,7 +600,7 @@ func _react(animation: StringName, seconds: float) -> void:
 func _emote(kind: Emote.Kind) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
-	emote.position = Vector2(4, -78.0 * species.visual_scale - 32.0)
+	emote.position = Vector2(4, -AnimalVisualPlaceholder.top(species) - 32.0)
 	add_child(emote)
 
 

@@ -3,7 +3,7 @@
 Run from the project folder:  python3 tools/make_pixel_coats.py
 Reads art/animals/pixel/<species>.png (coat 0, as drawn) and writes
 <species>_1.png to <species>_4.png beside it. Only the fur colours listed for
-a species are changed; outlines, eyes, pink ears and cheeks, beaks, feet and
+a species (and shades close to them) are changed; outlines, eyes, pink ears and cheeks, beaks, feet and
 cream bellies stay as drawn. Each fur colour keeps its place in the shading:
 it takes the new coat's hue, and its lightness and strength are moved by as
 much as the coat's main colour moved. To tune a coat, change its colour here
@@ -41,6 +41,19 @@ COATS = {
         [(168, 124, 92), (214, 140, 84), (150, 166, 190), (226, 208, 176)]),
 }
 
+# The other colours of each animal (outlines, eyes, ears, beaks, feet, bellies),
+# from the first cleaning's palette. A pixel is fur when the nearest colour to
+# it, among these and its fur colours, is a fur colour.
+NOT_FUR = {
+    "duckling": [(51, 16, 43), (52, 30, 58), (58, 19, 56), (66, 27, 65), (75, 33, 68), (80, 42, 73), (88, 48, 78), (107, 58, 80), (113, 74, 96), (165, 113, 123), (166, 79, 84), (205, 91, 75), (221, 103, 76), (226, 153, 143), (251, 138, 67), (251, 155, 39), (252, 251, 250)],
+    "bunny": [(58, 19, 56), (66, 27, 65), (75, 33, 68), (80, 42, 73), (88, 48, 78), (107, 58, 80), (165, 113, 123), (166, 79, 84), (186, 103, 95), (200, 114, 104), (205, 91, 75), (212, 132, 120), (221, 103, 76), (226, 153, 143), (232, 135, 97), (248, 132, 125), (252, 251, 250), (253, 231, 196), (253, 235, 209), (253, 241, 219), (253, 244, 225)],
+    "kitten": [(51, 16, 43), (58, 19, 56), (66, 27, 65), (75, 33, 68), (80, 42, 73), (107, 58, 80), (113, 74, 96), (131, 66, 80), (135, 93, 106), (141, 80, 87), (165, 113, 123), (202, 150, 147), (212, 132, 120), (217, 166, 155), (226, 153, 143), (235, 184, 163), (246, 205, 176), (248, 132, 125), (252, 251, 250), (253, 231, 196), (253, 235, 209), (253, 236, 212)],
+    "fox": [(51, 16, 43), (58, 19, 56), (66, 27, 65), (75, 33, 68), (80, 42, 73), (88, 48, 78), (107, 58, 80), (131, 66, 80), (212, 132, 120), (217, 166, 155), (226, 153, 143), (235, 184, 163), (246, 205, 176), (248, 132, 125), (252, 251, 250), (253, 212, 171), (253, 223, 190), (253, 231, 196), (253, 235, 209), (253, 236, 212), (253, 241, 219), (253, 244, 225)],
+    "hedgehog": [(52, 30, 58), (66, 41, 63), (75, 33, 68), (80, 42, 73), (88, 48, 78), (181, 142, 140), (202, 150, 147), (212, 132, 120), (226, 153, 143), (246, 187, 145), (248, 132, 125), (249, 198, 160), (252, 182, 121), (252, 251, 250), (253, 212, 171), (253, 217, 175), (253, 219, 178)],
+    "owl": [(66, 27, 65), (66, 41, 63), (75, 33, 68), (80, 42, 73), (88, 48, 78), (107, 58, 80), (113, 74, 96), (165, 113, 123), (200, 114, 104), (202, 150, 147), (205, 91, 75), (212, 132, 120), (217, 166, 155), (226, 153, 143), (246, 187, 145), (249, 198, 160), (251, 155, 39), (252, 251, 250), (253, 212, 171), (253, 217, 175), (253, 219, 178), (253, 220, 183), (253, 223, 190), (253, 231, 196), (253, 244, 225)],
+    "raccoon": [(51, 16, 43), (52, 30, 58), (58, 19, 56), (66, 27, 65), (66, 41, 63), (75, 33, 68), (80, 42, 73), (88, 48, 78), (107, 58, 80), (113, 74, 96), (166, 79, 84), (217, 166, 155), (235, 184, 163), (246, 205, 176), (248, 132, 125), (252, 251, 250), (253, 223, 190), (253, 231, 196), (253, 235, 209), (253, 236, 212), (253, 237, 217), (253, 241, 219), (253, 244, 225)],
+}
+
 
 def hsv(c):
     return colorsys.rgb_to_hsv(c[0] / 255, c[1] / 255, c[2] / 255)
@@ -58,22 +71,26 @@ def recolour(c, main, coat):
 
 for species, (main, fur, coats) in COATS.items():
     drawn = Image.open(DIR + species + ".png").convert("RGBA")
+    known = [(c, True) for c in fur] + [(c, False) for c in NOT_FUR[species]]
+    is_fur = {}
+    for colour in set(p[:3] for p in drawn.get_flattened_data() if p[3]):
+        is_fur[colour] = min(known, key=lambda k: sum((a - b) ** 2 for a, b in zip(k[0], colour)))[1]
     for index, coat in enumerate(coats, start=1):
         made = drawn.copy()
         px = made.load()
         for y in range(made.height):
             for x in range(made.width):
                 r, g, b, a = px[x, y]
-                if a and (r, g, b) in fur:
+                if a and is_fur[(r, g, b)]:
                     px[x, y] = recolour((r, g, b), main, coat) + (a,)
         made.save(DIR + "%s_%d.png" % (species, index))
 
 if len(sys.argv) > 1:  # a sheet to look at: every species down, its five coats across
-    sheet = Image.new("RGB", (5 * 300, len(COATS) * 250), (120, 170, 110))
+    sheet = Image.new("RGB", (5 * 430, len(COATS) * 370), (120, 170, 110))
     for row, species in enumerate(COATS):
         for index in range(5):
             name = species + (".png" if index == 0 else "_%d.png" % index)
             im = Image.open(DIR + name)
             big = im.resize((im.width * 6, im.height * 6), Image.NEAREST)
-            sheet.paste(big, (index * 300 + 10, row * 250 + 5), big)
+            sheet.paste(big, (index * 430 + 10, row * 370 + 5), big)
     sheet.save(sys.argv[1])

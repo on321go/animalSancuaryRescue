@@ -473,5 +473,5 @@ func _face(direction_x: float) -> void:
 func _emote(kind: Emote.Kind, offset: Vector2 = Vector2.ZERO) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
-	emote.position = Vector2(4, -78.0 * species.visual_scale - 62.0) + offset
+	emote.position = Vector2(4, -AnimalVisualPlaceholder.top(species) - 62.0) + offset
 	add_child(emote)

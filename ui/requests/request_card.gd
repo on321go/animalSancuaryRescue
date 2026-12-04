@@ -8,7 +8,7 @@ extends Control
 ## closes the card and only then is the animal adopted.
 
 const PANEL_SIZE: Vector2 = Vector2(1040, 630)
-const TILE_SIZE: Vector2 = Vector2(150, 206)
+const TILE_SIZE: Vector2 = Vector2(150, 222)
 ## As many as ride in the wagon with the big cart. More than six are drawn
 ## smaller so the row still fits the card.
 const MAX_TILES: int = 8
@@ -170,7 +170,9 @@ func _build_tiles() -> void:
 		tile.mouse_filter = Control.MOUSE_FILTER_STOP if _choosing else Control.MOUSE_FILTER_IGNORE
 		tile.draw.connect(_draw_tile.bind(tile, _animal_uids[i]))
 		tile.pressed.connect(_adopt.bind(_animal_uids[i]))
-		tile.add_child(_animal_visual(_animal_uids[i], Vector2(TILE_SIZE.x / 2.0, 104), 1.0))
+		# The pixel pictures stand taller, so their feet go lower in the tile.
+		var feet: float = 146.0 if GameState.helper_on(&"pixels") else 120.0
+		tile.add_child(_animal_visual(_animal_uids[i], Vector2(TILE_SIZE.x / 2.0, feet), 1.0))
 		_panel.add_child(tile)
 		_tiles.append(tile)
 

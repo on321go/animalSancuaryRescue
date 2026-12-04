@@ -65,6 +65,17 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## How far above its feet the things over an animal's head start (need
+## bubbles, badges, emotes), in the units of whatever holds the animal in the
+## world. The pixel pictures stand taller than the code-drawn animals.
+static func top(species: SpeciesData) -> float:
+	var usual: float = 78.0 * species.visual_scale
+	var path: String = PIXEL_ART % species.id
+	if not GameState.helper_on(&"pixels") or not ResourceLoader.exists(path):
+		return usual
+	return maxf(usual, (load(path) as Texture2D).get_height() + 14.0)
+
+
 ## This species' pixel picture, or null when the switch is off or it has none.
 func _pixel_texture() -> Texture2D:
 	if not GameState.helper_on(&"pixels"):
