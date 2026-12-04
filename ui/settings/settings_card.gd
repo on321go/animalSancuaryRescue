@@ -2,15 +2,18 @@ class_name SettingsCard
 extends Control
 ## Settings, opened from the gear button. For now: how much help the player
 ## gets finding animals. The bush always shakes; paw prints and rings are
-## two extra helpers that can be switched on for an easier game.
+## two extra helpers that can be switched on for an easier game. The last
+## row is a trial: it draws the animals with the pixel-art pictures.
 
-const PANEL_SIZE: Vector2 = Vector2(760, 470)
+const PANEL_SIZE: Vector2 = Vector2(760, 576)
 const ROW_SIZE: Vector2 = Vector2(660, 92)
 const ROWS: Array[Array] = [
 	[&"", "The bush shakes", "Always on"],
 	[&"tracks", "Paw prints", "Faint tracks that hint at the way"],
 	[&"rings", "Rings", "White rings round a shaking bush"],
+	[&"pixels", "Pixel animals", "A trial of the pixel-art look"],
 ]
+const PIXEL_ICON: String = "res://art/animals/pixel/duckling.png"
 
 var _panel: Control
 var _time: float = 0.0
@@ -43,6 +46,14 @@ func _ready() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE if row.disabled else Control.MOUSE_FILTER_STOP
 		row.draw.connect(_draw_row.bind(row, i))
 		row.pressed.connect(_toggle.bind(ROWS[i][0]))
+		if ROWS[i][0] == &"pixels" and ResourceLoader.exists(PIXEL_ICON):
+			var picture: TextureRect = TextureRect.new()
+			picture.texture = load(PIXEL_ICON)
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			picture.scale = Vector2(2, 2)
+			picture.position = Vector2(24, 6)
+			row.add_child(picture)
 		_panel.add_child(row)
 	visible = false
 
@@ -99,7 +110,9 @@ func _draw_row(row: BaseButton, index: int) -> void:
 	# A picture of the helper: a bush, with whatever this row adds.
 	var at: Vector2 = Vector2(58, 70)
 	var shake: float = sin(_time * 30.0) * 2.5 if fmod(_time, 2.0) < 0.6 else 0.0
-	if index == 1:
+	if helper == &"pixels":
+		pass
+	elif index == 1:
 		for i: int in 3:
 			PawTrail.draw_print(row, SpeciesData.Footprint.PAW, Vector2(28.0 + i * 22.0, 58.0 - i * 11.0 + (i % 2) * 12.0), -0.45, 1.0, Color(0.36, 0.3, 0.2, 0.75), 1.25)
 		row.draw_set_transform(Vector2.ZERO)

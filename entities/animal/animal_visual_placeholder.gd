@@ -2,6 +2,14 @@ class_name AnimalVisualPlaceholder
 extends Node2D
 ## Code-drawn animal. Final art replaces this scene and keeps the same
 ## three calls: set_species(), set_healing(), play().
+##
+## A trial (4 Dec 2026): with the "pixels" switch on in the settings, a
+## species that has a picture in art/animals/pixel is drawn with it instead,
+## moved by the same code. Switch it off and nothing here has changed.
+
+const PIXEL_ART: String = "res://art/animals/pixel/%s.png"
+const PIXEL_SHADER: Shader = preload("res://shaders/animal_sprite.gdshader")
+static var _pixel_textures: Dictionary[StringName, Texture2D] = {}
 
 var _species: SpeciesData
 ## This individual's coat. Null until set, which means the species' own colour.
@@ -55,6 +63,46 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## This species' pixel picture, or null when the switch is off or it has none.
+func _pixel_texture() -> Texture2D:
+	if not GameState.helper_on(&"pixels"):
+		return null
+	if not _pixel_textures.has(_species.id):
+		var path: String = PIXEL_ART % _species.id
+		_pixel_textures[_species.id] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _pixel_textures[_species.id]
+
+
+## Draw the pixel picture with its feet at the origin. Each of its pixels is
+## a whole number of screen pixels, whatever size the card or world asks for.
+func _draw_pixel(picture: Texture2D, lift: float, squash: float, eating: bool) -> void:
+	var paint: ShaderMaterial = material as ShaderMaterial
+	if paint == null:
+		paint = ShaderMaterial.new()
+		paint.shader = PIXEL_SHADER
+		material = paint
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var usual: Color = _species.body_color
+	var coat: Color = usual if _coat == null else (_coat as Color)
+	paint.set_shader_parameter(&"hue_shift", coat.h - usual.h if coat.s > 0.05 and usual.s > 0.05 else 0.0)
+	paint.set_shader_parameter(&"sat_mul", clampf(coat.s / maxf(usual.s, 0.05), 0.0, 1.6))
+	paint.set_shader_parameter(&"val_mul", clampf(coat.v / maxf(usual.v, 0.05), 0.6, 1.25))
+	paint.set_shader_parameter(&"healing", _healing)
+	var on_screen: float = maxf(0.01, absf(get_global_transform().get_scale().y))
+	var each: float = maxf(1.0, roundf(on_screen / _species.visual_scale + 0.01)) / on_screen
+	var extent: Vector2 = picture.get_size()
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4) * each)
+	draw_circle(Vector2.ZERO, extent.x * 0.38, Color(0, 0, 0, 0.18))
+	var tilt: float = 0.0
+	var dip: float = 0.0
+	if eating:
+		tilt = _facing * 0.16
+		dip = absf(sin(_time * 11.0)) * 2.0
+	draw_set_transform(Vector2(0, dip - lift), tilt, Vector2(_facing, squash) * each)
+	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), 1.0 - extent.y))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _tint(color: Color) -> Color:
 	var grey: float = color.get_luminance()
 	return Color(grey, grey, grey, color.a).lerp(color, lerpf(0.12, 1.0, _healing))
@@ -78,6 +126,14 @@ func _draw() -> void:
 		&"eat":
 			# Head down, quick little nibbles.
 			nibble = Vector2(6, 9 + absf(sin(_time * 11.0)) * 4.0)
+
+	var picture: Texture2D = _pixel_texture()
+	if picture:
+		_draw_pixel(picture, lift, squash, _animation == &"eat")
+		return
+	if material:
+		material = null
+		texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
 
 	var body: Color = _tint(_species.body_color if _coat == null else (_coat as Color))
 	var dark: Color = _tint(Color("3a2e2a"))

@@ -81,7 +81,9 @@ var mailbox: Array[Dictionary] = []
 ## Extra help finding animals, each switched on or off in the settings.
 ## The hiding bush always shakes; these add to that. They belong to the
 ## player, not to one game, so a new game keeps them.
-var helpers: Dictionary[StringName, bool] = {&"tracks": false, &"rings": false}
+## "pixels" is kept here too, though it is a look and not a helper: the
+## trial switch that draws animals with the pixel-art pictures.
+var helpers: Dictionary[StringName, bool] = {&"tracks": false, &"rings": false, &"pixels": false}
 ## Uids of Ready animals sitting in the wagon for a trip to town.
 var travelling: Array[String] = []
 
@@ -462,7 +464,7 @@ func to_save() -> Dictionary:
 		"mailbox": mailbox,
 		"next_animal_number": _next_animal_number,
 		"species_bag": bag,
-		"helpers": {"tracks": helper_on(&"tracks"), "rings": helper_on(&"rings")},
+		"helpers": {"tracks": helper_on(&"tracks"), "rings": helper_on(&"rings"), "pixels": helper_on(&"pixels")},
 	}
 
 

@@ -18,7 +18,10 @@ with the player, running beside the wagon, being sent home, and (PHASE=2) that w
 nothing given away while it hides, keeping their distance, no taps, and coming back once it is a friend or has hidden. `drive_pals_care.gd` checks the pet and treat buttons on a pal's card:
 what makes a pal happy for the day and how it shows, that a berry is never wasted, a treat on an outing, and (PHASE=2)
 that happy is saved and gone the next morning with nothing else changed. `drive_undo.gd` checks undoing a wrong adoption: the result screen changes nothing until it is closed,
-the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `map_picture.gd` saves a picture of the whole island's terrain to
+the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `drive_pixels.gd` checks the pixel-animal trial:
+the switch in the settings, all six species drawn from `art/animals/pixel`, back to code-drawn when off, and (PHASE=2) that the switch is saved.
+No phase 2, so run with PHASE=1 only: `drive_card`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
+`map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
 Run one from the project folder (Linux, headless display):
@@ -37,3 +40,10 @@ Run them one or two at a time: several at once slow each other down and a few ti
 numbers for the real map, in spots, on an island about 330 by 150.
 The real map now lives in the constants at the top of `scenes/island/island.gd` (346 by 160 cells, same coordinates);
 the picture still shows the working names from before the sections were named.
+
+## clean_pixel_animals.py
+
+How the pictures in `art/animals/pixel` were made (4 Dec 2026) from seven 1254 by 1254 pixel-style pictures:
+cut out the cream background, shrink each to its sprite height by taking the commonest colour in every cell,
+and bring all seven to one shared 48-colour palette. The kitten's baked shadow is removed by a rule at the end.
+The source pictures are not in the project; the paths in the script are where they were when it ran.
