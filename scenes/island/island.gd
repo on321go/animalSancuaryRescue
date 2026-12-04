@@ -301,6 +301,11 @@ func fast_travel(destination: StringName) -> void:
 		var animal: Animal = node as Animal
 		if animal and animal.befriended and animal.get_parent() == entities:
 			animal.teleport(cell_to_world(nearest_walkable(cell + Vector2i(-1, 1))))
+	# Pals that are along go through the sign with the player.
+	for node: Node in get_tree().get_nodes_in_group(&"pal"):
+		var pal: Pal = node as Pal
+		if pal:
+			pal.travel_with_player()
 	player.camera.reset_smoothing()
 
 

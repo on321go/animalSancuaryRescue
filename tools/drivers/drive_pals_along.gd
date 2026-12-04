@@ -177,23 +177,68 @@ func phase_one() -> void:
 	check(rec(uids[1]).pal_along == true, "the tick just closes it")
 	# A sign: the pals turn up beside the player at the other end.
 	events.emit_signal(&"fast_travel_requested", &"meadow")
-	await wait(1.2)
+	await process_frame
 	near = true
-	for uid: String in uids:
-		near = near and cells_from_player(pal_of(uid)) <= 2.6 and on_ground(pal_of(uid))
-	check(player.position.distance_to(sanc.position) > 3000.0 and near, "after a sign to the meadow the three are beside the player again")
+	apart = true
+	for i: int in 3:
+		near = near and cells_from_player(pal_of(uids[i])) <= 2.6 and on_ground(pal_of(uids[i]))
+		for j: int in range(i + 1, 3):
+			apart = apart and pal_of(uids[i]).position.distance_to(pal_of(uids[j]).position) > 40.0
+	check(player.position.distance_to(sanc.position) > 3000.0 and near and apart, "through a sign to the meadow the three arrive with the player, at once, each in its own place")
+	await wait(1.2)
 	await shot("a4_meadow")
 	# Sent home from far away: it trots off and is on its cushion.
 	await toggle_along(uids[2])
 	await wait(1.5)
 	check(rec(uids[2]).pal_along == false and pal_of(uids[2]).get(&"mode") == 0 and pal_world_rect().grow(8).has_point(pal_of(uids[2]).position) and pal_of(uids[2]).modulate.a == 1.0, "sent home from the meadow, the third is back in the pal space")
 	check(cells_from_player(pal_of(uids[0])) <= 2.6 and cells_from_player(pal_of(uids[1])) <= 2.6, "the other two stay with the player")
-	# Driving: get in, drive, get out; the pals are there.
+	# Driving: the pals run beside the wagon the whole way, on the ground,
+	# without ever jumping to catch up, and are there when the player gets out.
 	var wagon: Node2D = main.get_tree().get_first_node_in_group(&"wagon")
+	var two: Array[String] = [uids[0], uids[1]]
 	player.call(&"enter_vehicle", wagon)
-	player.call(&"move_to", island.call(&"cell_to_world", Vector2i(100, 84)))
-	await wait(5.0)
-	check(player.call(&"is_driving") and wagon.position.distance_to(island.call(&"cell_to_world", Vector2i(84, 80))) > 300.0, "the wagon has driven off")
+	await wait(0.5)
+	var drive_from: Vector2 = wagon.position
+	player.call(&"move_to", island.call(&"cell_to_world", Vector2i(150, 84)))
+	var worst: float = 0.0
+	var jump: float = 0.0
+	var grounded_drive: bool = true
+	var seated: bool = false
+	var last_at: Dictionary = {}
+	for uid: String in two:
+		last_at[uid] = pal_of(uid).position
+	var drive_t: float = 0.0
+	var drive_began: int = Time.get_ticks_msec()
+	var pictured: bool = false
+	while drive_t < 7.0:
+		await process_frame
+		drive_t = (Time.get_ticks_msec() - drive_began) / 1000.0
+		for uid: String in two:
+			var pal: Node2D = pal_of(uid)
+			worst = maxf(worst, pal.position.distance_to(wagon.position) / 64.0)
+			jump = maxf(jump, pal.position.distance_to(last_at[uid]))
+			last_at[uid] = pal.position
+			grounded_drive = grounded_drive and on_ground(pal)
+			seated = seated or pal.get_parent() == wagon
+		if drive_t > 3.0 and not pictured:
+			pictured = true
+			await shot("a4b_beside_wagon")
+	check(player.call(&"is_driving") and wagon.position.distance_to(drive_from) > 1600.0, "the wagon has driven a long way (%.0f cells)" % (wagon.position.distance_to(drive_from) / 64.0))
+	check(worst <= 5.0 and jump < 64.0 and grounded_drive, "the two pals ran beside it all the way, on the ground, with no jumps (furthest %.1f cells, biggest step %.0f px)" % [worst, jump])
+	check(not seated and (wagon.get(&"riders") as Array).is_empty(), "and never took a seat")
+	await wait(1.5)
+	var beside_wagon: bool = true
+	for uid: String in two:
+		beside_wagon = beside_wagon and pal_of(uid).position.distance_to(wagon.position) / 64.0 <= 3.0 and pal_of(uid).position.distance_to(wagon.position) > 50.0
+	check(beside_wagon and pal_of(two[0]).position.distance_to(pal_of(two[1]).position) > 40.0, "stopped, they stand beside the wagon, not under it, each in its own place")
+	await shot("a4c_wagon_stopped")
+	# A sign while driving: wagon, player and pals all arrive together.
+	events.emit_signal(&"fast_travel_requested", &"home")
+	await process_frame
+	await process_frame
+	check(player.call(&"is_driving") and cells_from_player(pal_of(two[0])) <= 3.0 and cells_from_player(pal_of(two[1])) <= 3.0, "a sign taken in the wagon brings the pals too")
+	events.emit_signal(&"fast_travel_requested", &"meadow")
+	await wait(0.5)
 	player.call(&"exit_vehicle")
 	await wait(3.0)
 	check(cells_from_player(pal_of(uids[0])) <= 2.6 and cells_from_player(pal_of(uids[1])) <= 2.6, "out of the wagon, the two pals are beside the player")

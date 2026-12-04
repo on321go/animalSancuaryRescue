@@ -10,8 +10,8 @@ Scripts that play the game by themselves to test it: they load `scenes/main.tscn
 the signs, and a walk from end to end. `drive_minimap.gd` checks the mini-map and how far the wagon's battery goes.
 `drive_sleep.gd` checks the bedtime card with many animals in care. `drive_wagon.gd` checks the wagon's seats. `drive_pals.gd` checks animal pals: the pal button and its question on a ready animal's card,
 the pal space and its three spots, and (PHASE=2) that pals come back from the save and stay through a night.
-`drive_pals_along.gd` checks the come-along button on a pal's card, pals following on foot, turning up after a sign or a
-wagon ride, being sent home, and (PHASE=2) that who is along is saved. `map_picture.gd` saves a picture of the whole island's terrain to
+`drive_pals_along.gd` checks the come-along button on a pal's card, pals following on foot, going through a sign
+with the player, running beside the wagon, being sent home, and (PHASE=2) that who is along is saved. `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
 Run one from the project folder (Linux, headless display):

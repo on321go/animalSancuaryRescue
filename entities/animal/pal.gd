@@ -3,16 +3,22 @@ extends Interactable
 ## An animal the player has kept as their own instead of finding it a home.
 ## It lives in the pal space at the sanctuary and has no healing needs:
 ## tapping it says hello and opens its card. From the card it can be told to
-## come along, and then it trots after the player on foot until it is told to
-## stay home again. A pal is company only: it never helps find animals.
+## come along, and then it trots after the player on foot, runs beside the
+## wagon, and goes through signs with them, until it is told to stay home
+## again. A pal is company only: it never helps find animals.
 
 enum Mode { HOME, ALONG, GOING_HOME }
 
 ## Where each pal walks relative to the player, in cells, so three do not
 ## pile up on one spot.
 const PLACES: Array[Vector2] = [Vector2(-1.2, 0.7), Vector2(1.2, 0.8), Vector2(0.0, 1.5)]
-## Further than this from the player on foot, it stops walking and turns up
-## beside them instead (after a wagon ride or a sign).
+## The same beside the wagon: wider, so nobody runs under the wheels.
+const WAGON_PLACES: Array[Vector2] = [Vector2(-1.7, 0.5), Vector2(1.7, 0.6), Vector2(0.0, 1.7)]
+## Beside the wagon it heads for where the wagon will be this many seconds
+## on, so it runs alongside and not behind.
+const LEAD_SECONDS: float = 0.35
+## A safety net only: if it is ever left this far behind (its way was blocked,
+## say), it turns up beside the player instead of being lost.
 const LOST_CELLS: float = 18.0
 ## Sent home from further than this, it trots off and is simply home.
 const WALK_HOME_CELLS: float = 16.0
@@ -40,6 +46,8 @@ var _speed: float = 0.0
 var _think: float = 0.0
 var _goal_cell: Vector2i = Vector2i(-1, -1)
 var _moving: bool = false
+var _player_was: Vector2
+var _player_velocity: Vector2
 
 
 func setup(animal_record: Dictionary, biome: Biome, home_pos: Vector2, roam: Rect2) -> void:
@@ -82,6 +90,9 @@ func set_along(along: bool) -> void:
 	if along:
 		mode = Mode.ALONG
 		_think = 0.0
+		_player_velocity = Vector2.ZERO
+		if _biome.player:
+			_player_was = _biome.player.position
 		_emote(Emote.Kind.BIG_HEART)
 	else:
 		_emote(Emote.Kind.HEART)
@@ -150,42 +161,60 @@ func _process_home(delta: float) -> void:
 	_roam_tween.tween_callback(func() -> void: visual.call(&"play", &"idle"))
 
 
-## Trot after the player, to this pal's own place beside them.
+## Trot after the player, to this pal's own place beside them. When the
+## player is driving, run beside the wagon.
 func _process_along(delta: float) -> void:
 	var player: Player = _biome.player
 	if player == null:
 		return
+	var driving: bool = player.is_driving()
+	if delta > 0.0:
+		var now: Vector2 = ((player.position - _player_was) / delta).limit_length(600.0)
+		_player_velocity = _player_velocity.lerp(now, minf(1.0, delta * 8.0))
+	_player_was = player.position
 	_think -= delta
 	if _think <= 0.0:
-		_think = 0.3
+		_think = 0.15 if driving else 0.3
 		var away: float = position.distance_to(player.position)
 		if away > LOST_CELLS * Biome.CELL:
-			# Left behind by the wagon or a sign: wait, and turn up beside
-			# the player once they are on foot again.
-			_stop()
-			if not player.is_driving():
-				_turn_up_beside_player()
+			_turn_up_beside_player()
 		else:
-			var place: Vector2i = _place_cell(player)
-			if place != _goal_cell and position.distance_to(_biome.cell_to_world(place)) > Biome.CELL * 0.9:
+			var lead: Vector2 = _player_velocity * LEAD_SECONDS if driving else Vector2.ZERO
+			var place: Vector2i = _place_cell(player, lead)
+			var to_place: float = position.distance_to(_biome.cell_to_world(place))
+			if place != _goal_cell and to_place > Biome.CELL * 0.9:
 				_goal_cell = place
 				_path = _biome.find_path(position, _biome.cell_to_world(place))
 				if _path.size() > 1:
 					_path.remove_at(0)
 				_path_index = 0
-			_speed = catch_up_speed if away > Biome.CELL * 4.0 else follow_speed
+			if driving and _biome.wagon:
+				# In its place it matches the wagon; behind, it runs harder.
+				_speed = _biome.wagon.current_speed() * clampf(to_place / maxf(lead.length(), Biome.CELL), 0.7, 1.3)
+			else:
+				_speed = catch_up_speed if away > Biome.CELL * 4.0 else follow_speed
 	_set_moving(_advance(delta))
 
 
-## This pal's own walkable cell beside the player.
-func _place_cell(player: Player) -> Vector2i:
-	var place: Vector2 = PLACES[int(record.get("pal_spot", 0)) % PLACES.size()]
-	return _biome.nearest_walkable(_biome.world_to_cell(player.position + place * Biome.CELL))
+## This pal's own walkable cell beside the player, or beside the wagon when
+## they are driving. `lead` shifts it to where the wagon is heading.
+func _place_cell(player: Player, lead: Vector2 = Vector2.ZERO) -> Vector2i:
+	var places: Array[Vector2] = WAGON_PLACES if player.is_driving() else PLACES
+	var place: Vector2 = places[int(record.get("pal_spot", 0)) % places.size()]
+	return _biome.nearest_walkable(_biome.world_to_cell(player.position + lead + place * Biome.CELL))
+
+
+## The player has gone through a sign: this pal goes with them.
+func travel_with_player() -> void:
+	if mode == Mode.ALONG and _biome.player:
+		_turn_up_beside_player()
 
 
 func _turn_up_beside_player() -> void:
 	_stop()
 	position = _biome.cell_to_world(_place_cell(_biome.player))
+	_player_was = _biome.player.position
+	_player_velocity = Vector2.ZERO
 	_set_moving(false, true)
 
 
