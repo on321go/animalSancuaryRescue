@@ -5,6 +5,10 @@ extends Node2D
 ## with gaps, and stopping short of the hiding place. Each species leaves
 ## its own kind. They stay all day, so they can still be read after the
 ## animal has been found. Only shown when the paw-print helper is on.
+##
+## A night animal's trail is longer and broken up: a stretch of tracks, a
+## long stretch of bare ground, then more. Its prints catch the light of the
+## lantern, like the eyes in the bushes, so they can be picked out in the dark.
 
 ## Pixels between one print and the next within a group.
 const STEP: float = 27.0
@@ -15,16 +19,28 @@ const STOP_SHORT: float = Biome.CELL * 2.6
 const FADE_SECONDS: float = 2.5
 const INK: Color = Color(0.36, 0.3, 0.2)
 const STRENGTH: float = 0.36
+## A broken trail: pixels of tracks, then pixels of bare ground, each
+## shortest and longest.
+const STRETCH: Vector2 = Vector2(Biome.CELL * 4.0, Biome.CELL * 6.0)
+const BREAK: Vector2 = Vector2(Biome.CELL * 4.0, Biome.CELL * 7.0)
+## Prints that catch the light: their colour, how strongly they show at
+## their brightest, and how far past the edge of the light they still catch it.
+const SHINE: Color = Color(0.86, 0.95, 1.0)
+const SHINE_STRENGTH: float = 0.7
+const SHINE_STRETCH: float = 1.7
 
 var species: SpeciesData
 
 ## Each print: { at, angle, side }.
 var _prints: Array[Dictionary] = []
 var _fade: float = -1.0
+## Drawn unshaded over the prints, so the dark does not dim it.
+var _shine: Node2D
 
 
 ## Lay tracks along a route of world positions that ends at the hiding place.
-func setup(of_species: SpeciesData, route: PackedVector2Array) -> void:
+## `broken` leaves long bare stretches along the way.
+func setup(of_species: SpeciesData, route: PackedVector2Array, broken: bool = false) -> void:
 	species = of_species
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(route[0])
@@ -34,7 +50,12 @@ func setup(of_species: SpeciesData, route: PackedVector2Array) -> void:
 	var hopping: bool = species.footprint == SpeciesData.Footprint.LONG_FOOT
 	var along: float = rng.randf_range(10.0, 70.0)
 	var side: float = 1.0
+	var stretch_end: float = along + rng.randf_range(STRETCH.x, STRETCH.y)
 	while along < total - STOP_SHORT:
+		if broken and along > stretch_end:
+			along += rng.randf_range(BREAK.x, BREAK.y)
+			stretch_end = along + rng.randf_range(STRETCH.x, STRETCH.y)
+			continue
 		# One group: a few prints close together, a little off the line.
 		var drift: float = rng.randf_range(-16.0, 16.0)
 		var count: int = rng.randi_range(1, 2) if hopping else rng.randi_range(2, 3)
@@ -57,6 +78,14 @@ func setup(of_species: SpeciesData, route: PackedVector2Array) -> void:
 			along += STEP * (1.7 if hopping else 1.0)
 		along += rng.randf_range(GAP.x, GAP.y)
 	set_process(false)
+	if species.nocturnal:
+		_shine = Node2D.new()
+		var unshaded: CanvasItemMaterial = CanvasItemMaterial.new()
+		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_shine.material = unshaded
+		_shine.draw.connect(_draw_shine)
+		add_child(_shine)
+		set_process(true)
 	visible = GameState.helper_on(&"tracks")
 	Events.helpers_changed.connect(func() -> void: visible = GameState.helper_on(&"tracks"))
 
@@ -85,6 +114,10 @@ func fade_out() -> void:
 
 
 func _process(delta: float) -> void:
+	if _shine and visible:
+		_shine.queue_redraw()
+	if _fade < 0.0:
+		return
 	_fade += delta
 	if _fade >= FADE_SECONDS:
 		queue_free()
@@ -98,6 +131,23 @@ func _draw() -> void:
 	for print_mark: Dictionary in _prints:
 		draw_print(self, species.footprint, print_mark.at, float(print_mark.angle), float(print_mark.side), ink, 1.2)
 	draw_set_transform(Vector2.ZERO)
+
+
+## The same prints again, pale, each as bright as the light falling on it.
+func _draw_shine() -> void:
+	if DayClock.darkness() <= 0.0:
+		return
+	var fading: float = 1.0 if _fade < 0.0 else 1.0 - _fade / FADE_SECONDS
+	var glows: Array[Node] = get_tree().get_nodes_in_group(&"glow")
+	for print_mark: Dictionary in _prints:
+		var lit: float = 0.0
+		for node: Node in glows:
+			lit += (node as Glow).light_at(to_global(print_mark.at), SHINE_STRETCH)
+		if lit <= 0.02:
+			continue
+		var ink: Color = Color(SHINE, SHINE_STRENGTH * fading * clampf(lit * 2.5, 0.0, 1.0))
+		draw_print(_shine, species.footprint, print_mark.at, float(print_mark.angle), float(print_mark.side), ink, 1.2)
+	_shine.draw_set_transform(Vector2.ZERO)
 
 
 ## One track, with its toes pointing along `angle`: the way the animal went.

@@ -176,6 +176,22 @@ func _run() -> void:
 					any_way = true
 		reachable = reachable and any_way
 	check(far_enough and reachable, "all are well away from the player and can be walked to")
+	# Night trails: long, broken up, and made to catch the light.
+	var long_trails: int = 0
+	var broken_trails: int = 0
+	var shining: int = 0
+	for bush: Node2D in newcomers:
+		var trail: Node2D = bush.get(&"trail")
+		if not is_instance_valid(trail):
+			continue
+		var prints: Array = trail.get(&"_prints")
+		var widest: float = 0.0
+		for k: int in range(1, prints.size()):
+			widest = maxf(widest, (prints[k].at as Vector2).distance_to(prints[k - 1].at) / 64.0)
+		if (prints[0].at as Vector2).distance_to(bush.position) / 64.0 >= 15.0: long_trails += 1
+		if widest >= 5.0: broken_trails += 1
+		if trail.get(&"_shine") != null: shining += 1
+	check(long_trails >= 2 and broken_trails >= 2 and shining == long_trails, "night animals leave long trails with bare stretches, and their prints catch the light (%d long, %d broken, %d shining)" % [long_trails, broken_trails, shining])
 	await wait(1.0)
 	check(bushes().size() == 3, "no more come out later the same night")
 	# Eyes need light.

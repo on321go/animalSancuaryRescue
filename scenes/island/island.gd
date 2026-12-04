@@ -745,25 +745,34 @@ func _hide_one(species: SpeciesData, start_cell: Vector2i, placed: Array[Vector2
 	return false
 
 
-## Tracks towards a hiding place, starting a good way off.
+## Tracks towards a hiding place, starting a good way off. A night animal's
+## start much further off and are broken up along the way.
 func _lay_trail(bush: RustlingBush, cell: Vector2i, rng: RandomNumberGenerator) -> void:
 	# The bush's own cell is blocked, so the trail ends at a cell beside it.
 	var finish: Vector2i = approach_cell(cell_to_world(cell), cell_to_world(cell) + Vector2(0, CELL))
-	for attempt: int in 40:
-		var offset: Vector2 = Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(9.0, 14.0)
-		var start: Vector2i = cell + Vector2i(offset.round())
-		if not is_walkable(start):
-			continue
-		var route: PackedVector2Array = grid.get_point_path(start, finish)
-		# No long way round: the tracks should head roughly for the animal.
-		if route.size() < 9 or route.size() > 22:
-			continue
-		route.append(bush.position + Vector2(0, -8))
-		var trail: PawTrail = PawTrail.new()
-		_ground_marks.add_child(trail)
-		trail.setup(bush.species, route)
-		bush.trail = trail
-		return
+	# Each try: how far off it starts (cells, shortest and longest), and how
+	# many steps the way there may take. No long way round: the tracks
+	# should head roughly for the animal.
+	var tries: Array = [[Vector2(9.0, 14.0), Vector2i(9, 22), false]]
+	if bush.species.nocturnal:
+		tries.push_front([Vector2(22.0, 28.0), Vector2i(20, 42), true])
+	for how: Array in tries:
+		var far: Vector2 = how[0]
+		var steps: Vector2i = how[1]
+		for attempt: int in 40:
+			var offset: Vector2 = Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(far.x, far.y)
+			var start: Vector2i = cell + Vector2i(offset.round())
+			if not is_walkable(start):
+				continue
+			var route: PackedVector2Array = grid.get_point_path(start, finish)
+			if route.size() < steps.x or route.size() > steps.y:
+				continue
+			route.append(bush.position + Vector2(0, -8))
+			var trail: PawTrail = PawTrail.new()
+			_ground_marks.add_child(trail)
+			trail.setup(bush.species, route, how[2])
+			bush.trail = trail
+			return
 
 
 func _grow_berries(rng: RandomNumberGenerator) -> void:
