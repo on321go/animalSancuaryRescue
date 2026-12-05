@@ -187,9 +187,9 @@ const COLOURS: Dictionary[int, Array] = {
 ## west of Duck Pond, at the end of the trail.
 @export var duck_pond_plan_cell: Vector2i = Vector2i(41, 95)
 ## Things to gather that appear in the meadow each morning.
-@export var fallen_branches: int = 16
-@export var loose_stones: int = 12
-@export var dropped_feathers: int = 9
+@export var fallen_branches: int = 48
+@export var loose_stones: int = 36
+@export var dropped_feathers: int = 27
 ## Mushrooms to pick each morning, in the woods of Kind Woods.
 @export var mushrooms: int = 20
 ## Wild animals keep at least this far from the sanctuary.
