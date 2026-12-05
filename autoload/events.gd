@@ -43,6 +43,9 @@ signal shop_opened
 ## The "for sale" sign in a field was tapped; and a field was bought.
 signal land_sign_opened
 signal land_bought
+## The cottage for sale in town was tapped; and it was bought.
+signal home_sign_opened
+signal home_bought
 ## The player wants to choose a bed for an animal.
 signal bed_pick_requested(animal_uid: String)
 signal buildable_placed(buildable_id: StringName, cell: Vector2i)

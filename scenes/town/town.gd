@@ -16,6 +16,8 @@ extends Node2D
 ]
 ## The cottage for sale, one day the player's.
 @export var for_sale_lot: Vector2i = Vector2i(255, 93)
+## The yard cell in front of its door.
+@export var home_door_cell: Vector2i = Vector2i(258, 97)
 ## The shop's hall. The shop is used at its door, below the hall.
 @export var shop_lot: Vector2i = Vector2i(261, 85)
 ## A house and the fence in front fill a lot's top four rows; the yard is the
@@ -73,9 +75,13 @@ func setup(biome: Biome) -> void:
 		_stand_home(lot, null)
 	_block_house(for_sale_lot)
 	_stand_home(for_sale_lot, null)
-	var sale_sign: Node2D = Node2D.new()
-	sale_sign.draw.connect(_draw_sale_sign.bind(sale_sign))
-	_stand(sale_sign, for_sale_lot + Vector2i(0, house_size.y))
+	# Its sign in the yard, and its front door: both are tapped to buy it,
+	# and once it is the player's the door leads inside.
+	var island: Island = _biome as Island
+	_stand(HomeSpot.make(HomeSpot.Kind.SIGN, island), for_sale_lot + Vector2i(0, house_size.y))
+	var door: HomeSpot = HomeSpot.make(HomeSpot.Kind.DOOR, island)
+	door.position = Vector2((home_door_cell.x + 0.5) * Biome.CELL + 14.0, home_door_cell.y * Biome.CELL + 2.0)
+	_biome.entities.add_child(door)
 	_block_house(shop_lot)
 	_stand_picture(&"hall", Vector2((shop_lot.x + house_size.x / 2.0) * Biome.CELL, (shop_lot.y + house_size.y) * Biome.CELL))
 	_stand_picture(&"well", _biome.cell_to_world(well_cell) + Vector2(0, Biome.CELL * 0.4))
@@ -122,15 +128,6 @@ func _stand_home(cell: Vector2i, adopter: AdopterData) -> void:
 	if adopter:
 		# On a post in the yard, left of the gate.
 		home.draw.connect(_draw_emblem.bind(home, Vector2(-92, 56), adopter))
-
-
-func _draw_sale_sign(canvas: Node2D) -> void:
-	# A post with a board: a little house on it, for sale.
-	canvas.draw_rect(Rect2(-3, -44, 6, 46), Color("8a5a34"))
-	canvas.draw_rect(Rect2(-24, -74, 48, 34), Color("f4e3c1"))
-	canvas.draw_rect(Rect2(-24, -74, 48, 34), Color("8a5a34"), false, 3.0)
-	canvas.draw_colored_polygon(PackedVector2Array([Vector2(-12, -58), Vector2(0, -69), Vector2(12, -58)]), Color("e8674f"))
-	canvas.draw_rect(Rect2(-9, -58, 18, 13), Color("e8674f"))
 
 
 func _stand(prop: Node2D, cell: Vector2i) -> void:

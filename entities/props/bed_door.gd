@@ -16,6 +16,7 @@ func _process(delta: float) -> void:
 
 
 func _on_interact(_by: Player) -> void:
+	GameState.wake_in_home = false
 	Events.sleep_requested.emit()
 
 

@@ -121,6 +121,27 @@ THINGS["cabin"] = (LODGE2 + "Exterior_objects", (11, 119, 155, 265))
 THINGS["hall"] = (TAVERN2 + "Exterior", (12, 6, 182, 160))
 THINGS["well"] = (HOME2 + "exterior", (1, 498, 36, 538))
 THINGS["picket"] = (TAVERN2 + "Exterior", (195, 312, 253, 327))
+# The player's home, inside (5 Dec 2026), from the home pack: floor, wall, door, window and
+# furniture. These are made three times their size, not twice: the player is tall beside the
+# packs' furniture, and at three a bed is long enough to lie on.
+INSIDE2 = HOME2 + "Interior"
+ROOM2 = HOME2 + "walls_floor"
+THINGS["room_floor"] = (ROOM2, (112, 64, 144, 96))
+THINGS["room_wall"] = [(ROOM2, (48, 64, 80, 88)), (ROOM2, (0, 96, 32, 125))]
+THINGS["room_door"] = (ROOM2, (117, 96, 139, 125))
+THINGS["room_window"] = (ROOM2, (87, 67, 104, 87))
+THINGS["bed"] = (INSIDE2, (51, 0, 74, 39))
+THINGS["table_set"] = (INSIDE2, (9, 146, 72, 201))
+THINGS["bookshelf"] = (INSIDE2, (163, 81, 189, 125))
+THINGS["rug"] = (INSIDE2, (126, 297, 178, 359))
+THINGS["house_plant"] = (INSIDE2, (8, 375, 24, 392))
+THINGS["armchair"] = (INSIDE2, (91, 149, 109, 185))
+THINGS["cupboard"] = (INSIDE2, (86, 2, 105, 29))
+THINGS["drawers"] = (INSIDE2, (123, 7, 136, 26))
+SCALES = {name: 3 for name in (
+    "room_floor", "room_wall", "room_door", "room_window", "bed", "table_set", "bookshelf", "rug",
+    "house_plant", "armchair", "cupboard", "drawers",
+)}
 # Parts of a piece rubbed out, as boxes in the piece's own pixels: the hall's hanging tavern sign.
 ERASED = {"hall": [(153, 88, 170, 154), (162, 60, 170, 90)]}
 # The same homes with the roof in another colour: (the home as drawn, which pixels are roof,
@@ -197,7 +218,7 @@ def things(root, out):
                 im.paste((0, 0, 0, 0), gone)
             if name in STONES:
                 im = im.crop(im.getbbox())
-        times = 1 if name in UNSCALED else SCALE
+        times = 1 if name in UNSCALED else SCALES.get(name, SCALE)
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
     for name, (source, which, turn, strength, brightness) in RECOLOURS.items():
         pieces[name] = recoloured(pieces[source], which, turn, strength, brightness)

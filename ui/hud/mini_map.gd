@@ -72,7 +72,8 @@ func _draw() -> void:
 		draw_rect(Rect2(parked - Vector2(7, 5), Vector2(14, 10)), Color("243b6b"))
 		draw_rect(Rect2(parked - Vector2(5, 3), Vector2(10, 6)), Color("5fd0e6"))
 	# The player: a red dot with a white edge and a slow ring, on top.
-	var here: Vector2 = marker_at(_island.player.position)
+	# Indoors, the dot stays at the home's front door.
+	var here: Vector2 = marker_at(_island.cell_to_world(_island.town.home_door_cell) if _island.in_home() else _island.player.position)
 	var beat: float = fmod(_time, 1.6) / 1.6
 	draw_arc(here, 6.0 + beat * 9.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8 * (1.0 - beat)), 2.0, true)
 	draw_circle(here, 6.5, Color.WHITE)

@@ -249,6 +249,10 @@ static var _disc: Texture2D
 
 var sanctuary: Sanctuary
 var town: Town
+var home_room: HomeRoom
+## Where the player stood before going into their home, to come back out to.
+var _home_came_from: Vector2 = Vector2.ZERO
+var _door_busy: bool = false
 
 var _terrain: PackedByteArray = PackedByteArray()
 ## The zone and the section of every cell, worked out with the terrain.
@@ -312,6 +316,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 	add_child(town)
 	move_child(town, tap_marker.get_index())
 	town.setup(self)
+	home_room = HomeRoom.new()
+	add_child(home_room)
+	move_child(home_room, tap_marker.get_index())
+	home_room.setup(self)
 	var home_sign: Signpost = Signpost.new()
 	home_sign.destination = &"home"
 	grid.set_point_solid(meadow_sign_cell, true)
@@ -340,6 +348,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 		player.add_child(lantern)
 	Events.fast_travel_requested.connect(fast_travel)
 	Events.land_bought.connect(_on_land_bought)
+	# Went to bed at home in town: wake up there, with the wagon at the gate.
+	if GameState.wake_in_home and GameState.home_owned:
+		_wake_in_home.call_deferred()
+	GameState.wake_in_home = false
 
 
 ## A field was bought: its grass becomes sanctuary ground. Roads through it
@@ -396,7 +408,72 @@ func section_at(cell: Vector2i) -> Section:
 
 
 func actions_allowed_at(world_pos: Vector2) -> bool:
-	return not sanctuary.contains(world_pos) and not town.contains(world_pos)
+	return not sanctuary.contains(world_pos) and not town.contains(world_pos) and not home_room.contains(world_pos)
+
+
+func _wake_in_home() -> void:
+	enter_home(true)
+	_home_came_from = Vector2.ZERO
+	if wagon:
+		wagon.position = cell_to_world(nearest_walkable(town.home_door_cell + Vector2i(1, 3)))
+
+
+## Is the player inside their home?
+func in_home() -> bool:
+	return home_room != null and home_room.contains(player.position)
+
+
+## Through the cottage's front door into the room, with pals that are along.
+## The wagon waits outside.
+func enter_home(at_once: bool = false) -> void:
+	if not in_home():
+		_home_came_from = player.position
+	_through_door(cell_to_world(home_room.entry_cell()), at_once)
+
+
+## Back out to the cottage's front door.
+func leave_home() -> void:
+	_through_door(_home_came_from if _home_came_from != Vector2.ZERO else cell_to_world(nearest_walkable(town.home_door_cell + Vector2i(0, 1))), false)
+
+
+## The screen goes dark, the player is somewhere else, and it clears.
+func _through_door(to: Vector2, at_once: bool) -> void:
+	if _door_busy:
+		return
+	player.stop()
+	if at_once:
+		_arrive_at(to)
+		return
+	_door_busy = true
+	player.input_enabled = false
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 5
+	var dark: ColorRect = ColorRect.new()
+	dark.color = Color(0, 0, 0, 0)
+	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(dark)
+	add_child(layer)
+	var fade: Tween = create_tween()
+	fade.tween_property(dark, ^"color:a", 1.0, 0.22)
+	fade.tween_callback(_arrive_at.bind(to))
+	fade.tween_interval(0.12)
+	fade.tween_property(dark, ^"color:a", 0.0, 0.22)
+	fade.tween_callback(func() -> void:
+		layer.queue_free()
+		player.input_enabled = true
+		_door_busy = false
+	)
+
+
+func _arrive_at(to: Vector2) -> void:
+	player.stop()
+	player.position = to
+	for node: Node in get_tree().get_nodes_in_group(&"pal"):
+		var pal: Pal = node as Pal
+		if pal:
+			pal.travel_with_player()
+	player.camera.reset_smoothing()
 
 
 ## A sign takes the player, the wagon, its riders and any followers together.
