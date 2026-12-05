@@ -4,7 +4,7 @@ extends Interactable
 ## door outside in Morgan Town, and the way out and the bed inside. And the
 ## shop's two doors, which work as the home's do.
 
-enum Kind { SIGN, DOOR, EXIT, BED, SHOP_DOOR, SHOP_EXIT }
+enum Kind { SIGN, DOOR, EXIT, BED, SHOP_DOOR, SHOP_EXIT, ROOM_EAST, ROOM_WEST }
 
 var kind: Kind = Kind.SIGN
 var island: Island
@@ -15,6 +15,10 @@ const NEAR: float = 170.0
 const DOOR_BOX: Rect2 = Rect2(-68, -57, 42, 56)
 const EXIT_BOX: Rect2 = Rect2(-33, -87, 66, 87)
 const SHOP_DOOR_BOX: Rect2 = Rect2(-40, -108, 52, 66)
+## The doors between the home's rooms, seen edge on in a side wall: this
+## spot stands in the wall, at the floor's edge.
+const EAST_BOX: Rect2 = Rect2(-4, -86, 22, 86)
+const WEST_BOX: Rect2 = Rect2(-17, -86, 22, 86)
 
 var _time: float = 0.0
 var _near: float = 0.0
@@ -43,6 +47,12 @@ static func make(what: Kind, where: Island) -> HomeSpot:
 		Kind.SHOP_EXIT:
 			spot.pick_offset = EXIT_BOX.get_center()
 			spot.pick_radius = 62.0
+		Kind.ROOM_EAST:
+			spot.pick_offset = EAST_BOX.get_center()
+			spot.pick_radius = 56.0
+		Kind.ROOM_WEST:
+			spot.pick_offset = WEST_BOX.get_center()
+			spot.pick_radius = 56.0
 	return spot
 
 
@@ -54,10 +64,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	# A door the player can go through lights up as they come near.
 	var wanted: float = 0.0
-	if kind == Kind.EXIT or kind == Kind.SHOP_DOOR or kind == Kind.SHOP_EXIT or (kind == Kind.DOOR and GameState.home_owned):
+	if kind == Kind.EXIT or kind == Kind.SHOP_DOOR or kind == Kind.SHOP_EXIT or kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST or (kind == Kind.DOOR and GameState.home_owned):
 		var player: Node2D = get_tree().get_first_node_in_group(&"player") as Node2D
 		var foot: Vector2 = global_position + Vector2(_box().get_center().x, 0)
-		var here: bool = island.in_home() if kind == Kind.EXIT else (island.in_shop() if kind == Kind.SHOP_EXIT else not island.indoors())
+		var here: bool = island.in_home() if (kind == Kind.EXIT or kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST) else (island.in_shop() if kind == Kind.SHOP_EXIT else not island.indoors())
 		if player and player.global_position.distance_to(foot) <= NEAR and here:
 			wanted = 1.0
 	_near = move_toward(_near, wanted, delta * 5.0)
@@ -70,6 +80,10 @@ func _box() -> Rect2:
 			return DOOR_BOX
 		Kind.SHOP_DOOR:
 			return SHOP_DOOR_BOX
+		Kind.ROOM_EAST:
+			return EAST_BOX
+		Kind.ROOM_WEST:
+			return WEST_BOX
 	return EXIT_BOX
 
 
@@ -98,6 +112,10 @@ func _on_interact(by: Player) -> void:
 			island.enter_shop()
 		Kind.SHOP_EXIT:
 			island.leave_shop()
+		Kind.ROOM_EAST:
+			island.go_home_room(1)
+		Kind.ROOM_WEST:
+			island.go_home_room(0)
 
 
 func _draw() -> void:
@@ -124,6 +142,10 @@ func _draw() -> void:
 			_draw_lit_door(EXIT_BOX)
 		Kind.SHOP_DOOR:
 			_draw_lit_door(SHOP_DOOR_BOX)
+		Kind.ROOM_EAST:
+			_draw_lit_side(EAST_BOX, 1.0)
+		Kind.ROOM_WEST:
+			_draw_lit_side(WEST_BOX, -1.0)
 		Kind.BED:
 			# A moon above the bed, as above the sanctuary cottage's door.
 			IconButton.draw_moon(self, Vector2(0, -178 + bob), 0.5)
@@ -148,6 +170,23 @@ func _draw_lit_door(box: Rect2) -> void:
 	# The arrow bobs towards the door.
 	var tip: Vector2 = Vector2(box.get_center().x, box.position.y - 14.0 - pulse * 8.0)
 	var arrow: PackedVector2Array = PackedVector2Array([tip, tip + Vector2(15, 18), tip + Vector2(6, 18), tip + Vector2(6, 34), tip + Vector2(-6, 34), tip + Vector2(-6, 18), tip + Vector2(-15, 18)])
+	draw_colored_polygon(arrow, Color(1, 1, 1, 0.95 * _near))
+	arrow.append(arrow[0])
+	draw_polyline(arrow, Color("8a5a34", 0.9 * _near), 2.5, true)
+
+
+## A door seen edge on in a side wall, glowing, with an arrow pointing
+## through it: to the right (1) or the left (-1).
+func _draw_lit_side(box: Rect2, way: float) -> void:
+	if _near <= 0.01:
+		return
+	var pulse: float = 0.5 + 0.5 * sin(_time * 5.0)
+	draw_rect(box, Color(1.0, 0.93, 0.6, (0.3 + 0.2 * pulse) * _near))
+	draw_rect(box, Color(1.0, 0.86, 0.35, (0.75 + 0.25 * pulse) * _near), false, 5.0)
+	draw_rect(box, Color(1, 1, 1, 0.9 * _near), false, 2.0)
+	# The arrow stands on the floor beside the door and bobs towards it.
+	var tip: Vector2 = Vector2(box.get_center().x - way * (20.0 - pulse * 8.0), box.get_center().y)
+	var arrow: PackedVector2Array = PackedVector2Array([tip, tip + Vector2(-18 * way, 15), tip + Vector2(-18 * way, 6), tip + Vector2(-34 * way, 6), tip + Vector2(-34 * way, -6), tip + Vector2(-18 * way, -6), tip + Vector2(-18 * way, -15)])
 	draw_colored_polygon(arrow, Color(1, 1, 1, 0.95 * _near))
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color("8a5a34", 0.9 * _near), 2.5, true)

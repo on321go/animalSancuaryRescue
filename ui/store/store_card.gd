@@ -1,16 +1,21 @@
 class_name StoreCard
 extends Control
-## The shop's furniture: a tile for each piece on sale, five across and two
-## down, each with its picture, its name and its price in mushrooms. A tap
+## The shop's goods for the home: a tile for each thing on sale, ten to a
+## page (five across and two down) with arrows to turn the page, each with
+## its picture, its name and its price in mushrooms. The first is another
+## room for the home; the rest are furniture. A tap
 ## on a tile buys the piece, and it waits in the player's home to be placed
 ## (see HomeArrange); a piece already bought shows a tick. With no home yet
 ## nothing can be bought, and the card says so.
 
-const PANEL_SIZE: Vector2 = Vector2(1000, 600)
+const PANEL_SIZE: Vector2 = Vector2(1000, 648)
 const TILE: Vector2 = Vector2(176, 206)
 const GAP: float = 12.0
 const TOP: float = 132.0
 const ACROSS: int = 5
+const PER_PAGE: int = 10
+## The home's second room, sold like the furniture.
+const ROOM: Dictionary = {"id": &"room_2", "name": "Another room", "piece": &"room_door"}
 ## The tallest and widest a picture may be drawn on its tile.
 const PICTURE_ROOM: Vector2 = Vector2(150, 104)
 
@@ -19,6 +24,9 @@ var _tiles: Dictionary[StringName, BaseButton] = {}
 ## Rises from 1 to 0 after a purchase, for the bump on that tile.
 var _bump: float = 0.0
 var _bumped: StringName = &""
+var _entries: Array[Dictionary] = []
+var _page: int = 0
+var _turn: Array[BaseButton] = []
 
 
 func _ready() -> void:
@@ -45,18 +53,31 @@ func _ready() -> void:
 	back.position = Vector2(14, 10)
 	back.pressed.connect(close)
 	_panel.add_child(back)
+	_entries = [ROOM]
+	_entries.append_array(Furniture.ITEMS)
 	var left: float = (PANEL_SIZE.x - ACROSS * TILE.x - (ACROSS - 1) * GAP) / 2.0
-	for i: int in Furniture.ITEMS.size():
-		var id: StringName = Furniture.ITEMS[i].id
+	for i: int in _entries.size():
+		var id: StringName = _entries[i].id
+		var place: int = i % PER_PAGE
 		var tile: BaseButton = BaseButton.new()
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tile.position = Vector2(left + (i % ACROSS) * (TILE.x + GAP), TOP + (i / ACROSS) * (TILE.y + GAP))
+		tile.position = Vector2(left + (place % ACROSS) * (TILE.x + GAP), TOP + (place / ACROSS) * (TILE.y + GAP))
 		tile.size = TILE
-		tile.draw.connect(_draw_tile.bind(tile, Furniture.ITEMS[i]))
+		tile.draw.connect(_draw_tile.bind(tile, _entries[i]))
 		tile.pressed.connect(_on_buy.bind(id))
 		_panel.add_child(tile)
 		_tiles[id] = tile
+	# Arrows under the tiles turn the page.
+	for way: int in [-1, 1]:
+		var arrow: BaseButton = BaseButton.new()
+		arrow.focus_mode = Control.FOCUS_NONE
+		arrow.size = Vector2(72, 56)
+		arrow.position = Vector2(PANEL_SIZE.x / 2.0 + way * 110.0 - 36.0, PANEL_SIZE.y - 70.0)
+		arrow.draw.connect(_draw_arrow.bind(arrow, way))
+		arrow.pressed.connect(_turn_page.bind(way))
+		_panel.add_child(arrow)
+		_turn.append(arrow)
 	visible = false
 	Events.store_opened.connect(open)
 
@@ -71,8 +92,20 @@ func close() -> void:
 	_set_player_input(true)
 
 
+func pages() -> int:
+	return (_entries.size() + PER_PAGE - 1) / PER_PAGE
+
+
+func _turn_page(way: int) -> void:
+	_page = clampi(_page + way, 0, pages() - 1)
+
+
+func _owned(id: StringName) -> bool:
+	return GameState.home_rooms >= 2 if id == ROOM.id else GameState.owns_furniture(id)
+
+
 func _on_buy(id: StringName) -> void:
-	if GameState.buy_furniture(id):
+	if GameState.buy_room() if id == ROOM.id else GameState.buy_furniture(id):
 		_bumped = id
 		_bump = 1.0
 
@@ -83,8 +116,15 @@ func _process(delta: float) -> void:
 	_bump = maxf(0.0, _bump - delta * 2.5)
 	_panel.position = ((size - PANEL_SIZE) / 2.0).round()
 	_panel.queue_redraw()
-	for tile: BaseButton in _tiles.values():
+	for i: int in _entries.size():
+		var tile: BaseButton = _tiles[_entries[i].id]
+		tile.visible = i / PER_PAGE == _page
+		tile.disabled = not (GameState.home_owned and not _owned(_entries[i].id) and GameState.purse >= Furniture.price(_entries[i].id))
 		tile.queue_redraw()
+	_turn[0].disabled = _page == 0
+	_turn[1].disabled = _page == pages() - 1
+	for arrow: BaseButton in _turn:
+		arrow.queue_redraw()
 
 
 func _set_player_input(enabled: bool) -> void:
@@ -104,20 +144,34 @@ func _draw_panel() -> void:
 	var says: String = "Something for your home?" if GameState.home_owned else "Buy a home first, then come and furnish it!"
 	if not GameState.home_stored.is_empty():
 		says = "It is waiting at home: press the hammer there!"
+	if _bumped == ROOM.id and GameState.home_rooms >= 2 and _bump > 0.0:
+		says = "A new door has opened in your home!"
 	_panel.draw_string(font, Vector2(226, 74), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
 	# What the player has to spend, top right.
 	var purse: String = str(GameState.purse)
 	var purse_width: float = font.get_string_size(purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 	ItemIcons.draw(_panel, &"mushroom", Vector2(PANEL_SIZE.x - 70.0 - purse_width, 62), 0.8)
 	_panel.draw_string(font, Vector2(PANEL_SIZE.x - 44.0 - purse_width, 74), purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
+	# Which page this is: a dot for each, the open one dark.
+	for i: int in pages():
+		_panel.draw_circle(Vector2(PANEL_SIZE.x / 2.0 + (i - (pages() - 1) / 2.0) * 26.0, PANEL_SIZE.y - 42.0), 8.0, Color("8a7a6c") if i == _page else Color("e2d6bd"))
+
+
+func _draw_arrow(arrow: BaseButton, way: int) -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("ffe2a8") if arrow.get_draw_mode() == BaseButton.DRAW_PRESSED else Color("f6eedb")
+	box.set_corner_radius_all(20)
+	arrow.draw_style_box(box, Rect2(Vector2.ZERO, arrow.size))
+	var c: Vector2 = arrow.size / 2.0
+	var ink: Color = Color("5a4a42") if not arrow.disabled else Color("d8cdb8")
+	arrow.draw_colored_polygon(PackedVector2Array([c + Vector2(way * 14, 0), c + Vector2(-way * 10, -15), c + Vector2(-way * 10, 15)]), ink)
 
 
 func _draw_tile(tile: BaseButton, entry: Dictionary) -> void:
 	var id: StringName = entry.id
-	var owned: bool = GameState.owns_furniture(id)
+	var owned: bool = _owned(id)
 	var cost: int = Furniture.price(id)
-	var can_pay: bool = GameState.home_owned and not owned and GameState.purse >= cost
-	tile.disabled = not can_pay
+	var can_pay: bool = not tile.disabled
 	var bump: float = _bump if _bumped == id else 0.0
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = Color("f1f7e8") if owned else (Color("ffe2a8") if tile.get_draw_mode() == BaseButton.DRAW_PRESSED else Color("f6eedb"))

@@ -83,7 +83,7 @@ func _run() -> void:
 		for c: Node in main.get_node("HUD").get_children():
 			if named(c) == "TitleCard":
 				c.queue_free()
-		check((state.get(&"furniture") as Array).size() == 10 and state.get(&"purse") == 4, "after a relaunch the ten pieces and the 4 mushrooms left are still there")
+		check((state.get(&"furniture") as Array).size() == 25 and state.get(&"purse") == 4, "after a relaunch the twenty-five pieces and the 4 mushrooms left are still there")
 		var room2: Node = island.get(&"home_room")
 		island.call(&"enter_home", true)
 		await wait(0.6)
@@ -103,14 +103,14 @@ func _run() -> void:
 	var shop: Node = island.get(&"shop_room")
 	var home: Node = island.get(&"home_room")
 	var counter: Node = find_script(main, "TokenCounter")
-	check(items.size() == 10 and state.get(&"purse") == 0 and (state.get(&"furniture") as Array).is_empty(), "the shop sells ten pieces; the game starts with none and an empty purse")
+	check(items.size() == 25 and state.get(&"purse") == 0 and (state.get(&"furniture") as Array).is_empty(), "the shop sells twenty-five pieces; the game starts with none and an empty purse")
 	var dearest: int = 0
 	var total: int = 0
 	for entry: Dictionary in items:
 		var cost: int = furniture_script.call(&"price", entry.id)
 		dearest = maxi(dearest, cost)
 		total += cost
-	check(dearest == 25 and total == 130 and furniture_script.call(&"price", &"sofa", &"nowhere") == -1, "prices are kept by town: 130 mushrooms for all ten in Morgan Town, none dearer than 25, and no price in a town without a shop")
+	check(dearest == 40 and total == 379 and furniture_script.call(&"price", &"room_2") == 60 and furniture_script.call(&"price", &"sofa", &"nowhere") == -1, "prices are kept by town: 379 mushrooms for all twenty-five in Morgan Town, none dearer than 40, a second room for 60, and no price in a town without a shop")
 	# A picked mushroom goes into the purse.
 	state.call(&"add_item", &"mushroom")
 	check(state.get(&"purse") == 1 and (state.call(&"bag_stacks") as Array).is_empty(), "a picked mushroom goes into the purse, not the bag")
@@ -156,7 +156,10 @@ func _run() -> void:
 	var inside: bool = Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses(panel.get_global_rect())
 	for tile: Control in tiles.values():
 		inside = inside and panel.get_global_rect().encloses(tile.get_global_rect())
-	check(tiles.size() == 10 and inside, "the store shows ten tiles, all inside the card, and the card fits the screen")
+	var showing: int = 0
+	for tile: Control in tiles.values():
+		if tile.visible: showing += 1
+	check(tiles.size() == 26 and showing == 10 and card.call(&"pages") == 3 and inside, "the store has twenty-six tiles (a room and the pieces) on three pages of ten, all inside the card, and the card fits the screen")
 	state.set(&"purse", 100)
 	await wait(0.3)
 	var pressable: int = 0
@@ -169,7 +172,13 @@ func _run() -> void:
 	pressable = 0
 	for tile: BaseButton in tiles.values():
 		if not tile.disabled: pressable += 1
-	check(state.get(&"purse") == 70 and pressable == 10, "with a home and 70 mushrooms every tile can be pressed")
+	check(state.get(&"purse") == 70 and pressable == 26, "with a home and 70 mushrooms every tile can be pressed")
+	card.call(&"_turn_page", 1)
+	await wait(0.3)
+	check((tiles[&"stool"] as Control).visible and not (tiles[&"chair"] as Control).visible, "the arrow turns to the second page")
+	await shot("t3b_page2")
+	card.call(&"_turn_page", -1)
+	await wait(0.3)
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.4)
 	check(state.call(&"owns_furniture", &"chair") and state.get(&"purse") == 62 and (tiles[&"chair"] as BaseButton).disabled and card.visible, "a tap on the chair buys it for 8 and the store stays open, the chair ticked")
@@ -185,14 +194,15 @@ func _run() -> void:
 	await wait(0.3)
 	check((counter.get(&"_mushrooms") as int) == 9, "the purse on the screen shows 9")
 	# Everything else, then home to see it.
-	state.set(&"purse", 126)
+	state.set(&"purse", 375)
 	for entry: Dictionary in items:
 		if entry.id != &"chair":
 			state.call(&"buy_furniture", entry.id)
-	check((state.get(&"furniture") as Array).size() == 10 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 10, "all ten bought for 130 in all (4 left of 126 and the 8 already spent), all waiting to be placed")
+	check((state.get(&"furniture") as Array).size() == 25 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 25, "all twenty-five bought for 379 in all (4 left of 375 and the 8 already spent), all waiting to be placed")
 	# Put each out in its first place, as a player might.
 	for entry: Dictionary in items:
-		state.call(&"move_furniture", entry.id, entry.cell)
+		if entry.has("cell"):
+			state.call(&"move_furniture", entry.id, entry.cell)
 	var out_spot: Node2D = spot(5)
 	await click(out_spot.get_viewport().get_canvas_transform() * (out_spot.position + Vector2(0, -44)))
 	t = 0.0
@@ -213,7 +223,7 @@ func _run() -> void:
 				free += 1
 				if (island.call(&"find_path", player.position, island.call(&"cell_to_world", Vector2i(x, y))) as PackedVector2Array).size() > 0 or Vector2i(x, y) == island.call(&"world_to_cell", player.position):
 					reach += 1
-	check(free == 48 and reach == free and island.call(&"is_walkable", home.call(&"entry_cell")), "with all ten pieces in, 48 of the home's 72 squares are still floor, all reachable, and the doorway is clear")
+	check(free == 48 and reach == free and island.call(&"is_walkable", home.call(&"entry_cell")), "with the first ten pieces out in their first places, 48 of the home's 72 squares are still floor, all reachable, and the doorway is clear")
 	check(island.call(&"in_home") and not island.call(&"in_shop") and curtain.visible, "in the home the game knows it is the home and not the shop")
 	main.call(&"save_game")
 	await shot("t6_done")

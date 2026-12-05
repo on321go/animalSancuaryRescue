@@ -68,6 +68,10 @@ var furniture: Array[StringName] = []
 ## Where the player has moved pieces to in the home: id -> cell from the
 ## room's top left corner. A piece not listed stands where Furniture says.
 var home_layout: Dictionary[StringName, Vector2i] = {}
+## How many rooms the home has: one, and a second bought at the shop.
+var home_rooms: int = 1
+## Which room each piece is in, if not the first: id -> room.
+var home_room_of: Dictionary[StringName, int] = {}
 ## Pieces put away: owned, but not standing in the room. What is bought at
 ## the shop arrives here, for the player to place.
 var home_stored: Array[StringName] = []
@@ -491,12 +495,33 @@ func furniture_cell(id: StringName) -> Vector2i:
 	return home_layout.get(id, Furniture.item(id).get("cell", Vector2i.ZERO))
 
 
+## The room a piece is in: 0 is the first.
+func furniture_room(id: StringName) -> int:
+	return home_room_of.get(id, 0)
+
+
 ## Put a piece somewhere else in the home, or out into it if it was put
-## away. The room says whether it may.
-func move_furniture(id: StringName, cell: Vector2i) -> void:
+## away; in the room it is in if no room is given. The room says whether
+## it may.
+func move_furniture(id: StringName, cell: Vector2i, room: int = -1) -> void:
 	home_layout[id] = cell
+	if room >= 0:
+		home_room_of[id] = room
 	home_stored.erase(id)
 	Events.furniture_moved.emit(id)
+
+
+## Buy the home's second room with mushrooms from the purse. Returns false,
+## and changes nothing, if there is no home, it has the room already or
+## there are too few mushrooms.
+func buy_room() -> bool:
+	var cost: int = Furniture.price(&"room_2")
+	if not home_owned or home_rooms >= 2 or cost < 0 or purse < cost:
+		return false
+	purse -= cost
+	home_rooms = 2
+	Events.room_bought.emit()
+	return true
 
 
 ## Put a piece away. The bed stays out: it is needed to sleep in.
@@ -534,6 +559,13 @@ func buy_furniture(id: StringName) -> bool:
 # --- Saving -----------------------------------------------------------------
 
 
+func _rooms_to_save() -> Dictionary:
+	var plain: Dictionary = {}
+	for id: StringName in home_room_of:
+		plain[String(id)] = home_room_of[id]
+	return plain
+
+
 func _layout_to_save() -> Dictionary:
 	var plain: Dictionary = {}
 	for id: StringName in home_layout:
@@ -569,6 +601,8 @@ func to_save() -> Dictionary:
 		"purse": purse,
 		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
 		"home_layout": _layout_to_save(),
+		"home_rooms": home_rooms,
+		"home_room_of": _rooms_to_save(),
 		"home_stored": home_stored.map(func(id: StringName) -> String: return String(id)),
 		"home_flipped": home_flipped.map(func(id: StringName) -> String: return String(id)),
 		"shed": stored,
@@ -627,6 +661,11 @@ func load_save(data: Dictionary) -> void:
 	furniture.clear()
 	for id: String in data.get("furniture", []):
 		furniture.append(StringName(id))
+	home_rooms = clampi(int(data.get("home_rooms", 1)), 1, 2)
+	home_room_of.clear()
+	var room_of: Dictionary = data.get("home_room_of", {})
+	for id: String in room_of:
+		home_room_of[StringName(id)] = int(room_of[id])
 	home_stored.clear()
 	for id: String in data.get("home_stored", []):
 		home_stored.append(StringName(id))
@@ -686,6 +725,8 @@ func reset() -> void:
 	home_layout.clear()
 	home_stored.clear()
 	home_flipped.clear()
+	home_rooms = 1
+	home_room_of.clear()
 	plans.clear()
 	animals.clear()
 	unlocks.clear()

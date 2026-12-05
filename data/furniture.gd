@@ -22,6 +22,23 @@ const ITEMS: Array[Dictionary] = [
 	{"id": &"pantry", "name": "Pantry", "piece": &"pantry", "lies": Lies.STANDING, "cell": Vector2i(4, 0), "fills": Vector2i(2, 1), "nudge": Vector2(10, 0)},
 	{"id": &"sofa", "name": "Corner sofa", "piece": &"sofa", "lies": Lies.STANDING, "cell": Vector2i(7, 5), "fills": Vector2i(2, 1)},
 	{"id": &"rug_blue", "name": "Big blue rug", "piece": &"rug_blue", "lies": Lies.FLOOR, "cell": Vector2i(4, 5), "fills": Vector2i(1, 1), "nudge": Vector2(0, -12)},
+	# More, added with the second room. What is bought waits to be placed, so
+	# these have no first place.
+	{"id": &"stool", "name": "Stool", "piece": &"stool", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"vase", "name": "Vase of flowers", "piece": &"vase", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"side_chair", "name": "Side chair", "piece": &"side_chair", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"plant_bowl", "name": "Blue fern", "piece": &"plant_bowl", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"tall_plant", "name": "Tall plant", "piece": &"tall_plant", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"chest", "name": "Chest", "piece": &"chest", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"cloth_table", "name": "Tea table", "piece": &"cloth_table", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"bench", "name": "Bench", "piece": &"bench", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"oval_table", "name": "Oval table", "piece": &"oval_table", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"dish_shelf", "name": "Dish shelf", "piece": &"dish_shelf", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"rug_square", "name": "Square blue rug", "piece": &"rug_square", "lies": Lies.FLOOR, "fills": Vector2i(1, 1)},
+	{"id": &"long_table", "name": "Long table", "piece": &"long_table", "lies": Lies.STANDING, "fills": Vector2i(1, 2)},
+	{"id": &"red_bed", "name": "Guest bed", "piece": &"red_bed", "lies": Lies.STANDING, "fills": Vector2i(1, 2)},
+	{"id": &"big_bed", "name": "Big bed", "piece": &"big_bed", "lies": Lies.STANDING, "fills": Vector2i(2, 2)},
+	{"id": &"fireplace", "name": "Fireplace", "piece": &"fireplace", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
 ]
 
 ## What the home has from the start. The bed is slept in wherever it stands.
@@ -43,6 +60,11 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 	&"morgan_town": {
 		&"flower_pot": 5, &"leaf_plant": 6, &"herbs": 6, &"chair": 8, &"nightstand": 10,
 		&"runner": 10, &"low_shelf": 15, &"pantry": 20, &"sofa": 25, &"rug_blue": 25,
+		&"stool": 5, &"vase": 5, &"side_chair": 8, &"plant_bowl": 8, &"tall_plant": 10, &"chest": 12,
+		&"cloth_table": 14, &"bench": 14, &"oval_table": 15, &"dish_shelf": 18, &"rug_square": 20,
+		&"long_table": 20, &"red_bed": 25, &"big_bed": 35, &"fireplace": 40,
+		# The home's second room.
+		&"room_2": 60,
 	},
 }
 

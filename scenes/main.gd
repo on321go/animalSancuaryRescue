@@ -59,6 +59,7 @@ func _ready() -> void:
 	Events.home_bought.connect(save_game)
 	Events.furniture_bought.connect(func(_id: StringName) -> void: save_game())
 	Events.furniture_moved.connect(func(_id: StringName) -> void: save_game())
+	Events.room_bought.connect(save_game)
 	Events.plan_bought.connect(func(_plan: StringName) -> void: save_game())
 	var build: BuildMode = BuildMode.new()
 	build.closed.connect(save_game)

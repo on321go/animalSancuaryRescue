@@ -459,6 +459,11 @@ func enter_home(at_once: bool = false) -> void:
 	_through_door(cell_to_world(home_room.entry_cell()), at_once)
 
 
+## Through the door between the home's rooms, into `room`.
+func go_home_room(room: int) -> void:
+	_through_door(cell_to_world(home_room.side_cell(room)), false)
+
+
 ## Back out to the cottage's front door.
 func leave_home() -> void:
 	_through_door(_home_came_from if _home_came_from != Vector2.ZERO else cell_to_world(nearest_walkable(town.home_door_cell + Vector2i(0, 1))), false)

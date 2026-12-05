@@ -154,9 +154,30 @@ THINGS["counter"] = (BAR2, (129, 35, 289, 91))
 THINGS["empty_shelf"] = (INSIDE2, (63, 84, 109, 137))
 THINGS["barrel"] = (INSIDE2, (155, 1, 172, 26))
 THINGS["keg"] = (BAR2, (66, 97, 96, 138))
+# More for the shop (5 Dec 2026, evening): free-standing pieces from the tavern's upstairs and
+# ground floor, the lodge and the home pack. The lodge's skins, heads and meat are left out.
+UP2 = TAVERN2 + "Interior_2nd_floor"
+DEN2 = LODGE2 + "Interior_objects"
+THINGS["stool"] = (BAR2, (44, 128, 54, 144))
+THINGS["vase"] = (INSIDE2, (65, 371, 77, 392))
+THINGS["side_chair"] = (UP2, (71, 11, 84, 34))
+THINGS["plant_bowl"] = (UP2, (297, 27, 314, 44))
+THINGS["tall_plant"] = (UP2, (261, 6, 284, 44))
+THINGS["chest"] = (UP2, (164, 50, 183, 68))
+THINGS["cloth_table"] = (BAR2, (3, 99, 30, 124))
+THINGS["bench"] = (BAR2, (278, 117, 330, 141))
+THINGS["oval_table"] = (INSIDE2, (116, 175, 157, 211))
+THINGS["dish_shelf"] = (DEN2, (259, 6, 288, 51))
+THINGS["rug_square"] = (UP2, (87, 48, 155, 96))
+THINGS["long_table"] = (UP2, (53, 4, 71, 46))
+THINGS["red_bed"] = (UP2, (228, 0, 249, 38))
+THINGS["big_bed"] = (UP2, (130, 0, 170, 38))
+THINGS["fireplace"] = (LODGE2 + "Fireplace", (0, 0, 48, 64))
 SCALES = {name: 3 for name in (
     "room_floor", "room_wall", "room_door", "room_window", "bed", "table_set", "bookshelf", "rug",
     "house_plant", "armchair", "cupboard", "drawers",
+    "stool", "vase", "side_chair", "plant_bowl", "tall_plant", "chest", "cloth_table", "bench", "oval_table",
+    "dish_shelf", "rug_square", "long_table", "red_bed", "big_bed", "fireplace",
     "flower_pot", "leaf_plant", "chair", "herbs", "nightstand", "runner", "low_shelf", "pantry", "sofa",
     "rug_blue", "counter", "empty_shelf", "barrel", "keg",
 )}
