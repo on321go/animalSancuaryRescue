@@ -93,8 +93,8 @@ const ROADS: Array[Array] = [
 	[Vector2(186, 104), Vector2(186, 126)],
 	# Morgan Town: out to the lighthouse, east, and down to the harbour.
 	[Vector2(266, 76), Vector2(266, 70), Vector2(329, 70)],
-	[Vector2(272, 92), Vector2(298, 92)],
-	[Vector2(260, 94), Vector2(260, 114)],
+	[Vector2(284, 92), Vector2(298, 92)],
+	[Vector2(260, 100), Vector2(260, 114)],
 ]
 const TRAILS: Array[Array] = [
 	# North through Kind Woods to the shore, past the spring pool.
@@ -107,7 +107,9 @@ const TRAILS: Array[Array] = [
 	[Vector2(41.5, 82.5), Vector2(41.5, 94.5)],
 ]
 ## The streets of Morgan Town as they stand today.
-const TOWN_STREETS: Rect2i = Rect2i(254, 76, 18, 18)
+const TOWN_STREETS: Rect2i = Rect2i(254, 76, 30, 25)
+## The town square: the middle lot, cobbled over.
+const TOWN_SQUARE: Rect2i = Rect2i(267, 85, 4, 6)
 ## Places with their own character: zone, then centre (x, y) and radius in
 ## cells. The first one a cell falls in wins; outside them all, a cell takes
 ## its section's own zone (SECTION_ZONE).
@@ -281,13 +283,15 @@ const PIXEL_COLOURS: Dictionary[Terrain, Color] = {
 	Terrain.MEADOW: Color("93aa56"),
 	Terrain.WATER: Color("5b84cc"),
 	Terrain.HOME: Color("a9bb64"),
+	# Morgan Town stands on grass like the rest of the island.
+	Terrain.PAVED: Color("a0b35a"),
 	Terrain.SHALLOWS: Color("6ea3df"),
 	Terrain.FOREST: Color("839f53"),
 	Terrain.MARSH: Color("90a347"),
 }
 ## How much of a road bridge's picture is the far rail, above the road.
 const BRIDGE_RAIL: float = 34.0
-const PIXEL_STRAIGHT: Array[Terrain] = [Terrain.ROAD, Terrain.BRIDGE, Terrain.PAVED]
+const PIXEL_STRAIGHT: Array[Terrain] = [Terrain.ROAD, Terrain.BRIDGE]
 const PIXEL_WET: Array[Terrain] = [Terrain.SEA, Terrain.WATER, Terrain.SHALLOWS, Terrain.FORD]
 var _pixel_ground: ShaderMaterial
 ## True once tonight's animals have come out to hide.
@@ -625,7 +629,7 @@ func _work_out_terrain() -> void:
 				elif TOWN_STREETS.has_point(cell):
 					kind = Terrain.PAVED
 					var street: Vector2i = cell - TOWN_STREETS.position
-					if street.x % 6 == 5 or street.x % 6 == 0 or street.y == 7 or street.y == 8 or street.y == 15 or street.y == 16:
+					if street.x % 6 == 5 or street.x % 6 == 0 or street.y == 7 or street.y == 8 or street.y == 15 or street.y == 16 or street.y == 23 or street.y == 24 or TOWN_SQUARE.has_point(cell):
 						kind = Terrain.ROAD
 				# Roads cross rivers and ponds on bridges, trails cross narrow
 				# water on stepping stones, and a thin stretch of river can be waded.

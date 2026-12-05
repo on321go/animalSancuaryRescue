@@ -12,7 +12,7 @@ The packs are drawn at half the size the game needs (a tree is about 62 by 79), 
 piece is doubled: one pack pixel is two of the animals' pixels. The girl is shrunk to the
 animals' pixel size the way the animals were cleaned, with her outlines kept.
 """
-import glob, os, sys
+import colorsys, glob, os, sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -110,6 +110,48 @@ for i, top in enumerate((0, 32, 64)):
 for i, n in enumerate((1, 3, 6)):
     THINGS["stone_%d" % i] = (RIVER2 + "Stone%d" % n, (0, 0, 48, 48))
 STONES = ("stone_0", "stone_1", "stone_2")
+
+# Morgan Town (5 Dec 2026): three kinds of home, the shop's hall, the well and a picket fence.
+HOME2 = "assets-pack-2/*main-characters-home*/PNG/"
+LODGE2 = "assets-pack-2/*hunters-lodge*/PNG/"
+TAVERN2 = "assets-pack-2/*tavern*/Tiled_files/"
+THINGS["cottage_0"] = (HOME2 + "exterior", (14, 0, 145, 126))
+THINGS["farmhouse_0"] = (FARM_PNG + "Houses", (277, 0, 398, 128))
+THINGS["cabin"] = (LODGE2 + "Exterior_objects", (11, 119, 155, 265))
+THINGS["hall"] = (TAVERN2 + "Exterior", (12, 6, 182, 160))
+THINGS["well"] = (HOME2 + "exterior", (1, 498, 36, 538))
+THINGS["picket"] = (TAVERN2 + "Exterior", (195, 312, 253, 327))
+# Parts of a piece rubbed out, as boxes in the piece's own pixels: the hall's hanging tavern sign.
+ERASED = {"hall": [(153, 88, 170, 154), (162, 60, 170, 90)]}
+# The same homes with the roof in another colour: (the home as drawn, which pixels are roof,
+# how far round the colour wheel to turn them, and how much to change their strength and
+# brightness). The cottage's roof is its red in the top seven tenths (below that is the door);
+# the farmhouse's is its dark blue.
+RECOLOURS = {
+    "cottage_1": ("cottage_0", "red", 0.33, 0.75, 0.95), "cottage_2": ("cottage_0", "red", 0.6, 0.7, 1.0),
+    "cottage_3": ("cottage_0", "red", 0.78, 0.7, 1.0), "cottage_4": ("cottage_0", "red", 0.09, 0.9, 1.05),
+    "farmhouse_1": ("farmhouse_0", "blue", 0.4, 1.0, 1.15), "farmhouse_2": ("farmhouse_0", "blue", 0.72, 0.9, 1.0),
+    "farmhouse_3": ("farmhouse_0", "blue", 0.2, 0.9, 1.1),
+}
+
+
+def recoloured(im, which, turn, strength, brightness):
+    out = im.copy()
+    px = out.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            if which == "red":
+                roof = (h < 0.045 or h > 0.93) and s > 0.45 and y < im.height * 0.7
+            else:
+                roof = 0.55 < h < 0.72 and s > 0.28 and v < 0.62
+            if roof:
+                r2, g2, b2 = colorsys.hsv_to_rgb((h + turn) % 1.0, min(1.0, s * strength), min(1.0, v * brightness))
+                px[x, y] = (round(r2 * 255), round(g2 * 255), round(b2 * 255), a)
+    return out
 for i, n in enumerate([1, 2, 4, 5, 7, 8, 9, 10]):
     THINGS["flower_%d" % i] = GRASS + "Flower%d" % n
 # Drawn large in its pack: kept at its own size, so it is a small thing on the ground.
@@ -151,13 +193,17 @@ def things(root, out):
                 pattern, box = pattern
             im = Image.open(find(root, pattern)).convert("RGBA")
             im = im.crop(box if box else im.getbbox())
+            for gone in ERASED.get(name, []):
+                im.paste((0, 0, 0, 0), gone)
             if name in STONES:
                 im = im.crop(im.getbbox())
         times = 1 if name in UNSCALED else SCALE
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
+    for name, (source, which, turn, strength, brightness) in RECOLOURS.items():
+        pieces[name] = recoloured(pieces[source], which, turn, strength, brightness)
     # Shelves, tallest first, with a clear pixel round each piece.
     order = sorted(pieces, key=lambda n: -pieces[n].height)
-    width, x, y, shelf, regions = 512, 1, 1, 0, {}
+    width, x, y, shelf, regions = 1024, 1, 1, 0, {}
     for name in order:
         im = pieces[name]
         if x + im.width + 1 > width:

@@ -1,23 +1,41 @@
 class_name Town
 extends Node2D
-## The town: one part of the island. House lots along two streets, with an
-## adopter outside the ones that are lived in, and the lighthouse out on the
-## point. Adopted animals live in their family's yard. Cells are map cells.
+## The town: one part of the island. Fifteen lots, five across and three
+## down: homes, with an adopter outside the ones that are lived in, a cottage
+## for sale, the shop's hall and the square with its well; and the lighthouse
+## out on the point. Adopted animals live in their family's yard. Cells are map cells.
 
 ## Top-left cell of each adopter's house, in the order of GameState.ADOPTER_IDS.
 @export var house_cells: Array[Vector2i] = [Vector2i(255, 77), Vector2i(261, 77), Vector2i(322, 62)]
 ## Lots with a house but nobody adopting yet: townsfolk to come.
 @export var empty_lots: Array[Vector2i] = [
-	Vector2i(267, 77), Vector2i(255, 85), Vector2i(261, 85), Vector2i(267, 85),
+	Vector2i(267, 77), Vector2i(273, 77), Vector2i(279, 77),
+	Vector2i(255, 85), Vector2i(273, 85), Vector2i(279, 85),
+	Vector2i(261, 93), Vector2i(267, 93), Vector2i(273, 93), Vector2i(279, 93),
 ]
-@export var house_size: Vector2i = Vector2i(4, 3)
+## The cottage for sale, one day the player's.
+@export var for_sale_lot: Vector2i = Vector2i(255, 93)
+## The shop's hall. The shop is used at its door, below the hall.
+@export var shop_lot: Vector2i = Vector2i(261, 85)
+## A house and the fence in front fill a lot's top four rows; the yard is the
+## two below.
+@export var house_size: Vector2i = Vector2i(4, 4)
 ## Rows of yard below each house.
-@export var yard_rows: int = 3
-@export var board_cell: Vector2i = Vector2i(254, 90)
+@export var yard_rows: int = 2
+@export var board_cell: Vector2i = Vector2i(267, 89)
+@export var well_cell: Vector2i = Vector2i(269, 87)
 @export var home_sign_cell: Vector2i = Vector2i(252, 90)
-@export var shop_cell: Vector2i = Vector2i(255, 93)
+@export var shop_cell: Vector2i = Vector2i(263, 89)
 ## The built-up part, for hiding the wild-animal actions.
 @export var streets_rect: Rect2i = Island.TOWN_STREETS
+## Which picture each lot's home is, by its top-left cell.
+const HOME_LOOK: Dictionary[Vector2i, StringName] = {
+	Vector2i(255, 77): &"cottage_4", Vector2i(261, 77): &"farmhouse_2", Vector2i(267, 77): &"cottage_2",
+	Vector2i(273, 77): &"cabin", Vector2i(279, 77): &"farmhouse_1",
+	Vector2i(255, 85): &"farmhouse_0", Vector2i(273, 85): &"cottage_3", Vector2i(279, 85): &"cabin",
+	Vector2i(255, 93): &"cottage_0", Vector2i(261, 93): &"farmhouse_3", Vector2i(267, 93): &"cottage_1",
+	Vector2i(273, 93): &"farmhouse_0", Vector2i(279, 93): &"cottage_4",
+}
 
 var _biome: Biome
 var _adopters: Dictionary[String, AdopterData] = {}
@@ -42,15 +60,26 @@ func setup(biome: Biome) -> void:
 		if adopter.id == &"keeper":
 			add_child(Glow.make(house + Vector2(house_size.x * Biome.CELL / 2.0, -63), 520.0, 1.2))
 		else:
-			add_child(Glow.make(house + Vector2(54, 113), 210.0))
+			_stand_home(house_cells[i], adopter)
+			add_child(Glow.make(house + Vector2(70, 190), 210.0))
 	for lot: Vector2i in empty_lots:
 		_block_house(lot)
+		_stand_home(lot, null)
+	_block_house(for_sale_lot)
+	_stand_home(for_sale_lot, null)
+	var sale_sign: Node2D = Node2D.new()
+	sale_sign.draw.connect(_draw_sale_sign.bind(sale_sign))
+	_stand(sale_sign, for_sale_lot + Vector2i(0, house_size.y))
+	_block_house(shop_lot)
+	_stand_picture(&"hall", Vector2((shop_lot.x + house_size.x / 2.0) * Biome.CELL, (shop_lot.y + house_size.y) * Biome.CELL))
+	_stand_picture(&"well", _biome.cell_to_world(well_cell) + Vector2(0, Biome.CELL * 0.4))
+	_biome.grid.set_point_solid(well_cell, true)
 	_stand(NoticeBoard.new(), board_cell)
 	var home_sign: Signpost = Signpost.new()
 	home_sign.destination = &"home"
 	_stand(home_sign, home_sign_cell)
 	_stand(PlanShop.new(), shop_cell)
-	add_child(Glow.make(Vector2(shop_cell * Biome.CELL) + Vector2(32, -10), 170.0))
+	add_child(Glow.make(Vector2(shop_cell * Biome.CELL) + Vector2(32, -60), 200.0))
 	for record: Dictionary in GameState.animals_with_status(&"adopted"):
 		_add_yard_pet(record)
 	Events.adoption_completed.connect(_on_adoption_completed)
@@ -68,6 +97,34 @@ func _block_house(cell: Vector2i) -> void:
 	for y: int in range(cell.y, cell.y + house_size.y):
 		for x: int in range(cell.x, cell.x + house_size.x):
 			_biome.grid.set_point_solid(Vector2i(x, y), true)
+
+
+## A picture standing among the people and animals, in front of whatever is
+## north of its foot and behind whatever is south of it.
+func _stand_picture(piece: StringName, foot: Vector2) -> Node2D:
+	var picture: Node2D = Node2D.new()
+	picture.position = foot
+	picture.draw.connect(func() -> void: PixelLook.draw(picture, piece, Vector2.ZERO, 0.0))
+	_biome.entities.add_child(picture)
+	return picture
+
+
+## A lot's home, with its family's emblem by the door if someone lives there.
+func _stand_home(cell: Vector2i, adopter: AdopterData) -> void:
+	var foot: Vector2 = Vector2((cell.x + house_size.x / 2.0) * Biome.CELL, (cell.y + house_size.y) * Biome.CELL)
+	var home: Node2D = _stand_picture(HOME_LOOK.get(cell, &"cottage_0"), foot)
+	if adopter:
+		# On a post in the yard, left of the gate.
+		home.draw.connect(_draw_emblem.bind(home, Vector2(-92, 56), adopter))
+
+
+func _draw_sale_sign(canvas: Node2D) -> void:
+	# A post with a board: a little house on it, for sale.
+	canvas.draw_rect(Rect2(-3, -44, 6, 46), Color("8a5a34"))
+	canvas.draw_rect(Rect2(-24, -74, 48, 34), Color("f4e3c1"))
+	canvas.draw_rect(Rect2(-24, -74, 48, 34), Color("8a5a34"), false, 3.0)
+	canvas.draw_colored_polygon(PackedVector2Array([Vector2(-12, -58), Vector2(0, -69), Vector2(12, -58)]), Color("e8674f"))
+	canvas.draw_rect(Rect2(-9, -58, 18, 13), Color("e8674f"))
 
 
 func _stand(prop: Node2D, cell: Vector2i) -> void:
@@ -112,68 +169,43 @@ func _draw() -> void:
 		var adopter: AdopterData = _adopters.get(ids[i]) as AdopterData
 		if adopter == null:
 			continue
-		_draw_yard(house_cells[i], Color("a9db7c"))
-		var house: Rect2 = Rect2(Vector2(house_cells[i] * Biome.CELL), Vector2(house_size * Biome.CELL))
 		if adopter.id == &"keeper":
-			_draw_lighthouse(house, adopter)
+			_draw_lighthouse(Rect2(Vector2(house_cells[i] * Biome.CELL), Vector2(house_size.x, 3) * Biome.CELL), adopter)
 		else:
-			_draw_house(house, adopter.house_color, adopter.roof_color)
-			_draw_emblem(house, adopter)
-	# Homes waiting for townsfolk: quieter colours, an empty yard.
-	var walls: Array[Color] = [Color("e9e4d8"), Color("e3e8ee"), Color("ece2e2"), Color("e2eadf")]
-	var roofs: Array[Color] = [Color("a89a8c"), Color("8f9bb0"), Color("b39a9a"), Color("93a890")]
-	for i: int in empty_lots.size():
-		_draw_yard(empty_lots[i], Color("b4dc92"))
-		_draw_house(
-			Rect2(Vector2(empty_lots[i] * Biome.CELL), Vector2(house_size * Biome.CELL)),
-			walls[i % walls.size()], roofs[i % roofs.size()]
+			_draw_fence(house_cells[i])
+	for lot: Vector2i in empty_lots:
+		_draw_fence(lot)
+	_draw_fence(for_sale_lot)
+
+
+## A picket fence along the front of a yard, with a gap for the gate.
+func _draw_fence(house_cell: Vector2i) -> void:
+	var yard: Rect2 = _yard_rect(house_cell)
+	var region: Rect2 = PixelThings.REGIONS[&"picket"]
+	var run: float = 96.0
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for left: float in [yard.position.x, yard.end.x - run]:
+		draw_texture_rect_region(
+			PixelLook.sheet(), Rect2(left, yard.end.y - region.size.y + 4.0, run, region.size.y),
+			Rect2(region.position, Vector2(run, region.size.y))
 		)
 
 
-func _draw_yard(house_cell: Vector2i, grass: Color) -> void:
-	var yard: Rect2 = _yard_rect(house_cell)
-	draw_rect(yard, grass)
-	var post: Color = Color("f4efe4")
-	var gate_x: float = yard.position.x + yard.size.x / 2.0
-	for x: float in range(int(yard.position.x), int(yard.end.x) + 1, 32):
-		if absf(x - gate_x) > 40.0:
-			draw_rect(Rect2(x - 3, yard.end.y - 16, 6, 18), post)
-	for y: float in range(int(yard.position.y), int(yard.end.y) + 1, 32):
-		draw_rect(Rect2(yard.position.x - 3, y - 16, 6, 18), post)
-		draw_rect(Rect2(yard.end.x - 3, y - 16, 6, 18), post)
-	draw_rect(Rect2(yard.position.x, yard.end.y - 10, yard.size.x / 2.0 - 40.0, 4), post)
-	draw_rect(Rect2(gate_x + 40.0, yard.end.y - 10, yard.size.x / 2.0 - 40.0, 4), post)
-
-
-func _draw_house(house: Rect2, wall: Color, roof: Color) -> void:
-	var mid: float = house.position.x + house.size.x / 2.0
-	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 76)), wall)
-	draw_colored_polygon(
-		PackedVector2Array([
-			house.position + Vector2(-8, 76), Vector2(mid, house.position.y),
-			house.position + Vector2(house.size.x + 8, 76),
-		]),
-		roof
-	)
-	draw_rect(Rect2(mid - 18, house.end.y - 60, 36, 54), Color("8a5a34"))
-	draw_rect(Rect2(house.position + Vector2(34, 96), Vector2(40, 34)), Color("bfe3f0"))
-
-
-func _draw_emblem(house: Rect2, adopter: AdopterData) -> void:
-	var sign_at: Vector2 = Vector2(house.end.x - 54, house.position.y + 112)
-	draw_circle(sign_at, 22.0, Color("fffaf0"))
+func _draw_emblem(canvas: Node2D, sign_at: Vector2, adopter: AdopterData) -> void:
+	canvas.draw_rect(Rect2(sign_at.x - 3, sign_at.y, 6, 44), Color("8a5a34"))
+	canvas.draw_circle(sign_at, 22.0, Color("fffaf0"))
 	if adopter.id == &"baker":
 		# A loaf of bread.
-		draw_set_transform(sign_at, 0.0, Vector2(1.0, 0.65))
-		draw_circle(Vector2.ZERO, 16.0, Color("d9963f"))
-		draw_set_transform(Vector2.ZERO)
+		canvas.draw_set_transform(sign_at, 0.0, Vector2(1.0, 0.65))
+		canvas.draw_circle(Vector2.ZERO, 16.0, Color("d9963f"))
+		canvas.draw_set_transform(Vector2.ZERO)
 		for x: float in [-7.0, 0.0, 7.0]:
-			draw_line(sign_at + Vector2(x - 2, -5), sign_at + Vector2(x + 2, 5), Color("f6d79a"), 2.5, true)
+			canvas.draw_line(sign_at + Vector2(x - 2, -5), sign_at + Vector2(x + 2, 5), Color("f6d79a"), 2.5, true)
 	else:
 		# A flower.
 		for p: int in 6:
-			draw_circle(sign_at + Vector2.RIGHT.rotated(TAU * p / 6.0) * 9.0, 6.5, Color("ff8fb0"))
-		draw_circle(sign_at, 6.0, Color("ffd23f"))
+			canvas.draw_circle(sign_at + Vector2.RIGHT.rotated(TAU * p / 6.0) * 9.0, 6.5, Color("ff8fb0"))
+		canvas.draw_circle(sign_at, 6.0, Color("ffd23f"))
 
 
 ## A striped lighthouse.

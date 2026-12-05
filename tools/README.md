@@ -29,9 +29,11 @@ willows, light trees, toadstools and mossy rocks growing only there; 20 mushroom
 bare trees and giant marsh mushrooms growing only there, willows and mossy rocks there too, its bushes still there to hide in; and the cattail, reed and lily pad pictures in the sheet. No phase 2.
 `drive_shermanmills.gd` checks Sherman Mills as filled in: the windmill, the barn and the hay shed in their places, blocking their cells, with clear ground round them and a way to walk there;
 the fence on every cell round the meadow but the gate, the meadow open inside and reached only through the gate; saplings and young trees growing only there, beside grown trees and stumps. No phase 2.
+`drive_town.gd` checks Morgan Town as redrawn: fourteen lots with a building and the square filling a grid five by three, no house walkable, the street in front of every lot reachable,
+the square cobbled with the well and notice board, the shop found by a tap on the hall or the board at its door and opening, and a picture for every home. No phase 2.
 `drive_view.gd` checks the whole-number view: the camera's zoom brings the window's stretch to the nearest whole number, so a world pixel is 1, 2 or 3 screen pixels.
 It checks whatever window size it is given: run it once as usual, and once at a phone's size with `-s "-screen 0 2556x1179x24"` and `--resolution 2556x1179`.
-No phase 2, so run with PHASE=1 only: `drive_card`, `drive_duckpond`, `drive_shermanmills`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
+No phase 2, so run with PHASE=1 only: `drive_card`, `drive_duckpond`, `drive_shermanmills`, `drive_town`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
 `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
@@ -73,7 +75,7 @@ there are too few screen pixels for them to show.
 Makes the pictures for the pixel scene from the bought craftpix packs in `art_assets` and the blue-haired girl's
 four pictures in `art_assets/sources`: `art/world/pixel/things.png` (trees, bushes, rocks, a log, a stump, flowers, tufts and a
 mushroom in one sheet), `ui/look/pixel_things.gd` (where each piece sits in it) and `art/player/pixel/girl_*.png`.
-Only the pieces named at the top of the script are copied. A list of (file, box) is stacked top to bottom into one piece (the road bridge). The second set of packs is read from `art_assets/assets-pack-2` (roads, bridges, stepping stones). A piece is a whole file, or a box cut from a sheet (the lily pads). The packs are drawn at half the size the game needs, so each piece is doubled:
+Only the pieces named at the top of the script are copied. A list of (file, box) is stacked top to bottom into one piece (the road bridge). The second set of packs is read from `art_assets/assets-pack-2` (roads, bridges, stepping stones, the town's homes). `RECOLOURS` makes a piece again with its roof in another colour, and `ERASED` rubs a box out of a piece. The sheet is 1024 wide so that it stays under 4096 tall. A piece is a whole file, or a box cut from a sheet (the lily pads). The packs are drawn at half the size the game needs, so each piece is doubled:
 a pack pixel is two of the animals' pixels. The girl is shrunk like the animals (7.4 source pixels to one, outlines kept), the walking
 picture's shadow and the patch between her legs are removed by rule, and all four are brought to 90 tall.
 Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.

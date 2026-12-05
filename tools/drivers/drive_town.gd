@@ -1,0 +1,142 @@
+extends SceneTree
+## Morgan Town as redrawn: fifteen lots, five across and three down; a home
+## standing on twelve of them, the cottage for sale, the shop's hall and the
+## square with its well and notice board; every house's cells solid, every
+## front gate reachable from the town sign's arrival; the shop opening from
+## its door; and the pictures in the sheet. No phase 2.
+var out: String = OS.get_environment("SHOTS")
+var phase: String = OS.get_environment("PHASE")
+var fails: int = 0
+var main: Node
+var state: Node
+var island: Node2D
+var player: Node2D
+
+func _initialize() -> void:
+	_run()
+
+func check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	if not ok: fails += 1
+
+func wait(s: float) -> void:
+	await create_timer(s).timeout
+
+func shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out + "/" + name + ".png")
+
+func mouse(pos: Vector2, down: bool) -> void:
+	var e: InputEventMouseButton = InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = pos
+	e.global_position = pos
+	Input.parse_input_event(e)
+	await process_frame
+	await process_frame
+
+func click(pos: Vector2) -> void:
+	await mouse(pos, true)
+	await mouse(pos, false)
+
+func find_script(node: Node, cls: String) -> Node:
+	var sc: Script = node.get_script()
+	if sc and sc.get_global_name() == cls:
+		return node
+	for c: Node in node.get_children():
+		var r: Node = find_script(c, cls)
+		if r: return r
+	return null
+
+func named(n: Node) -> String:
+	var sc: Script = n.get_script()
+	return sc.get_global_name() if sc else ""
+
+func _run() -> void:
+	await process_frame
+	state = root.get_node("GameState")
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await wait(1.0)
+	island = main.get_tree().get_first_node_in_group(&"island")
+	player = main.get_tree().get_first_node_in_group(&"player")
+	var town: Node = island.get(&"town")
+	var streets: Rect2i = island.get_script().get_script_constant_map().TOWN_STREETS
+	var square: Rect2i = island.get_script().get_script_constant_map().TOWN_SQUARE
+	var size: Vector2i = town.get(&"house_size")
+	var lots: Array[Vector2i] = []
+	for cell: Vector2i in town.get(&"house_cells"):
+		if streets.has_point(cell):
+			lots.append(cell)
+	lots.append_array(town.get(&"empty_lots"))
+	var homes: int = lots.size()
+	lots.append(town.get(&"for_sale_lot"))
+	lots.append(town.get(&"shop_lot"))
+	check(homes == 12 and lots.size() == 14, "twelve homes, a cottage for sale and the shop: %d lots with a building" % lots.size())
+	# Every lot is on the grid, no two share a place, and with the square they fill it.
+	var places: Dictionary = {}
+	var on_grid: bool = true
+	for cell: Vector2i in lots:
+		var at: Vector2i = cell - streets.position - Vector2i.ONE
+		on_grid = on_grid and at.x % 6 == 0 and at.y % 8 == 0 and at.x / 6 < 5 and at.y / 8 < 3
+		places[at] = true
+	places[square.position - streets.position - Vector2i.ONE] = true
+	check(on_grid and places.size() == 15, "they and the square fill a grid five across and three down")
+	var arrival: Vector2 = island.call(&"cell_to_world", Vector2i(255, 92))
+	var solid: bool = true
+	var reached: int = 0
+	for cell: Vector2i in lots:
+		for dy: int in size.y:
+			for dx: int in size.x:
+				solid = solid and not island.call(&"is_walkable", cell + Vector2i(dx, dy))
+		# The street in front of the gate.
+		var gate: Vector2i = island.call(&"nearest_walkable", cell + Vector2i(size.x / 2 - 1, size.y + (town.get(&"yard_rows") as int)))
+		var way: PackedVector2Array = island.call(&"find_path", arrival, island.call(&"cell_to_world", gate))
+		if way.size() > 1 or gate == Vector2i(255, 92):
+			reached += 1
+	check(solid, "no house can be walked through")
+	check(reached == lots.size(), "the street in front of every lot can be walked to from where the town sign sets you down (%d of %d)" % [reached, lots.size()])
+	# Streets: every lot has street along its foot, and the square is cobbled.
+	var cobbled: bool = true
+	for y: int in range(square.position.y, square.end.y):
+		for x: int in range(square.position.x, square.end.x):
+			cobbled = cobbled and island.call(&"terrain_at", Vector2i(x, y)) == 5
+	check(cobbled, "the square is cobbled")
+	check(not island.call(&"is_walkable", town.get(&"well_cell")) and not island.call(&"is_walkable", town.get(&"board_cell")) and square.has_point(town.get(&"well_cell")) and square.has_point(town.get(&"board_cell")), "the well and the notice board stand in the square")
+	# The shop opens from the board at the hall's door, and a tap on the hall finds it.
+	var shop: Node2D = null
+	var board: Node2D = null
+	for n: Node in (island.get(&"entities") as Node).get_children():
+		if named(n) == "PlanShop": shop = n
+		if named(n) == "NoticeBoard" and streets.has_point(island.call(&"world_to_cell", (n as Node2D).position)): board = n
+	var hall_middle: Vector2 = Vector2(((town.get(&"shop_lot") as Vector2i).x + size.x / 2.0) * 64.0, ((town.get(&"shop_lot") as Vector2i).y + size.y / 2.0) * 64.0)
+	check(shop != null and board != null and shop.call(&"is_hit", hall_middle) and shop.call(&"is_hit", shop.position + Vector2(0, -40)), "a tap on the hall or on the board at its door finds the shop")
+	var opened: Array = [false]
+	root.get_node("Events").connect(&"shop_opened", func() -> void: opened[0] = true)
+	player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", (town.get(&"shop_cell") as Vector2i) + Vector2i(0, 2)))
+	player.get("camera").call(&"reset_smoothing")
+	await wait(0.5)
+	await click(shop.get_viewport().get_canvas_transform() * (shop.position + Vector2(0, -40)))
+	var t: float = 0.0
+	while not opened[0] and t < 6.0:
+		await wait(0.2)
+		t += 0.2
+	check(opened[0], "tapping the board by the hall walks over and opens the shop (%.1f s)" % t)
+	var pieces: Dictionary = (load("res://ui/look/pixel_things.gd") as Script).get_script_constant_map().REGIONS
+	var looks: Dictionary = town.get_script().get_script_constant_map().HOME_LOOK
+	var pictured: bool = pieces.has(&"hall") and pieces.has(&"well") and pieces.has(&"picket")
+	var kinds: Dictionary = {}
+	for cell: Vector2i in lots:
+		if cell != town.get(&"shop_lot"):
+			pictured = pictured and looks.has(cell) and pieces.has(looks[cell])
+			kinds[looks.get(cell)] = true
+	check(pictured and kinds.size() >= 8, "every home has a picture in the sheet, in %d different looks" % kinds.size())
+	check((pieces[&"cottage_0"] as Rect2).end.y < 4096.0 and (load("res://art/world/pixel/things.png") as Texture2D).get_height() <= 4096, "the sheet of pictures is no taller than 4096")
+	for place: Array in [["t1_west", Vector2i(258, 83)], ["t2_square", Vector2i(266, 91)], ["t3_south", Vector2i(270, 99)]]:
+		player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", place[1]))
+		player.get("camera").call(&"reset_smoothing")
+		await wait(0.8)
+		await shot(place[0])
+	print("FAILS %d" % fails)
+	quit(fails)
