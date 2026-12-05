@@ -84,12 +84,24 @@ static func draw_picture(canvas: CanvasItem, at: Vector2, s: float, id: StringNa
 	var art: Texture2D = picture(id)
 	if art == null:
 		return false
+	var extent: Vector2 = art.get_size()
+	if fit:
+		# On a card: from the waist up, so the face can be seen, with its lower
+		# edge where the feet would be. Whole scales keep the pixels square.
+		var bust: Texture2D = picture(StringName(String(id) + "_bust"))
+		if bust:
+			var by: float = maxf(1.0, roundf(s))
+			canvas.draw_set_transform(at, 0.0, Vector2(by, by))
+			var before: CanvasItem.TextureFilter = canvas.texture_filter
+			canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var rise: float = roundf(sin(time * 2.0) * 0.5 + 0.5)
+			canvas.draw_texture(bust, Vector2(roundf(-bust.get_width() / 2.0), -bust.get_height() + 4.0 - rise))
+			canvas.texture_filter = before
+			canvas.draw_set_transform(Vector2.ZERO)
+			return true
+		s *= minf(1.0, 84.0 / extent.y)
 	canvas.draw_set_transform(at + Vector2(0, 2 * s), 0.0, Vector2(1.0, 0.4))
 	canvas.draw_circle(Vector2.ZERO, 22.0 * s, Color(0, 0, 0, 0.18))
-	var extent: Vector2 = art.get_size()
-	# On a card the room was measured for the old placeholder: no taller than that.
-	if fit:
-		s *= minf(1.0, 84.0 / extent.y)
 	var breath: float = roundf(sin(time * 2.0) * 0.5 + 0.5)
 	canvas.draw_set_transform(at, 0.0, Vector2(s, s))
 	var was: CanvasItem.TextureFilter = canvas.texture_filter

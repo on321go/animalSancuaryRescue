@@ -6,6 +6,7 @@ Reads Joey's ten front-facing figures in art_assets/town-people (not in git), ea
 1000 px tall on a near-white ground, and for each one: cuts it from its ground, gives it its
 skin tone, shrinks it so that it stands a little taller than the girl (SHRINK source pixels to
 one picture pixel), cuts the colours down and darkens its outside edge as the girl's is.
+Each also gets <name>_bust.png, from the waist up and about twice as fine, for cards.
 
 Skin: every source figure is light-skinned. The skin is found by colour (the face first, then
 whatever on the head and the bare arms has the face's hue and is as strongly coloured) and is
@@ -21,6 +22,9 @@ from scipy import ndimage as ndi
 
 SHRINK = 9.6
 COLOURS = 40
+WAIST = 0.52      # this share of a figure, from the top, is its waist up
+BUST = 96         # how tall the waist-up picture is
+BUST_FADE = 8     # its bottom rows fade out
 SOURCE = "town-people/ChatGPT Image Dec 5, 2026 at %s.png"
 TONES = {"light": None, "tan": (200, 144, 102), "brown": (160, 104, 72), "deep": (112, 70, 50)}
 # name: source file, tone, hands = (top, bottom, how far from the middle) as shares of the
@@ -107,8 +111,8 @@ def skin_mask(a, figure, hands, drop=()):
     return keep, base
 
 
-def shrink(a, figure):
-    w, h = round(figure.shape[1] / SHRINK), round(figure.shape[0] / SHRINK)
+def shrink(a, figure, by=SHRINK):
+    w, h = round(figure.shape[1] / by), round(figure.shape[0] / by)
     # Colour times cover, so nothing of the ground bleeds into the edge.
     pm = np.dstack([a * figure[..., None], figure * 255.0]).astype(np.uint8)
     small = np.asarray(Image.fromarray(pm, "RGBA").resize((w, h), Image.LANCZOS)).astype(float)
@@ -136,6 +140,15 @@ def people(root, out):
         im = shrink(a, figure)
         im.save(os.path.join(out, name + ".png"))
         made[name] = im
+        # For cards: from the waist up, BUST pixels tall, so the face can be seen.
+        rows = int(figure.shape[0] * WAIST)
+        cols = np.where(figure[:rows].any(0))[0]
+        part = (slice(0, rows), slice(cols.min(), cols.max() + 1))
+        bust = shrink(a[part], figure[part], rows / BUST)
+        px = np.asarray(bust).copy()
+        fade = min(BUST_FADE, bust.height)
+        px[-fade:, :, 3] = (px[-fade:, :, 3] * np.linspace(1.0, 0.0, fade + 2)[1:-1, None]).astype(np.uint8)
+        Image.fromarray(px, "RGBA").save(os.path.join(out, name + "_bust.png"))
     return made
 
 
