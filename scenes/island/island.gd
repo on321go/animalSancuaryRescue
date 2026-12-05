@@ -145,6 +145,18 @@ const KIND_WOODS_GROWTH: Dictionary[int, Array] = {
 const KIND_WOODS_BANK: Array = [
 	[Obstacle.Kind.WILLOW, 62], [Obstacle.Kind.BUSH, 26], [Obstacle.Kind.LOG, 6], [Obstacle.Kind.STUMP, 6],
 ]
+## Duck Pond has plants of its own too, the same way: willows, a few bare
+## twisted trees and giant marsh mushrooms in place of some plain trees.
+const DUCK_POND_GROWTH: Dictionary[int, Array] = {
+	Zone.OPEN: [
+		[Obstacle.Kind.BUSH, 56], [Obstacle.Kind.WILLOW, 7], [Obstacle.Kind.BARE_TREE, 4], [Obstacle.Kind.MARSH_MUSHROOM, 3],
+		[Obstacle.Kind.TREE, 3], [Obstacle.Kind.ROCK, 13], [Obstacle.Kind.FLOWER_BUSH, 12], [Obstacle.Kind.LOG, 4], [Obstacle.Kind.STUMP, 4],
+	],
+	Zone.WOODS: [
+		[Obstacle.Kind.TREE, 30], [Obstacle.Kind.WILLOW, 20], [Obstacle.Kind.BARE_TREE, 7], [Obstacle.Kind.MARSH_MUSHROOM, 5],
+		[Obstacle.Kind.BUSH, 26], [Obstacle.Kind.LOG, 6], [Obstacle.Kind.STUMP, 6],
+	],
+}
 ## Landmarks: one of a kind, always in the same place. Each is its kind, the
 ## cell of its base, the cells it blocks (as a rectangle round its base) and
 ## how far round it nothing else grows, in cells.
@@ -153,6 +165,8 @@ const LANDMARKS: Array[Array] = [
 	[Obstacle.Kind.OLD_TREE, Vector2i(82, 28), Rect2i(-1, -1, 3, 2), 3.2],
 	# The stone circle, on the river island.
 	[Obstacle.Kind.STONE_CIRCLE, Vector2i(82, 50), Rect2i(-1, -2, 3, 3), 2.6],
+	# The ruined arch, tucked between the lagoon and the sea in the west of Duck Pond.
+	[Obstacle.Kind.RUINED_ARCH, Vector2i(28, 120), Rect2i(-1, -1, 3, 2), 2.6],
 ]
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
@@ -695,8 +709,11 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		var chance: float = growth[0]
 		var mix: Array = growth[1]
 		var in_kind_woods: bool = section_at(cell) == Section.KIND_WOODS
+		var in_duck_pond: bool = section_at(cell) == Section.DUCK_POND
 		if in_kind_woods:
 			mix = KIND_WOODS_GROWTH.get(zone, mix)
+		elif in_duck_pond:
+			mix = DUCK_POND_GROWTH.get(zone, mix)
 		# Rocks gather along the water's edge.
 		var by_water: bool = _beside(cell, [Terrain.WATER])
 		if by_water and rng.randf() < 0.16:
@@ -712,8 +729,8 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		# everything else on the island stays where it was.)
 		if kept_clear.has(cell):
 			continue
-		# Rocks in Kind Woods are mossy.
-		if in_kind_woods and kind == Obstacle.Kind.ROCK:
+		# Rocks in Kind Woods and Duck Pond are mossy.
+		if (in_kind_woods or in_duck_pond) and kind == Obstacle.Kind.ROCK:
 			kind = Obstacle.Kind.MOSS_ROCK
 		grid.set_point_solid(cell, true)
 		var obstacle: Obstacle = obstacle_scene.instantiate()
@@ -1099,12 +1116,9 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: b
 			for pond: Vector4 in PONDS:
 				in_pond = in_pond or ((Vector2(cell) + Vector2(0.5, 0.5) - Vector2(pond.x, pond.y)) / Vector2(pond.z, pond.w)).length() < 0.92
 			if in_pond and roll < 0.3:
-				# A lily pad, some with a flower.
+				# A lily pad or two, some with a flower.
 				if not lines:
-					_dot(canvas, at, 10.0, Color("5fae62"))
-					canvas.draw_colored_polygon(PackedVector2Array([at, at + Vector2(11, -4), at + Vector2(11, 4)]), COLOURS[kind][0])
-					if roll < 0.12:
-						_dot(canvas, at + Vector2(-2, -1), 4.0, Color("ffb3cf"))
+					PixelLook.draw(canvas, PixelLook.pick("lily", 5, _chance(cell, 6)), at + Vector2(0, 10), 0.0)
 			elif roll > 0.72:
 				# A ripple.
 				if lines:
@@ -1117,13 +1131,12 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: b
 		Terrain.MEADOW, Terrain.FOREST, Terrain.MARSH, Terrain.GRASS:
 			var zone: Zone = zone_at(cell) if kind != Terrain.GRASS else Zone.OPEN
 			if kind != Terrain.GRASS and _beside(cell, [Terrain.WATER]) and roll < 0.55:
-				# Reeds on the bank: the stems are lines, the heads dots.
-				for i: int in 3:
-					var foot: Vector2 = at + Vector2(i * 7.0 - 7.0, 6.0)
-					if lines:
-						canvas.draw_line(foot, foot + Vector2(i - 1.0, -20.0 - i * 3.0), Color("5c9a4c"), 2.0)
-					else:
-						_dot(canvas, foot + Vector2(i - 1.0, -22.0 - i * 3.0), 3.0, Color("8a5a34"))
+				# Reeds on the bank, and in Duck Pond mostly cattails, thicker.
+				if not lines:
+					var marshy: bool = section_at(cell) == Section.DUCK_POND
+					for i: int in (2 if marshy and roll < 0.3 else 1):
+						var base: String = "cattail" if marshy and _chance(cell, 7 + i) < 0.65 else "reed"
+						PixelLook.draw(canvas, PixelLook.pick(base, 2 if base == "cattail" else 3, _chance(cell, 5 + i * 4)), at + Vector2(i * 22.0 - 4.0, 12.0 - i * 9.0), 0.0)
 			elif lines:
 				pass
 			elif zone == Zone.FLOWERS and roll < 0.7:

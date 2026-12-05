@@ -29,6 +29,7 @@ ROCKY = "*rocky-area*/PNG/Objects_separately/"
 FOREST = "*forest-objects*/PNG/Assets/"
 RUINS = "*top-down-ruins*/PNG/Assets_texture_shadow/"
 SWAMP = "*swamp*/PNG/Objects_separated/"
+SWAMP_SHEETS = "*swamp*/PNG/"
 THINGS = {
     "tree_0": TREES + "Tree1", "tree_1": TREES + "Moss_tree1", "tree_2": TREES + "Tree2",
     "pine_0": TREES + "Christmas_tree1", "pine_1": TREES + "Christmas_tree2",
@@ -49,6 +50,20 @@ THINGS = {
     "moss_rock_0": SWAMP + "Stone_grass_shadow2", "moss_rock_1": SWAMP + "Stone_grass_shadow3",
     "stone_circle": RUINS + "Brown-gray_ruins1",
     "mushroom_red": FOREST + "White-red_mushroom3", "mushroom_gold": FOREST + "Chanterelles1",
+    # Duck Pond (5 Dec 2026): the ruined arch, bare twisted trees, giant marsh mushrooms,
+    # cattails and reeds for the banks, and lily pads for the ponds. The lily pads are cut
+    # from the first frame of a sheet: (file, box) in the sheet's own pixels.
+    "arch": RUINS + "White_ruins2",
+    "bare_tree_0": SWAMP + "Tree1_2", "bare_tree_1": SWAMP + "Tree1_4",
+    "marsh_mushroom_0": SWAMP + "Musgroom1_1", "marsh_mushroom_1": SWAMP + "Musgroom1_2",
+    "marsh_mushroom_2": SWAMP + "Mushroom2_2",
+    "cattail_0": SWAMP + "Reeds1", "cattail_1": SWAMP + "Reeds2",
+    "reed_0": SWAMP + "Reeds4", "reed_1": SWAMP + "Reeds6", "reed_2": SWAMP + "Reeds8",
+    "lily_0": (SWAMP_SHEETS + "water_lilis", (14, 16, 32, 27)),
+    "lily_1": (SWAMP_SHEETS + "water_lilis", (55, 42, 65, 52)),
+    "lily_2": (SWAMP_SHEETS + "water_lilis", (50, 13, 68, 24)),
+    "lily_3": (SWAMP_SHEETS + "water_lilis", (17, 44, 33, 58)),
+    "lily_4": (SWAMP_SHEETS + "water_lilis", (10, 69, 32, 88)),
 }
 for i, n in enumerate([1, 2, 4, 5, 7, 8, 9, 10]):
     THINGS["flower_%d" % i] = GRASS + "Flower%d" % n
@@ -78,8 +93,11 @@ def keep(im, path):
 def things(root, out):
     pieces = {}
     for name, pattern in THINGS.items():
+        box = None
+        if isinstance(pattern, tuple):
+            pattern, box = pattern
         im = Image.open(find(root, pattern)).convert("RGBA")
-        im = im.crop(im.getbbox())
+        im = im.crop(box if box else im.getbbox())
         times = 1 if name in UNSCALED else SCALE
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
     # Shelves, tallest first, with a clear pixel round each piece.

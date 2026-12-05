@@ -76,9 +76,12 @@ func _run() -> void:
 			kinds[n.get(&"kind")] = kinds.get(n.get(&"kind"), 0) + 1
 			at_cell[n.get(&"cell")] = n
 	var landmarks: Array = island.get_script().get_script_constant_map().LANDMARKS
-	check(landmarks.size() == 2 and kinds.get(11, 0) == 1 and kinds.get(12, 0) == 1, "one old tree and one stone circle on the island")
+	check(kinds.get(11, 0) == 1 and kinds.get(12, 0) == 1, "one old tree and one stone circle on the island")
 	for landmark: Array in landmarks:
 		var base: Vector2i = landmark[1]
+		# Other sections' landmarks have drivers of their own.
+		if island.call(&"section_at", base) != 1:
+			continue
 		var blocked: Rect2i = landmark[2]
 		var all_solid: bool = true
 		for dy: int in range(blocked.position.y, blocked.end.y):
@@ -95,8 +98,11 @@ func _run() -> void:
 	var only_here: bool = true
 	for n: Node in things:
 		if named(n) == "Obstacle" and (n.get(&"kind") as int) >= 7 and (n.get(&"kind") as int) <= 10:
-			only_here = only_here and island.call(&"section_at", n.get(&"cell")) == 1
-	check(kinds.get(7, 0) > 20 and kinds.get(8, 0) > 20 and kinds.get(9, 0) > 10 and kinds.get(10, 0) > 20 and only_here, "willows %d, light trees %d, toadstools %d and mossy rocks %d grow, and only in Kind Woods" % [kinds.get(7, 0), kinds.get(8, 0), kinds.get(9, 0), kinds.get(10, 0)])
+			# Willows (7) and mossy rocks (10) grow in Duck Pond as well.
+			var section: int = island.call(&"section_at", n.get(&"cell"))
+			var shared: bool = (n.get(&"kind") as int) == 7 or (n.get(&"kind") as int) == 10
+			only_here = only_here and (section == 1 or (shared and section == 2))
+	check(kinds.get(7, 0) > 20 and kinds.get(8, 0) > 20 and kinds.get(9, 0) > 10 and kinds.get(10, 0) > 20 and only_here, "willows %d, light trees %d, toadstools %d and mossy rocks %d grow, light trees and toadstools only in Kind Woods, the others only there and in Duck Pond" % [kinds.get(7, 0), kinds.get(8, 0), kinds.get(9, 0), kinds.get(10, 0)])
 	var pieces: Dictionary = (load("res://ui/look/pixel_things.gd") as Script).get_script_constant_map().REGIONS
 	var pictured: bool = true
 	for piece: String in ["old_tree", "stone_circle", "willow_0", "willow_1", "glow_tree_0", "glow_tree_1", "toadstool_0", "toadstool_1", "moss_rock_0", "moss_rock_1", "mushroom", "mushroom_red", "mushroom_gold"]:
