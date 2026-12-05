@@ -37,7 +37,9 @@ func _draw() -> void:
 		var fade: float = clampf((DayClock.day_seconds - DayClock.DUSK_AT) / 10.0, 0.0, 1.0)
 		for i: int in FIREFLY_COUNT:
 			var seed_value: float = i * 12.9898
-			var x: float = fposmod(sin(seed_value) * 43758.5 + _time * (6.0 + i % 5), 1.0) * size.x
+			# A slow drift: each takes about half a minute to cross the screen.
+			# (Without the last factor they crossed it six to ten times a second.)
+			var x: float = fposmod(sin(seed_value) * 43758.5 + _time * (6.0 + i % 5) * 0.004, 1.0) * size.x
 			var y: float = (0.15 + 0.7 * fposmod(cos(seed_value) * 9631.7, 1.0)) * size.y
 			y += sin(_time * 0.9 + i) * 18.0
 			var glow: float = (0.5 + 0.5 * sin(_time * 2.2 + i * 1.7)) * fade
