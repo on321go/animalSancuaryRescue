@@ -102,6 +102,24 @@ func glows(node: Node, out: Array) -> void:
 	for c: Node in node.get_children():
 		glows(c, out)
 
+## A free spot to stand by a bush: near enough to see its eyes and not so near
+## as to flush the animal, as close as can be to down and left of it.
+func beside(biome: Node, bush: Node2D) -> Vector2:
+	var want: Vector2 = bush.position + Vector2(-190, 130)
+	var best: Vector2 = want
+	var best_off: float = INF
+	var middle: Vector2i = biome.call(&"world_to_cell", bush.position)
+	for dy: int in range(-4, 5):
+		for dx: int in range(-4, 5):
+			var cell: Vector2i = middle + Vector2i(dx, dy)
+			var at: Vector2 = biome.call(&"cell_to_world", cell)
+			var far: float = at.distance_to(bush.position)
+			if biome.call(&"is_walkable", cell) and far > 170.0 and far < 260.0 and at.distance_to(want) < best_off:
+				best = at
+				best_off = at.distance_to(want)
+	return best
+
+
 func _run() -> void:
 	await process_frame
 	state = root.get_node("GameState")
@@ -116,7 +134,7 @@ func _run() -> void:
 	# Stand near a bush that hides an animal.
 	var bush: Node2D = main.get_tree().get_first_node_in_group(&"hiding_place")
 	var biome: Node = bush.get_parent().get_parent()
-	player.position = biome.call(&"cell_to_world", biome.call(&"nearest_walkable", biome.call(&"world_to_cell", bush.position + Vector2(-190, 130))))
+	player.position = beside(biome, bush)
 	player.get("camera").call(&"reset_smoothing")
 	await wait(0.5)
 	await shot("h1_bush_day")
@@ -126,7 +144,7 @@ func _run() -> void:
 	# The day animal has slipped away; stand by a bush a night animal is in.
 	check(bush.call(&"is_found"), "the day animal's bush is empty at night")
 	bush = main.get_tree().get_first_node_in_group(&"hiding_place")
-	player.position = biome.call(&"cell_to_world", biome.call(&"nearest_walkable", biome.call(&"world_to_cell", bush.position + Vector2(-190, 130))))
+	player.position = beside(biome, bush)
 	player.get("camera").call(&"reset_smoothing")
 	await wait(2.0)
 	check((night.get(&"_fireflies") as Array).size() == 26, "at night 26 fireflies drift round the player")

@@ -75,31 +75,36 @@ const LAGOON: Vector4 = Vector4(62, 118, 29, 16)
 const PONDS: Array[Vector4] = [LAGOON, Vector4(50, 22, 4.5, 3.2), Vector4(112, 96, 6, 4), Vector4(34, 98, 6, 4)]
 ## The harbour: a bite out of the south shore by the town.
 const HARBOUR: Vector4 = Vector4(226, 116, 11, 7)
-## Roads are two cells wide; trails are one. Both are rounded off before use.
+## Roads are two cells wide; trails are one. Every run is straight, east to
+## west or north to south, and every corner is square: no cutting across and
+## no rounding off. A road's points lie on the lines between cells, a trail's
+## in the middle of cells.
 const ROADS: Array[Array] = [
 	# The main road, end to end. It runs dead straight through the sanctuary.
 	[
-		Vector2(44, 82), Vector2(80, 80), Vector2(112, 82), Vector2(136, 96), Vector2(150, 100), Vector2(166, 104),
-		Vector2(172, 104), Vector2(200, 104), Vector2(206, 104), Vector2(226, 98), Vector2(246, 92), Vector2(254, 92),
+		Vector2(42, 82), Vector2(124, 82), Vector2(124, 96), Vector2(150, 96), Vector2(150, 104),
+		Vector2(222, 104), Vector2(222, 92), Vector2(254, 92),
 	],
 	# Over the north bridge and round through Sherman Mills.
-	[
-		Vector2(98, 81), Vector2(104, 71), Vector2(116, 66), Vector2(134, 67), Vector2(150, 78), Vector2(166, 88),
-		Vector2(170, 97), Vector2(170, 104),
-	],
-	[Vector2(166, 88), Vector2(180, 80), Vector2(196, 70)],
+	[Vector2(100, 82), Vector2(100, 68), Vector2(138, 68), Vector2(138, 80), Vector2(170, 80), Vector2(170, 104)],
+	# The north road, past the windmill.
+	[Vector2(170, 80), Vector2(196, 80), Vector2(196, 68)],
 	# From the sanctuary down to the beach.
-	[Vector2(186, 104), Vector2(186, 114), Vector2(186, 120), Vector2(188, 126)],
+	[Vector2(186, 104), Vector2(186, 126)],
 	# Morgan Town: out to the lighthouse, east, and down to the harbour.
-	[Vector2(266, 76), Vector2(270, 68), Vector2(290, 62), Vector2(316, 69), Vector2(329, 70)],
-	[Vector2(272, 92), Vector2(300, 88)],
-	[Vector2(260, 94), Vector2(258, 104), Vector2(256, 114)],
+	[Vector2(266, 76), Vector2(266, 70), Vector2(329, 70)],
+	[Vector2(272, 92), Vector2(298, 92)],
+	[Vector2(260, 94), Vector2(260, 114)],
 ]
 const TRAILS: Array[Array] = [
-	[Vector2(80.5, 80.5), Vector2(75.5, 66.5), Vector2(63.5, 50.5), Vector2(59.5, 37.5), Vector2(68.5, 27.5), Vector2(64.5, 15.5)],
-	[Vector2(104.5, 71.5), Vector2(110.5, 61.5), Vector2(111.5, 51.5), Vector2(107.5, 40.5), Vector2(98.5, 30.5)],
-	[Vector2(80.5, 80.5), Vector2(96.5, 92.5), Vector2(103.5, 112.5), Vector2(96.5, 130.5)],
-	[Vector2(44.5, 82.5), Vector2(41.5, 89.5), Vector2(41.5, 94.5)],
+	# North through Kind Woods to the shore, past the spring pool.
+	[Vector2(76.5, 80.5), Vector2(76.5, 66.5), Vector2(63.5, 66.5), Vector2(63.5, 37.5), Vector2(68.5, 37.5), Vector2(68.5, 15.5)],
+	# From the north road up into the north-east of Kind Woods.
+	[Vector2(110.5, 67.5), Vector2(110.5, 40.5), Vector2(98.5, 40.5), Vector2(98.5, 30.5)],
+	# South through Duck Pond, over the lagoon branch on stepping stones.
+	[Vector2(100.5, 82.5), Vector2(100.5, 130.5)],
+	# To the small pond in the west of Duck Pond.
+	[Vector2(41.5, 82.5), Vector2(41.5, 94.5)],
 ]
 ## The streets of Morgan Town as they stand today.
 const TOWN_STREETS: Rect2i = Rect2i(254, 76, 18, 18)
@@ -190,7 +195,7 @@ const PADDOCK: Rect2i = Rect2i(199, 85, 10, 5)
 const PADDOCK_GATE: Vector2i = Vector2i(203, 85)
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
-	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 80),
+	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 81),
 }
 ## Cells along each side of one piece of ground.
 ## The small things on the ground (tufts, flowers, reeds, stones) are drawn
@@ -216,7 +221,7 @@ const COLOURS: Dictionary[int, Array] = {
 }
 
 @export var sanctuary_origin: Vector2i = Vector2i(176, 94)
-@export var meadow_sign_cell: Vector2i = Vector2i(84, 77)
+@export var meadow_sign_cell: Vector2i = Vector2i(84, 79)
 ## Where the duck pond plan lies until it is found: by the small pond in the
 ## west of Duck Pond, at the end of the trail.
 @export var duck_pond_plan_cell: Vector2i = Vector2i(41, 95)
@@ -567,9 +572,9 @@ func _work_out_terrain() -> void:
 	_mark_oval(bays, HARBOUR, 2)
 	var ways: PackedByteArray = _blank()
 	for road: Array in ROADS:
-		_mark(ways, _rounded(road, 2), 1.05, 1)
+		_mark(ways, road, 1.05, 1)
 	for trail: Array in TRAILS:
-		_mark(ways, _rounded(trail, 2), 0.75, 1)
+		_mark(ways, trail, 0.75, 1)
 	var fords: PackedByteArray = _blank()
 	for ford: Vector3 in FORDS:
 		_mark_oval(fords, Vector4(ford.x, ford.y, ford.z, ford.z), 1)
@@ -727,6 +732,9 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		for x: int in range(PADDOCK.position.x - 1, PADDOCK.end.x + 1):
 			kept_clear[Vector2i(x, y)] = true
 	for cell: Vector2i in _meadow_cells:
+		# Each cell throws its own dice, so a change to one part of the map
+		# (a road moved, a pond dug) leaves the plants everywhere else alone.
+		rng.seed = layout_seed * 1000003 + cell.y * 4099 + cell.x
 		var zone: Zone = zone_at(cell)
 		var growth: Array = GROWTH[zone]
 		var chance: float = growth[0]
@@ -750,8 +758,7 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 			continue
 		var kind: Obstacle.Kind = _pick(mix, rng)
 		var variation: float = rng.randf()
-		# Nothing grows right by a landmark. (The dice are still thrown, so
-		# everything else on the island stays where it was.)
+		# Nothing grows right by a landmark.
 		if kept_clear.has(cell):
 			continue
 		# Rocks in Kind Woods and Duck Pond are mossy.

@@ -7,7 +7,7 @@ Not part of the game. Godot ignores this folder (`.gdignore`), so nothing here i
 Scripts that play the game by themselves to test it: they load `scenes/main.tscn`, send taps, and print `FAILS n`.
 `drive_*.gd` each cover one feature; `measure*.gd` time the island rebuild and check the terrain cache.
 `measure_draw.gd` stands the player at five places and prints how many things are drawn there, how many of them are ground, and the draw calls (the counts are the same on any machine; frame times here are from a software renderer and are not a phone's).
-`drive_island.gd` checks the long home island: sections, rivers and crossings, that every part can be walked to,
+`drive_island.gd` checks the long home island: sections, rivers and crossings, that every run of every road and trail is straight with no cell joined only by a corner, that every part can be walked to,
 the signs, and a walk from end to end. `drive_minimap.gd` checks the mini-map and how far the wagon's battery goes.
 `drive_sleep.gd` checks the bedtime card with many animals in care. `drive_wagon.gd` checks the wagon's seats. `drive_cart.gd` checks the wagon cart: one cart plan in the shop at a time,
 building it from the tray onto the wagon, six then eight seats, riders along the cart, pals keeping clear of it, all eight
