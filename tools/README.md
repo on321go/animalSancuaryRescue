@@ -19,10 +19,10 @@ with the player, running beside the wagon, being sent home, and (PHASE=2) that w
 nothing given away while it hides, keeping their distance, no taps, and coming back once it is a friend or has hidden. `drive_pals_care.gd` checks the pet and treat buttons on a pal's card:
 what makes a pal happy for the day and how it shows, that a berry is never wasted, a treat on an outing, and (PHASE=2)
 that happy is saved and gone the next morning with nothing else changed. `drive_undo.gd` checks undoing a wrong adoption: the result screen changes nothing until it is closed,
-the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `drive_pixels.gd` checks the look trial:
-the three looks in the settings (as it is, storybook, pixel), the storybook sheet shown only for its look, the pixel scene's ground shader, sheet and player pictures, all six species drawn from `art/animals/pixel`
-for the pixel look, back to code-drawn otherwise, and (PHASE=2) that the choice is saved and an older save's on/off switch becomes the right look.
-`look_shots.gd` is not a test: it saves a picture of every look at home, in the woods and in the marsh, by day and by night, to look at side by side.
+the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `drive_pixels.gd` checks that the game is pixel art with no other look:
+no storybook sheet and no look to choose, the settings' three helper rows, the ground shader, the sheet and player pictures, all six species drawn from `art/animals/pixel`
+with five coats each, and (PHASE=2) that it is the same after a relaunch and that an older save that named a look still loads.
+`look_shots.gd` is not a test: it saves a picture at home, in the woods, in the marsh and in town, by day and by night, to look at.
 No phase 2, so run with PHASE=1 only: `drive_card`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
 `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
@@ -56,7 +56,7 @@ the pictures are now 36 to 59 tall. The source pictures are not in the project: 
 
 ## make_pixel_world.py
 
-Makes the pictures for the pixel scene (the Pixel look) from the bought craftpix packs in `art_assets` and the blue-haired girl's
+Makes the pictures for the pixel scene from the bought craftpix packs in `art_assets` and the blue-haired girl's
 four pictures in `art_assets/sources`: `art/world/pixel/things.png` (trees, bushes, rocks, a log, a stump, flowers, tufts and a
 mushroom in one sheet), `ui/look/pixel_things.gd` (where each piece sits in it) and `art/player/pixel/girl_*.png`.
 Only the pieces named at the top of the script are copied. The packs are drawn at half the size the game needs, so each piece is doubled:

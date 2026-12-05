@@ -44,24 +44,11 @@ static func draw_berry(canvas: CanvasItem, at: Vector2, radius: float) -> void:
 
 func _draw() -> void:
 	super._draw()
-	var pixels: bool = PixelLook.on()
-	if not pixels:
-		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, 28.0, Color(0, 0, 0, 0.15))
 	draw_set_transform(Vector2.ZERO)
-	if pixels:
-		# The pixel scene (a trial): a picture with berries on, or without.
-		PixelLook.draw(self, &"bush_0" if picked else &"berry_bush", Vector2.ZERO)
-	else:
-		var green: Color = Color("5aa860")
-		draw_circle(Vector2(-14, -18), 20.0, green.darkened(0.08))
-		draw_circle(Vector2(14, -18), 20.0, green.darkened(0.08))
-		draw_circle(Vector2(0, -32), 24.0, green)
+	# A picture with berries on, or without.
+	PixelLook.draw(self, &"bush_0" if picked else &"berry_bush", Vector2.ZERO)
 	if not picked:
 		# Ripe berries twinkle so the bush reads as different without colour alone.
-		for i: int in SPOTS.size():
-			if not pixels:
-				draw_berry(self, SPOTS[i], 6.5 + sin(_time * 3.0 + i * 1.7) * 0.8)
 		var twinkle: float = fmod(_time, 1.8) / 1.8
 		var at: Vector2 = SPOTS[int(_time / 1.8) % SPOTS.size()] + Vector2(5, -6)
 		var arm: float = sin(twinkle * PI) * 7.0

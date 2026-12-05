@@ -1,9 +1,9 @@
 extends SceneTree
-## The look trial: the settings offer three looks. "As it is" is the
-## code-drawn art, "Storybook" lays its sheet over the same art, and "Pixel"
-## draws the six species with their pixel pictures, in the world and on
-## cards. PHASE=2 checks the choice is saved, and that an older save with
-## the on/off "pixels" helper comes back as the right look.
+## The game is pixel art, with no other look to choose: the ground has its
+## shader, the trees, bushes and rocks, the player and the six species are
+## drawn from pictures, in the world and on cards, and the settings hold only
+## the three helper rows. PHASE=2 checks it is the same after a relaunch, and
+## that an older save that named a look still loads.
 var out: String = OS.get_environment("SHOTS")
 var phase: String = OS.get_environment("PHASE")
 var fails: int = 0
@@ -119,19 +119,19 @@ func _run() -> void:
 	refind()
 	wagon = main.get_tree().get_first_node_in_group(&"wagon")
 	if phase == "2":
-		check(state.get(&"look") == &"pixel", "the pixel look is still chosen after a relaunch")
 		await wait(2.0)
 		var again: Array[int] = visuals_with_paint()
-		check(again[0] == 6 and again[1] == 0, "and all six animals at home are drawn as pixels (%d)" % again[0])
+		check(again[0] == 6 and again[1] == 0, "after a relaunch all six animals at home are drawn from their pictures (%d)" % again[0])
+		check((island.get(&"_ground_base") as CanvasItem).material != null, "and the ground has its shader")
 		await shot("p6_loaded")
-		var old: Dictionary = state.call(&"to_save")
-		old.erase("look")
-		old.helpers["pixels"] = true
-		state.call(&"load_save", old)
-		check(state.get(&"look") == &"pixel" and not (state.get(&"helpers") as Dictionary).has(&"pixels"), "an older save with pixel animals on comes back as the pixel look")
-		old.helpers["pixels"] = false
-		state.call(&"load_save", old)
-		check(state.get(&"look") == &"current", "and one with them off comes back as the look as it is")
+		var now_save: Dictionary = state.call(&"to_save")
+		check(not now_save.has("look"), "the save no longer names a look")
+		for old_look: String in ["current", "storybook", "pixel"]:
+			var old: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)
+			old["look"] = old_look
+			old.helpers["pixels"] = old_look == "pixel"
+			state.call(&"load_save", old)
+			check((state.get(&"animals") as Dictionary).size() == 6 and not (state.get(&"helpers") as Dictionary).has(&"pixels") and not state.call(&"to_save").has("look"), "an older save that chose the look '%s' loads, with its six animals, and the choice is dropped" % old_look)
 		print("FAILS %d" % fails)
 		quit(fails)
 		return
@@ -148,36 +148,28 @@ func _run() -> void:
 	player.position = middle + Vector2(0, 150)
 	player.get("camera").call(&"reset_smoothing")
 	await wait(0.5)
-	var sheet: CanvasLayer = find_script(main, "StorybookLook")
-	check(state.get(&"look") == &"current" and visuals_with_paint()[0] == 0 and not sheet.visible, "to begin with the look is as it is: every animal code-drawn, no storybook sheet")
-	await shot("p1_off")
+	check(find_script(main, "StorybookLook") == null and state.get(&"look") == null and not state.has_method(&"set_look"), "there is no storybook sheet and no look to choose")
 	var settings: Control = find_script(main, "SettingsCard")
 	settings.call(&"open")
 	await wait(0.3)
 	var rows: Array[Control] = []
+	var others: int = 0
 	for c: Node in (settings.get(&"_panel") as Control).get_children():
 		if c is BaseButton and not (c is IconButton):
 			rows.append(c)
+		elif not (c is IconButton):
+			others += 1
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(1280, 720))
-	var looks: Array = settings.get(&"_look_buttons")
 	var inside: bool = true
-	for b: Control in looks:
+	for b: Control in rows:
 		inside = inside and (settings.get(&"_panel") as Control).get_global_rect().encloses(b.get_global_rect())
-	check(rows.size() == 3 and looks.size() == 3 and inside and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has three helper rows and three looks, and still fits the screen")
-	await shot("p2_settings_current")
-	await click(center(looks[1]))
-	await wait(0.4)
-	check(state.get(&"look") == &"storybook" and sheet.visible and visuals_with_paint()[0] == 0, "a tap on Storybook lays the sheet over the code-drawn animals")
-	await shot("p2_settings_storybook")
-	settings.call(&"close")
-	await wait(0.4)
-	await shot("p2b_storybook")
-	settings.call(&"open")
+	check(rows.size() == 3 and others == 0 and inside and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has its three helper rows and nothing else, and fits the screen")
+	await shot("p2_settings")
+	await click(center(rows[1]))
 	await wait(0.3)
-	await click(center(looks[2]))
-	await wait(0.4)
-	await shot("p2_settings_on")
-	check(state.get(&"look") == &"pixel" and not sheet.visible and not state.call(&"helper_on", &"tracks") and not state.call(&"helper_on", &"rings"), "a tap on Pixel chooses the pixel look, lifts the sheet, and changes nothing else")
+	check(state.call(&"helper_on", &"tracks"), "a tap on the paw prints row still switches them on")
+	await click(center(rows[1]))
+	await wait(0.3)
 	settings.call(&"close")
 	await wait(0.6)
 	# The pixel scene: the ground, the things standing on it and the player.
@@ -193,16 +185,16 @@ func _run() -> void:
 			var thing: Node2D = (load("res://entities/props/obstacle.tscn") as PackedScene).instantiate()
 			thing.set(&"kind", kind)
 			thing.set(&"variation", step / 4.0)
-			named = named and pieces.has(thing.call(&"_pixel_piece"))
+			named = named and pieces.has(thing.call(&"_piece"))
 			thing.free()
-	check(ground.material != null and fits and named, "with the pixel look the ground has its shader, and every tree, bush and rock has a picture in the sheet")
+	check(ground.material != null and fits and named, "the ground has its shader, and every tree, bush and rock has a picture in the sheet")
 	var girl: bool = true
 	for pose: String in ["right", "step", "front", "back"]:
 		var picture: Texture2D = load("res://art/player/pixel/girl_%s.png" % pose)
 		girl = girl and picture != null and picture.get_height() == 90
 	check(girl, "and the player's four pictures are there, all one height")
 	var now: Array[int] = visuals_with_paint()
-	check(now[0] == 6 and now[1] == 0, "all six animals at home are now drawn as pixels (%d)" % now[0])
+	check(now[0] == 6 and now[1] == 0, "all six animals at home are drawn from their pictures (%d)" % now[0])
 	await shot("p3_on")
 	# Every coat in a species' list has its own picture.
 	var all_five: bool = true
@@ -259,12 +251,6 @@ func _run() -> void:
 	await shot("p5b_animal_card")
 	find_script(main, "AnimalCard").call(&"_close")
 	await wait(0.3)
-	# And off again.
-	state.call(&"set_look", &"current")
-	await wait(0.5)
-	check(visuals_with_paint()[0] == 0 and (island.get(&"_ground_base") as CanvasItem).material == null, "back to the look as it is, every animal is code-drawn again and the ground has no shader")
-	state.call(&"set_look", &"pixel")
-	await wait(0.5)
 	main.call(&"save_game")
 	print("FAILS %d" % fails)
 	quit(fails)

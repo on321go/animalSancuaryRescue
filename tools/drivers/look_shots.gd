@@ -1,6 +1,6 @@
 extends SceneTree
-## Not a test: saves a picture of each look at three places, by day and by night,
-## to SHOTS (home_day_storybook.png and so on), for looking at side by side.
+## Not a test: saves a picture of the game at four places, by day and by night,
+## to SHOTS (home_day.png and so on), for looking at.
 var out: String = OS.get_environment("SHOTS")
 func _initialize() -> void:
 	_run()
@@ -11,7 +11,6 @@ func shot(name: String) -> void:
 	root.get_texture().get_image().save_png(out + "/" + name + ".png")
 func _run() -> void:
 	await process_frame
-	var state: Node = root.get_node("GameState")
 	var clock: Node = root.get_node("DayClock")
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
@@ -29,9 +28,5 @@ func _run() -> void:
 			player.position = places[place]
 			player.get("camera").call(&"reset_smoothing")
 			await wait(1.2)
-			for look: StringName in ([&"pixel"] if OS.get_environment("ONLY") == "pixel" else state.get(&"LOOKS")):
-				state.call(&"set_look", look)
-				await wait(0.3)
-				await shot("%s_%s_%s" % [place, time, look])
-	state.call(&"set_look", &"current")
+			await shot("%s_%s" % [place, time])
 	quit(0)

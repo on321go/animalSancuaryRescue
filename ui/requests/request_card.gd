@@ -171,7 +171,7 @@ func _build_tiles() -> void:
 		tile.draw.connect(_draw_tile.bind(tile, _animal_uids[i]))
 		tile.pressed.connect(_adopt.bind(_animal_uids[i]))
 		# The pixel pictures stand taller, so their feet go lower in the tile.
-		var feet: float = 146.0 if GameState.pixel_look() else 120.0
+		var feet: float = 146.0
 		tile.add_child(_animal_visual(_animal_uids[i], Vector2(TILE_SIZE.x / 2.0, feet), 1.0))
 		_panel.add_child(tile)
 		_tiles.append(tile)

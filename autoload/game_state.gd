@@ -82,13 +82,6 @@ var mailbox: Array[Dictionary] = []
 ## The hiding bush always shakes; these add to that. They belong to the
 ## player, not to one game, so a new game keeps them.
 var helpers: Dictionary[StringName, bool] = {&"tracks": false, &"rings": false}
-## How the game is drawn, chosen in the settings. A trial (4 Dec 2026) so the
-## looks can be seen side by side: "current" is the code-drawn art as it is,
-## "storybook" lays ink outlines, paper grain and soft shading over it, and
-## "pixel" draws the animals from the pixel-art pictures. Like the helpers,
-## it belongs to the player and a new game keeps it.
-const LOOKS: Array[StringName] = [&"current", &"storybook", &"pixel"]
-var look: StringName = &"current"
 ## Uids of Ready animals sitting in the wagon for a trip to town.
 var travelling: Array[String] = []
 
@@ -428,17 +421,6 @@ func set_helper(helper: StringName, on: bool) -> void:
 	Events.helpers_changed.emit()
 
 
-func set_look(to: StringName) -> void:
-	if not LOOKS.has(to) or to == look:
-		return
-	look = to
-	Events.helpers_changed.emit()
-
-
-func pixel_look() -> bool:
-	return look == &"pixel"
-
-
 # --- Saving -----------------------------------------------------------------
 
 
@@ -481,7 +463,6 @@ func to_save() -> Dictionary:
 		"next_animal_number": _next_animal_number,
 		"species_bag": bag,
 		"helpers": {"tracks": helper_on(&"tracks"), "rings": helper_on(&"rings")},
-		"look": String(look),
 	}
 
 
@@ -540,9 +521,6 @@ func load_save(data: Dictionary) -> void:
 	for helper: String in saved_helpers:
 		if helpers.has(StringName(helper)):
 			helpers[StringName(helper)] = bool(saved_helpers[helper])
-	# The look was first saved as a helper called "pixels", on or off.
-	var saved_look: StringName = StringName(String(data.get("look", "pixel" if bool(saved_helpers.get("pixels", false)) else "current")))
-	look = saved_look if LOOKS.has(saved_look) else &"current"
 
 
 ## A brand new game.

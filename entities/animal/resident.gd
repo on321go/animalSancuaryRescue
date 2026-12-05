@@ -51,8 +51,6 @@ func _ready() -> void:
 	_bubbles.z_index = 5
 	_bubbles.draw.connect(_draw_bubbles)
 	add_child(_bubbles)
-	# The pixel pictures stand taller: move the bubbles when the look is switched.
-	Events.helpers_changed.connect(func() -> void: _bubbles.position.y = -AnimalVisualPlaceholder.top(species) - 30.0)
 	Events.brush_finished.connect(_on_brush_finished)
 	Events.adoption_completed.connect(_on_adoption_completed)
 	_rng.randomize()

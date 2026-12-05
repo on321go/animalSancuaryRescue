@@ -1,15 +1,10 @@
 class_name PixelLook
 extends RefCounted
-## The pixel scene, a trial (4 Dec 2026): helpers for drawing the bought
-## pixel-art pieces in place of the code-drawn trees, bushes, rocks and
-## small ground things while GameState.look is "pixel". The pieces live in
-## one sheet so they go to the screen together.
+## Helpers for drawing the bought pixel-art pieces: trees, bushes, rocks and
+## small ground things. The pieces live in one sheet so they go to the screen
+## together.
 
 static var _sheet: Texture2D
-
-
-static func on() -> bool:
-	return GameState.pixel_look()
 
 
 static func sheet() -> Texture2D:
