@@ -109,7 +109,7 @@ func _draw_card() -> void:
 	_card.draw_rect(Rect2(house.position + Vector2(24, 40), Vector2(54, 46)), Color("fff4c2"))
 	_card.draw_rect(Rect2(house.position + Vector2(140, 70), Vector2(50, 90)), Color("8a5a34"))
 	_card.draw_rect(picture, Color("e2d6bd"), false, 3.0)
-	Adopter.draw_person(_card, Vector2(430, 396), 2.3, adopter, _time)
+	Adopter.draw_person(_card, Vector2(430, 396), 2.3, adopter, _time, true)
 	# Hearts drifting up between them.
 	for i: int in 3:
 		var rise: float = fposmod(_time * 0.5 + i / 3.0, 1.0)

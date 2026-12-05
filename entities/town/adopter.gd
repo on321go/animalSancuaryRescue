@@ -5,6 +5,10 @@ extends Interactable
 
 var data: AdopterData
 
+const PICTURES: String = "res://art/town/pixel/%s.png"
+
+static var _pictures: Dictionary[StringName, Texture2D] = {}
+
 var _time: float = 0.0
 
 
@@ -31,6 +35,14 @@ func _on_interact(by: Player) -> void:
 func _draw() -> void:
 	super._draw()
 	draw_person(self, Vector2.ZERO, 1.0, data, _time)
+	# The pictures are taller than the old placeholder: lift what floats above.
+	var lift: float = maxf(0.0, person_height(data.id) - 84.0)
+	draw_set_transform(Vector2(0, -lift))
+	_draw_wishes()
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_wishes() -> void:
 	var bob: float = sin(_time * 2.4) * 2.0
 	var request: Dictionary = GameState.requests.get(String(data.id), {})
 	if request.is_empty():
@@ -51,8 +63,51 @@ func _draw() -> void:
 		TraitIcons.draw(self, wishes[i].axis, wishes[i].value, at, 0.7)
 
 
-## The placeholder look of an adopter, with feet at `at`. Shared with cards.
-static func draw_person(canvas: CanvasItem, at: Vector2, s: float, adopter: AdopterData, time: float = 0.0) -> void:
+## The picture of someone in town, by id; null if there is none. Made by
+## tools/make_pixel_people.py.
+static func picture(id: StringName) -> Texture2D:
+	if not _pictures.has(id):
+		var path: String = PICTURES % id
+		_pictures[id] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _pictures[id]
+
+
+## How tall someone stands, in pixels at scale 1.
+static func person_height(id: StringName) -> float:
+	var art: Texture2D = picture(id)
+	return art.get_height() if art else 84.0
+
+
+## Someone in town with feet at `at`: their picture, breathing a little, on a
+## shadow. Shared with cards and with the townsfolk who have no home yet.
+static func draw_picture(canvas: CanvasItem, at: Vector2, s: float, id: StringName, time: float = 0.0, fit: bool = false) -> bool:
+	var art: Texture2D = picture(id)
+	if art == null:
+		return false
+	canvas.draw_set_transform(at + Vector2(0, 2 * s), 0.0, Vector2(1.0, 0.4))
+	canvas.draw_circle(Vector2.ZERO, 22.0 * s, Color(0, 0, 0, 0.18))
+	var extent: Vector2 = art.get_size()
+	# On a card the room was measured for the old placeholder: no taller than that.
+	if fit:
+		s *= minf(1.0, 84.0 / extent.y)
+	var breath: float = roundf(sin(time * 2.0) * 0.5 + 0.5)
+	canvas.draw_set_transform(at, 0.0, Vector2(s, s))
+	var was: CanvasItem.TextureFilter = canvas.texture_filter
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if is_equal_approx(s, roundf(s)) else CanvasItem.TEXTURE_FILTER_LINEAR
+	# The top of the picture (head and shoulders) rises one pixel and falls.
+	var upper: float = roundf(extent.y * 0.45)
+	canvas.draw_texture_rect_region(art, Rect2(roundf(-extent.x / 2.0), -extent.y + 3.0 - breath, extent.x, upper), Rect2(0, 0, extent.x, upper))
+	canvas.draw_texture_rect_region(art, Rect2(roundf(-extent.x / 2.0), -extent.y + 3.0 + upper - breath, extent.x, extent.y - upper + breath), Rect2(0, upper, extent.x, extent.y - upper))
+	canvas.texture_filter = was
+	canvas.draw_set_transform(Vector2.ZERO)
+	return true
+
+
+## An adopter with feet at `at`: their picture, or the old placeholder look
+## if they have none. Shared with cards.
+static func draw_person(canvas: CanvasItem, at: Vector2, s: float, adopter: AdopterData, time: float = 0.0, fit: bool = false) -> void:
+	if draw_picture(canvas, at, s, adopter.id, time, fit):
+		return
 	var ink: Color = Color("3a2e2a")
 	var skin: Color = Color("f1c9a5")
 	var bob: float = sin(time * 2.0) * 1.0 * s

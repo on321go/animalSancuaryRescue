@@ -29,6 +29,8 @@ extends Node2D
 @export var well_cell: Vector2i = Vector2i(269, 87)
 @export var home_sign_cell: Vector2i = Vector2i(252, 90)
 @export var shop_cell: Vector2i = Vector2i(263, 89)
+## Townsfolk with no home and no request, and the cell each stands on.
+@export var strollers: Dictionary[StringName, Vector2i] = {&"elder": Vector2i(268, 89), &"cook": Vector2i(270, 87)}
 ## The built-up part, for hiding the wild-animal actions.
 @export var streets_rect: Rect2i = Island.TOWN_STREETS
 ## The homes with a light in the window at night.
@@ -91,6 +93,9 @@ func setup(biome: Biome) -> void:
 	home_sign.destination = &"home"
 	_stand(home_sign, home_sign_cell)
 	_stand(PlanShop.new(), shop_cell)
+	# Two townsfolk with no home yet: one reads the board, one is at the well.
+	for who: StringName in strollers:
+		_stand(Townsperson.make(who), strollers[who])
 	add_child(Glow.make(Vector2(shop_cell * Biome.CELL) + Vector2(32, -60), 200.0))
 	for record: Dictionary in GameState.animals_with_status(&"adopted"):
 		_add_yard_pet(record)

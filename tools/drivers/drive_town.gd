@@ -154,6 +154,22 @@ func _run() -> void:
 			kinds[looks.get(cell)] = true
 	check(pictured and kinds.size() >= 8, "every home has a picture in the sheet, in %d different looks" % kinds.size())
 	check((pieces[&"cottage_0"] as Rect2).end.y < 4096.0 and (load("res://art/world/pixel/things.png") as Texture2D).get_height() <= 4096, "the sheet of pictures is no taller than 4096")
+	# The townsfolk are pictures now: one each, a little taller than the girl.
+	var adopter_script: Script = load("res://entities/town/adopter.gd")
+	var drawn: int = 0
+	var heights: Array[int] = []
+	for id: String in (state.get(&"ADOPTER_IDS") as Array):
+		var art: Texture2D = adopter_script.call(&"picture", StringName(id))
+		if art:
+			drawn += 1
+			heights.append(art.get_height())
+	check(drawn == 8 and heights.min() >= 90 and heights.max() <= 112, "all eight townsfolk have a picture, 90 to 112 pixels tall (%s)" % str(heights))
+	var strollers: Array[Node] = island.get_tree().get_nodes_in_group(&"townsperson")
+	var placed: bool = strollers.size() == 2
+	for n: Node in strollers:
+		var at: Vector2i = island.call(&"world_to_cell", (n as Node2D).position)
+		placed = placed and square.has_point(at) and not island.call(&"is_walkable", at) and adopter_script.call(&"picture", n.get(&"id")) != null
+	check(placed, "two more townsfolk with pictures stand in the square, each on a cell of their own")
 	for place: Array in [["t1_west", Vector2i(258, 83)], ["t2_square", Vector2i(266, 91)], ["t3_south", Vector2i(270, 99)]]:
 		player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", place[1]))
 		player.get("camera").call(&"reset_smoothing")

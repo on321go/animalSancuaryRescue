@@ -249,7 +249,7 @@ func _draw_panel() -> void:
 ## An adopter with their wishes underneath, centred on `at` (their feet).
 func _draw_adopter(adopter_id: String, at: Vector2, scale_by: float) -> void:
 	var adopter: AdopterData = GameState.adopter_by_id(adopter_id)
-	Adopter.draw_person(_panel, at, scale_by, adopter, _time)
+	Adopter.draw_person(_panel, at, scale_by, adopter, _time, true)
 	var font: Font = get_theme_default_font()
 	_centred(font, adopter.display_name, at + Vector2(0, 30), 20, Color("5a4a42"))
 	var request: Dictionary = GameState.requests.get(adopter_id, {})
@@ -266,7 +266,7 @@ func _draw_adopter(adopter_id: String, at: Vector2, scale_by: float) -> void:
 ## The same in less room: no words under the wishes.
 func _draw_adopter_small(adopter_id: String, at: Vector2) -> void:
 	var adopter: AdopterData = GameState.adopter_by_id(adopter_id)
-	Adopter.draw_person(_panel, at, 1.0, adopter, _time)
+	Adopter.draw_person(_panel, at, 1.0, adopter, _time, true)
 	_centred(get_theme_default_font(), adopter.display_name, at + Vector2(0, 24), 17, Color("5a4a42"))
 	var request: Dictionary = GameState.requests.get(adopter_id, {})
 	if request.is_empty():
@@ -345,7 +345,7 @@ func _draw_result() -> void:
 		var beat: float = 1.0 + (0.06 * sin(_time * 5.0 + i) if filled else 0.0)
 		Emote.draw_heart(_panel, at, 64.0 * pop * beat, Color("ff6f8f") if filled else Color("eadfd0"))
 	var adopter: AdopterData = GameState.adopter_by_id(_result.adopter_id)
-	Adopter.draw_person(_panel, Vector2(mid - 110.0, 400), 2.2, adopter, _time)
+	Adopter.draw_person(_panel, Vector2(mid - 110.0, 400), 2.2, adopter, _time, true)
 	# What was wished for, each with a tick if it came true.
 	var record: Dictionary = GameState.animals[_result.uid]
 	var wishes: Array = _result.wishes
