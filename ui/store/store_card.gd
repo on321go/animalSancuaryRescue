@@ -1,0 +1,151 @@
+class_name StoreCard
+extends Control
+## The shop's furniture: a tile for each piece on sale, five across and two
+## down, each with its picture, its name and its price in mushrooms. A tap
+## on a tile buys the piece, and it stands in its place in the player's home
+## from then on; a piece already bought shows a tick. With no home yet
+## nothing can be bought, and the card says so.
+
+const PANEL_SIZE: Vector2 = Vector2(1000, 600)
+const TILE: Vector2 = Vector2(176, 206)
+const GAP: float = 12.0
+const TOP: float = 132.0
+const ACROSS: int = 5
+## The tallest and widest a picture may be drawn on its tile.
+const PICTURE_ROOM: Vector2 = Vector2(150, 104)
+
+var _panel: Control
+var _tiles: Dictionary[StringName, BaseButton] = {}
+## Rises from 1 to 0 after a purchase, for the bump on that tile.
+var _bump: float = 0.0
+var _bumped: StringName = &""
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.1, 0.2, 0.1, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click and click.pressed:
+			close()
+	)
+	add_child(dim)
+	_panel = Control.new()
+	_panel.size = PANEL_SIZE
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_panel.draw.connect(_draw_panel)
+	add_child(_panel)
+	var back: IconButton = IconButton.new()
+	back.icon = &"back"
+	back.custom_minimum_size = Vector2(88, 88)
+	back.size = Vector2(88, 88)
+	back.position = Vector2(14, 10)
+	back.pressed.connect(close)
+	_panel.add_child(back)
+	var left: float = (PANEL_SIZE.x - ACROSS * TILE.x - (ACROSS - 1) * GAP) / 2.0
+	for i: int in Furniture.ITEMS.size():
+		var id: StringName = Furniture.ITEMS[i].id
+		var tile: BaseButton = BaseButton.new()
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tile.position = Vector2(left + (i % ACROSS) * (TILE.x + GAP), TOP + (i / ACROSS) * (TILE.y + GAP))
+		tile.size = TILE
+		tile.draw.connect(_draw_tile.bind(tile, Furniture.ITEMS[i]))
+		tile.pressed.connect(_on_buy.bind(id))
+		_panel.add_child(tile)
+		_tiles[id] = tile
+	visible = false
+	Events.store_opened.connect(open)
+
+
+func open() -> void:
+	visible = true
+	_set_player_input(false)
+
+
+func close() -> void:
+	visible = false
+	_set_player_input(true)
+
+
+func _on_buy(id: StringName) -> void:
+	if GameState.buy_furniture(id):
+		_bumped = id
+		_bump = 1.0
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_bump = maxf(0.0, _bump - delta * 2.5)
+	_panel.position = ((size - PANEL_SIZE) / 2.0).round()
+	_panel.queue_redraw()
+	for tile: BaseButton in _tiles.values():
+		tile.queue_redraw()
+
+
+func _set_player_input(enabled: bool) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player:
+		player.input_enabled = enabled
+
+
+func _draw_panel() -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("fffaf0")
+	style.set_corner_radius_all(32)
+	_panel.draw_style_box(style, Rect2(Vector2.ZERO, PANEL_SIZE))
+	var font: Font = get_theme_default_font()
+	# The shopkeeper, and what he says.
+	Adopter.draw_picture(_panel, Vector2(160, 118), 1.0, Shopkeeper.WHO, 0.0, true)
+	var says: String = "Something for your home?" if GameState.home_owned else "Buy a home first, then come and furnish it!"
+	_panel.draw_string(font, Vector2(226, 74), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
+	# What the player has to spend, top right.
+	var purse: String = str(GameState.purse)
+	var purse_width: float = font.get_string_size(purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	ItemIcons.draw(_panel, &"mushroom", Vector2(PANEL_SIZE.x - 70.0 - purse_width, 62), 0.8)
+	_panel.draw_string(font, Vector2(PANEL_SIZE.x - 44.0 - purse_width, 74), purse, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
+
+
+func _draw_tile(tile: BaseButton, entry: Dictionary) -> void:
+	var id: StringName = entry.id
+	var owned: bool = GameState.owns_furniture(id)
+	var cost: int = Furniture.price(id)
+	var can_pay: bool = GameState.home_owned and not owned and GameState.purse >= cost
+	tile.disabled = not can_pay
+	var bump: float = _bump if _bumped == id else 0.0
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("f1f7e8") if owned else (Color("ffe2a8") if tile.get_draw_mode() == BaseButton.DRAW_PRESSED else Color("f6eedb"))
+	box.set_corner_radius_all(22)
+	tile.draw_style_box(box, Rect2(Vector2.ZERO, TILE))
+	# Its picture, as large as fits at a whole fraction of its size.
+	var region: Rect2 = PixelThings.REGIONS[entry.piece]
+	var shrink: float = 1.0
+	for by: float in [1.0, 2.0 / 3.0, 1.0 / 3.0]:
+		shrink = by
+		if region.size.x * by <= PICTURE_ROOM.x and region.size.y * by <= PICTURE_ROOM.y:
+			break
+	var extent: Vector2 = region.size * shrink * (1.0 + bump * 0.12)
+	tile.draw_texture_rect_region(PixelLook.sheet(), Rect2((Vector2(TILE.x / 2.0, 12.0 + PICTURE_ROOM.y / 2.0) - extent / 2.0).round(), extent), region)
+	var font: Font = get_theme_default_font()
+	tile.draw_string(font, Vector2(0, 144), entry.name, HORIZONTAL_ALIGNMENT_CENTER, TILE.x, 18, Color("5a4a42"))
+	if owned:
+		# A green tick: it is in the home.
+		var c: Vector2 = Vector2(TILE.x / 2.0, 178)
+		tile.draw_circle(c, 17.0 + bump * 5.0, Color("4fae5a"))
+		tile.draw_polyline(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-2, 6), c + Vector2(9, -6)]), Color.WHITE, 4.0, true)
+		return
+	var text: String = str(cost)
+	var text_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	var start: float = (TILE.x - 40.0 - text_width) / 2.0
+	ItemIcons.draw(tile, &"mushroom", Vector2(start + 14.0, 178), 0.62)
+	tile.draw_string(font, Vector2(start + 40.0, 188), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("5a4a42"))
+	if not can_pay:
+		# Too dear for now, or no home to put it in: washed out.
+		var veil: StyleBoxFlat = StyleBoxFlat.new()
+		veil.bg_color = Color(1, 0.98, 0.94, 0.55)
+		veil.set_corner_radius_all(22)
+		tile.draw_style_box(veil, Rect2(Vector2.ZERO, TILE))

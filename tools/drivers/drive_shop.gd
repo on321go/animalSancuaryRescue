@@ -117,17 +117,22 @@ func _run() -> void:
 	# To town, and the shop.
 	events.emit_signal(&"fast_travel_requested", &"town")
 	await wait(0.6)
+	check(not (build.get(&"_hammer") as Control).visible, "no hammer in town")
+	# The plans are sold inside the shop now: in through the hall's door.
+	var island_now: Node2D = main.get_tree().get_first_node_in_group(&"island")
+	island_now.call(&"enter_shop")
+	await wait(1.2)
+	check(island_now.call(&"in_shop"), "the hall's door leads into the shop")
 	var shop: Node2D = find_script(main, "PlanShop")
-	check(shop != null and card != null, "the stall and the shop card exist")
-	var at: Vector2 = shop.get_viewport().get_canvas_transform() * (shop.global_position + Vector2(0, -44))
+	check(shop != null and card != null, "the plan board and the shop card exist")
+	var at: Vector2 = shop.get_viewport().get_canvas_transform() * (shop.global_position + Vector2(0, -40))
 	print("stall on screen at ", at)
 	await shot("s2_town")
-	check(not (build.get(&"_hammer") as Control).visible, "no hammer in town")
 	await click(at)
 	var t: float = 0.0
 	while not card.visible and t < 10.0:
 		await wait(0.1); t += 0.1
-	check(card.visible and player.position.distance_to(shop.global_position) < 110.0, "tapping the stall walks over and opens the shop (%.1fs)" % t)
+	check(card.visible and player.position.distance_to(shop.global_position) < 110.0, "tapping the plan board in the shop walks over and opens the plan shop (%.1fs)" % t)
 	await wait(0.2)
 	await shot("s3_shop_no_tokens")
 	var buttons: Dictionary = card.get(&"_buttons")

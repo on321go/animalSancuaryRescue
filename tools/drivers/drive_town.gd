@@ -132,18 +132,24 @@ func _run() -> void:
 		if named(n) == "PlanShop": shop = n
 		if named(n) == "NoticeBoard" and streets.has_point(island.call(&"world_to_cell", (n as Node2D).position)): board = n
 	var hall_middle: Vector2 = Vector2(((town.get(&"shop_lot") as Vector2i).x + size.x / 2.0) * 64.0, ((town.get(&"shop_lot") as Vector2i).y + size.y / 2.0) * 64.0)
-	check(shop != null and board != null and shop.call(&"is_hit", hall_middle) and shop.call(&"is_hit", shop.position + Vector2(0, -40)), "a tap on the hall or on the board at its door finds the shop")
-	var opened: Array = [false]
-	root.get_node("Events").connect(&"shop_opened", func() -> void: opened[0] = true)
+	var hall_door: Node2D = null
+	for n: Node in (island.get(&"entities") as Node).get_children():
+		if named(n) == "HomeSpot" and n.get(&"kind") == 4: hall_door = n
+	check(shop != null and board != null and hall_door != null and island.call(&"world_to_cell", hall_door.position) == town.get(&"shop_cell") and not Rect2(hall_middle - Vector2(128, 128), Vector2(256, 256)).has_point(shop.position), "the hall has a door to tap, and the plan board is no longer out in the square")
 	player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", (town.get(&"shop_cell") as Vector2i) + Vector2i(0, 2)))
 	player.get("camera").call(&"reset_smoothing")
-	await wait(0.5)
-	await click(shop.get_viewport().get_canvas_transform() * (shop.position + Vector2(0, -40)))
+	await wait(0.6)
+	check(hall_door.call(&"lit"), "the hall's door lights up when the player is near")
+	await click(hall_door.get_viewport().get_canvas_transform() * (hall_door.position + (hall_door.get(&"pick_offset") as Vector2)))
 	var t: float = 0.0
-	while not opened[0] and t < 6.0:
+	while not island.call(&"in_shop") and t < 6.0:
 		await wait(0.2)
 		t += 0.2
-	check(opened[0], "tapping the board by the hall walks over and opens the shop (%.1f s)" % t)
+	await wait(0.8)
+	check(island.call(&"in_shop") and not island.call(&"in_home") and island.call(&"indoors"), "tapping the hall's door leads into the shop (%.1f s)" % t)
+	island.call(&"leave_shop")
+	await wait(1.2)
+	check(not island.call(&"indoors") and streets.has_point(island.call(&"world_to_cell", player.position)), "and its door leads back out to the square")
 	var pieces: Dictionary = (load("res://ui/look/pixel_things.gd") as Script).get_script_constant_map().REGIONS
 	var looks: Dictionary = town.get_script().get_script_constant_map().HOME_LOOK
 	var pictured: bool = pieces.has(&"hall") and pieces.has(&"well") and pieces.has(&"picket")
@@ -165,11 +171,13 @@ func _run() -> void:
 			heights.append(art.get_height())
 	check(drawn == 8 and heights.min() >= 90 and heights.max() <= 112, "all eight townsfolk have a picture, 90 to 112 pixels tall (%s)" % str(heights))
 	var strollers: Array[Node] = island.get_tree().get_nodes_in_group(&"townsperson")
-	var placed: bool = strollers.size() == 2
+	var placed: bool = strollers.size() == 2   # the cook at the well, and the elder who keeps the shop
+	var in_square: int = 0
 	for n: Node in strollers:
 		var at: Vector2i = island.call(&"world_to_cell", (n as Node2D).position)
-		placed = placed and square.has_point(at) and not island.call(&"is_walkable", at) and adopter_script.call(&"picture", n.get(&"id")) != null
-	check(placed, "two more townsfolk with pictures stand in the square, each on a cell of their own")
+		placed = placed and adopter_script.call(&"picture", n.get(&"id")) != null
+		if square.has_point(at) and not island.call(&"is_walkable", at): in_square += 1
+	check(placed and in_square == 1, "two more townsfolk have pictures: the cook stands in the square on a cell of her own, the elder keeps the shop")
 	for place: Array in [["t1_west", Vector2i(258, 83)], ["t2_square", Vector2i(266, 91)], ["t3_south", Vector2i(270, 99)]]:
 		player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", place[1]))
 		player.get("camera").call(&"reset_smoothing")

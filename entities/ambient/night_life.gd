@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	var dark: float = DayClock.darkness()
 	# No fireflies or bats indoors.
-	if dark <= 0.0 or _island.in_home():
+	if dark <= 0.0 or _island.indoors():
 		if not _fireflies.is_empty() or not _bats.is_empty():
 			_fireflies.clear()
 			_bats.clear()

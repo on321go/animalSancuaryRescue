@@ -35,7 +35,7 @@ func _draw() -> void:
 		IconButton.draw_sun(self, at, 0.36)
 	# No fireflies across the screen while the player is indoors.
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
-	if DayClock.is_dusk() and not (island and island.in_home()):
+	if DayClock.is_dusk() and not (island and island.indoors()):
 		var fade: float = clampf((DayClock.day_seconds - DayClock.DUSK_AT) / 10.0, 0.0, 1.0)
 		for i: int in FIREFLY_COUNT:
 			var seed_value: float = i * 12.9898

@@ -57,6 +57,14 @@ var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)
 		Events.tokens_changed.emit(tokens)
+## Picked mushrooms: the money of the shops. They go straight into a purse
+## that has no limit, not into the bag or the shed.
+var purse: int = 0:
+	set(value):
+		purse = max(value, 0)
+		Events.purse_changed.emit(purse)
+## Furniture bought for the player's home, by id (see Furniture).
+var furniture: Array[StringName] = []
 var materials: Dictionary[StringName, int] = {}
 ## Building materials put away in the supply shed at the sanctuary. It has
 ## no limit, and build mode draws from it.
@@ -138,6 +146,8 @@ func slots_used() -> int:
 
 ## Whether one more of something fits: in a part-filled stack, or a free slot.
 func can_carry(item: StringName) -> bool:
+	if item == &"mushroom":
+		return true
 	return item_count(item) % BAG_STACK != 0 or slots_used() < BAG_SLOTS
 
 
@@ -149,6 +159,8 @@ func add_item(item: StringName) -> bool:
 		return false
 	if item == &"berry":
 		berries += 1
+	elif item == &"mushroom":
+		purse += 1
 	else:
 		materials[item] = materials.get(item, 0) + 1
 	Events.bag_changed.emit(true)
@@ -433,24 +445,36 @@ func set_helper(helper: StringName, on: bool) -> void:
 # --- The player's home ------------------------------------------------------
 
 
-## Picked mushrooms the player has, in the bag and in the supply shed.
+## Picked mushrooms the player has: what is in the purse.
 func mushrooms_owned() -> int:
-	return materials.get(&"mushroom", 0) + shed.get(&"mushroom", 0)
+	return purse
 
 
-## Buy the cottage with mushrooms, from the bag first and then the shed.
-## Returns false, and changes nothing, if it is owned or there are too few.
+## Buy the cottage with mushrooms from the purse. Returns false, and changes
+## nothing, if it is owned or there are too few.
 func buy_home() -> bool:
-	if home_owned or mushrooms_owned() < HOME_PRICE:
+	if home_owned or purse < HOME_PRICE:
 		return false
-	var from_bag: int = mini(materials.get(&"mushroom", 0), HOME_PRICE)
-	if from_bag > 0:
-		materials[&"mushroom"] = materials[&"mushroom"] - from_bag
-	if HOME_PRICE - from_bag > 0:
-		shed[&"mushroom"] = shed[&"mushroom"] - (HOME_PRICE - from_bag)
+	purse -= HOME_PRICE
 	home_owned = true
-	Events.bag_changed.emit(true)
 	Events.home_bought.emit()
+	return true
+
+
+func owns_furniture(id: StringName) -> bool:
+	return furniture.has(id)
+
+
+## Buy a piece of furniture for the home with mushrooms from the purse.
+## Returns false, and changes nothing, if there is no home yet, it is owned
+## already, the shop does not sell it or there are too few mushrooms.
+func buy_furniture(id: StringName) -> bool:
+	var cost: int = Furniture.price(id)
+	if not home_owned or cost < 0 or owns_furniture(id) or purse < cost:
+		return false
+	purse -= cost
+	furniture.append(id)
+	Events.furniture_bought.emit(id)
 	return true
 
 
@@ -482,6 +506,8 @@ func to_save() -> Dictionary:
 		"berries": berries,
 		"tokens": tokens,
 		"materials": stock,
+		"purse": purse,
+		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
 		"shed": stored,
 		"cart": cart,
 		"placed": placed,
@@ -531,6 +557,13 @@ func load_save(data: Dictionary) -> void:
 		_seed_beds()
 	land = clampi(int(data.get("land", 0)), 0, LAND_PRICES.size())
 	home_owned = bool(data.get("home_owned", false))
+	# A save from before the purse kept its mushrooms in the bag and the shed.
+	purse = int(data.get("purse", 0)) + materials.get(&"mushroom", 0) + shed.get(&"mushroom", 0)
+	materials.erase(&"mushroom")
+	shed.erase(&"mushroom")
+	furniture.clear()
+	for id: String in data.get("furniture", []):
+		furniture.append(StringName(id))
 	wake_in_home = false
 	# And one from before pens could be built gets the first pen.
 	pens.clear()
@@ -575,6 +608,8 @@ func reset() -> void:
 	land = 0
 	home_owned = false
 	wake_in_home = false
+	purse = 0
+	furniture.clear()
 	plans.clear()
 	animals.clear()
 	unlocks.clear()

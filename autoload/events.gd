@@ -46,6 +46,11 @@ signal land_bought
 ## The cottage for sale in town was tapped; and it was bought.
 signal home_sign_opened
 signal home_bought
+## Mushrooms were picked or spent.
+signal purse_changed(mushrooms: int)
+## The shopkeeper was tapped; and a piece of furniture was bought.
+signal store_opened
+signal furniture_bought(id: StringName)
 ## The player wants to choose a bed for an animal.
 signal bed_pick_requested(animal_uid: String)
 signal buildable_placed(buildable_id: StringName, cell: Vector2i)

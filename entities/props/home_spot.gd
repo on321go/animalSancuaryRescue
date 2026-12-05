@@ -1,9 +1,10 @@
 class_name HomeSpot
 extends Interactable
 ## The tappable things of the player's home: the for-sale sign and the front
-## door outside in Morgan Town, and the way out and the bed inside.
+## door outside in Morgan Town, and the way out and the bed inside. And the
+## shop's two doors, which work as the home's do.
 
-enum Kind { SIGN, DOOR, EXIT, BED }
+enum Kind { SIGN, DOOR, EXIT, BED, SHOP_DOOR, SHOP_EXIT }
 
 var kind: Kind = Kind.SIGN
 var island: Island
@@ -13,6 +14,7 @@ const NEAR: float = 170.0
 ## Where each door's picture is, from this spot's origin.
 const DOOR_BOX: Rect2 = Rect2(-68, -57, 42, 56)
 const EXIT_BOX: Rect2 = Rect2(-33, -87, 66, 87)
+const SHOP_DOOR_BOX: Rect2 = Rect2(-40, -108, 52, 66)
 
 var _time: float = 0.0
 var _near: float = 0.0
@@ -35,6 +37,12 @@ static func make(what: Kind, where: Island) -> HomeSpot:
 		Kind.BED:
 			spot.pick_offset = Vector2(0, -50)
 			spot.pick_radius = 70.0
+		Kind.SHOP_DOOR:
+			spot.pick_offset = SHOP_DOOR_BOX.get_center()
+			spot.pick_radius = 62.0
+		Kind.SHOP_EXIT:
+			spot.pick_offset = EXIT_BOX.get_center()
+			spot.pick_radius = 62.0
 	return spot
 
 
@@ -46,14 +54,23 @@ func _process(delta: float) -> void:
 	_time += delta
 	# A door the player can go through lights up as they come near.
 	var wanted: float = 0.0
-	if kind == Kind.EXIT or (kind == Kind.DOOR and GameState.home_owned):
+	if kind == Kind.EXIT or kind == Kind.SHOP_DOOR or kind == Kind.SHOP_EXIT or (kind == Kind.DOOR and GameState.home_owned):
 		var player: Node2D = get_tree().get_first_node_in_group(&"player") as Node2D
-		var box: Rect2 = EXIT_BOX if kind == Kind.EXIT else DOOR_BOX
-		var foot: Vector2 = global_position + Vector2(box.get_center().x, 0)
-		if player and player.global_position.distance_to(foot) <= NEAR and (kind == Kind.EXIT) == island.in_home():
+		var foot: Vector2 = global_position + Vector2(_box().get_center().x, 0)
+		var here: bool = island.in_home() if kind == Kind.EXIT else (island.in_shop() if kind == Kind.SHOP_EXIT else not island.indoors())
+		if player and player.global_position.distance_to(foot) <= NEAR and here:
 			wanted = 1.0
 	_near = move_toward(_near, wanted, delta * 5.0)
 	queue_redraw()
+
+
+func _box() -> Rect2:
+	match kind:
+		Kind.DOOR:
+			return DOOR_BOX
+		Kind.SHOP_DOOR:
+			return SHOP_DOOR_BOX
+	return EXIT_BOX
 
 
 ## Whether this door is lit up because the player is near enough to use it.
@@ -77,6 +94,10 @@ func _on_interact(by: Player) -> void:
 		Kind.BED:
 			GameState.wake_in_home = true
 			Events.sleep_requested.emit()
+		Kind.SHOP_DOOR:
+			island.enter_shop()
+		Kind.SHOP_EXIT:
+			island.leave_shop()
 
 
 func _draw() -> void:
@@ -99,8 +120,10 @@ func _draw() -> void:
 				# A little house above the door: this one is yours.
 				IconButton.draw_house(self, Vector2(0, -128 + bob), 0.4)
 				_draw_lit_door(DOOR_BOX)
-		Kind.EXIT:
+		Kind.EXIT, Kind.SHOP_EXIT:
 			_draw_lit_door(EXIT_BOX)
+		Kind.SHOP_DOOR:
+			_draw_lit_door(SHOP_DOOR_BOX)
 		Kind.BED:
 			# A moon above the bed, as above the sanctuary cottage's door.
 			IconButton.draw_moon(self, Vector2(0, -178 + bob), 0.5)

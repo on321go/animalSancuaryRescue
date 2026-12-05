@@ -63,7 +63,7 @@ func _run() -> void:
 	island = main.get_tree().get_first_node_in_group(&"island")
 	player = main.get_tree().get_first_node_in_group(&"player")
 	if phase == "2":
-		check(state.call(&"item_count", &"mushroom") == 1 and (state.get(&"shed") as Dictionary).get(&"mushroom", 0) == 2, "after a relaunch: one mushroom in the bag and two in the shed")
+		check(state.get(&"purse") == 3, "after a relaunch: three mushrooms in the purse")
 		print("FAILS %d" % fails)
 		quit(fails)
 		return
@@ -124,21 +124,21 @@ func _run() -> void:
 	await shot("k1_mushroom")
 	await click(first.get_viewport().get_canvas_transform() * (first.global_position + (first.get(&"pick_offset") as Vector2)))
 	var t: float = 0.0
-	while state.call(&"item_count", &"mushroom") == 0 and t < 8.0:
+	while state.get(&"purse") == 0 and t < 8.0:
 		await wait(0.1); t += 0.1
 	await wait(0.8)
-	check(state.call(&"item_count", &"mushroom") == 1 and not is_instance_valid(first), "a tap on a mushroom walks over and picks it into the bag, and it is gone (%.1fs)" % t)
-	check((state.call(&"bag_stacks") as Array).has([&"mushroom", 1]), "the bag shows it in a slot of its own")
+	check(state.get(&"purse") == 1 and not is_instance_valid(first), "a tap on a mushroom walks over and picks it into the purse, and it is gone (%.1fs)" % t)
+	check((state.call(&"bag_stacks") as Array).is_empty() and state.call(&"item_count", &"mushroom") == 0, "it takes no room in the bag")
 	state.call(&"add_item", &"mushroom")
 	state.call(&"add_item", &"wood")
-	# The shed keeps mushrooms with the materials.
+	# The shed keeps the materials; mushrooms stay in the purse.
 	var card: Control = find_script(main, "ShedCard")
 	root.get_node("Events").emit_signal(&"shed_opened", state.call(&"stow_bag"))
 	await wait(0.5)
 	var held: Dictionary = state.get(&"shed")
 	var panel: Control = card.get(&"_panel")
-	check(held.get(&"mushroom", 0) == 2 and held.get(&"wood", 0) == 1 and state.call(&"item_count", &"mushroom") == 0, "the supply shed takes the mushrooms with the wood")
-	check(card.visible and Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses(panel.get_global_rect()), "and its card, with four things now, fits the screen")
+	check(held.get(&"mushroom", 0) == 0 and held.get(&"wood", 0) == 1 and state.get(&"purse") == 2, "the supply shed takes the wood, and the two mushrooms stay in the purse")
+	check(card.visible and Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses(panel.get_global_rect()), "and its card fits the screen")
 	await shot("k2_shed")
 	card.call(&"close")
 	await wait(0.3)

@@ -88,13 +88,10 @@ func _run() -> void:
 	var town: Node = island.get(&"town")
 	var room: Node = island.get(&"home_room")
 	var price: int = state.get(&"HOME_PRICE")
-	var materials: Dictionary = state.get(&"materials")
-	var shed: Dictionary = state.get(&"shed")
 	check(price == 30 and not state.get(&"home_owned") and spot(0) != null and spot(1) != null, "a cottage is for sale for 30 mushrooms, with a sign and a door to tap")
 	# Too few mushrooms.
-	materials[&"mushroom"] = 12
-	shed[&"mushroom"] = 10
-	check(state.call(&"mushrooms_owned") == 22 and not state.call(&"buy_home") and not state.get(&"home_owned") and materials[&"mushroom"] == 12, "with 22 mushrooms it cannot be bought, and none are taken")
+	state.set(&"purse", 22)
+	check(state.call(&"mushrooms_owned") == 22 and not state.call(&"buy_home") and not state.get(&"home_owned") and state.get(&"purse") == 22, "with 22 mushrooms it cannot be bought, and none are taken")
 	# The sign opens the card; with too few the price cannot be pressed.
 	player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", (town.get(&"home_door_cell") as Vector2i) + Vector2i(0, 2)))
 	player.get("camera").call(&"reset_smoothing")
@@ -110,14 +107,14 @@ func _run() -> void:
 	await shot("h1_card_short")
 	var buy: BaseButton = card.get(&"_buy")
 	check(buy.disabled, "the price cannot be pressed with too few mushrooms")
-	shed[&"mushroom"] = 25
+	state.set(&"purse", 37)
 	await wait(0.3)
 	check(not buy.disabled, "with 37 it can")
 	await shot("h2_card")
 	await click(buy.get_global_rect().get_center())
 	await wait(0.4)
 	check(state.get(&"home_owned") and not card.visible, "pressing it buys the home and closes the card")
-	check(materials.get(&"mushroom", 0) == 0 and shed.get(&"mushroom", 0) == 7, "the 30 came from the bag first and then the shed (7 left)")
+	check(state.get(&"purse") == 7, "the 30 came out of the purse (7 left)")
 	check(not state.call(&"buy_home"), "it cannot be bought twice")
 	# In through the door.
 	var before: Vector2 = player.position

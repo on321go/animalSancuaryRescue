@@ -250,6 +250,8 @@ static var _disc: Texture2D
 var sanctuary: Sanctuary
 var town: Town
 var home_room: HomeRoom
+var shop_room: ShopRoom
+var _shop_came_from: Vector2 = Vector2.ZERO
 ## Where the player stood before going into their home, to come back out to.
 var _home_came_from: Vector2 = Vector2.ZERO
 var _door_busy: bool = false
@@ -320,6 +322,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 	add_child(home_room)
 	move_child(home_room, tap_marker.get_index())
 	home_room.setup(self)
+	shop_room = ShopRoom.new()
+	add_child(shop_room)
+	move_child(shop_room, home_room.get_index() + 1)
+	shop_room.setup(self)
 	var home_sign: Signpost = Signpost.new()
 	home_sign.destination = &"home"
 	grid.set_point_solid(meadow_sign_cell, true)
@@ -418,9 +424,31 @@ func _wake_in_home() -> void:
 		wagon.position = cell_to_world(nearest_walkable(town.home_door_cell + Vector2i(1, 3)))
 
 
+## Is the player inside a building: their home or the shop?
+func indoors() -> bool:
+	return home_room != null and home_room.contains(player.position)
+
+
 ## Is the player inside their home?
 func in_home() -> bool:
-	return home_room != null and home_room.contains(player.position)
+	return indoors() and not in_shop()
+
+
+## Is the player inside the shop?
+func in_shop() -> bool:
+	return shop_room != null and shop_room.contains(player.position)
+
+
+## Through the hall's door into the shop, with pals that are along.
+func enter_shop() -> void:
+	if not in_shop():
+		_shop_came_from = player.position
+	_through_door(cell_to_world(shop_room.entry_cell()), false)
+
+
+## Back out to the hall's door.
+func leave_shop() -> void:
+	_through_door(_shop_came_from if _shop_came_from != Vector2.ZERO else cell_to_world(nearest_walkable(town.shop_cell + Vector2i(0, 1))), false)
 
 
 ## Through the cottage's front door into the room, with pals that are along.

@@ -14,7 +14,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# Put away indoors, where the lamp is lit.
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
-	var out: bool = DayClock.darkness() > 0.15 and not (island and island.in_home())
+	var out: bool = DayClock.darkness() > 0.15 and not (island and island.indoors())
 	if out != visible:
 		visible = out
 	queue_redraw()

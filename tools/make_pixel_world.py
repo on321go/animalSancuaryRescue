@@ -138,12 +138,36 @@ THINGS["house_plant"] = (INSIDE2, (8, 375, 24, 392))
 THINGS["armchair"] = (INSIDE2, (91, 149, 109, 185))
 THINGS["cupboard"] = (INSIDE2, (86, 2, 105, 29))
 THINGS["drawers"] = (INSIDE2, (123, 7, 136, 26))
+# Furniture the shop sells for the home, and the shop's own counter and goods (5 Dec 2026).
+BAR2 = TAVERN2 + "Interior_1st_floor"
+THINGS["flower_pot"] = (INSIDE2, (144, 377, 159, 393))
+THINGS["leaf_plant"] = (BAR2, (69, 202, 87, 229))
+THINGS["chair"] = (INSIDE2, (1, 241, 14, 264))
+THINGS["herbs"] = (INSIDE2, (82, 201, 105, 233))
+THINGS["nightstand"] = (INSIDE2, (176, 6, 189, 25))
+THINGS["runner"] = (INSIDE2, (126, 256, 161, 288))
+THINGS["low_shelf"] = (INSIDE2, (113, 80, 155, 124))
+THINGS["pantry"] = (INSIDE2, (7, 84, 57, 140))
+THINGS["sofa"] = (BAR2, (131, 104, 175, 143))
+THINGS["rug_blue"] = (INSIDE2, (13, 280, 102, 358))
+THINGS["counter"] = (BAR2, (129, 35, 289, 91))
+THINGS["empty_shelf"] = (INSIDE2, (63, 84, 109, 137))
+THINGS["barrel"] = (INSIDE2, (155, 1, 172, 26))
+THINGS["keg"] = (BAR2, (66, 97, 96, 138))
 SCALES = {name: 3 for name in (
     "room_floor", "room_wall", "room_door", "room_window", "bed", "table_set", "bookshelf", "rug",
     "house_plant", "armchair", "cupboard", "drawers",
+    "flower_pot", "leaf_plant", "chair", "herbs", "nightstand", "runner", "low_shelf", "pantry", "sofa",
+    "rug_blue", "counter", "empty_shelf", "barrel", "keg",
 )}
 # Parts of a piece rubbed out, as boxes in the piece's own pixels: the hall's hanging tavern sign.
-ERASED = {"hall": [(153, 88, 170, 154), (162, 60, 170, 90)]}
+ERASED = {
+    "hall": [(153, 88, 170, 154), (162, 60, 170, 90)],
+    # The tavern's bottle shelves stand inside the bar's U; the pack's blue squares touch the rug.
+    "counter": [(18, 0, 141, 25)],
+    "sofa": [(38, 0, 44, 6)],
+    "rug_blue": [(0, 0, 4, 9), (83, 0, 89, 9), (0, 71, 4, 78), (83, 71, 89, 78)],
+}
 # The same homes with the roof in another colour: (the home as drawn, which pixels are roof,
 # how far round the colour wheel to turn them, and how much to change their strength and
 # brightness). The cottage's roof is its red in the top seven tenths (below that is the door);

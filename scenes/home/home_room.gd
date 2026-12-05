@@ -13,7 +13,11 @@ const DARK: Rect2i = Rect2i(286, -8, 68, 48)
 const DOOR_COLUMN: int = 7
 const WALL_COLOUR: Color = Color("3a3230")
 
+## How far the curtain reaches round a room: further than any screen.
+const CURTAIN: float = 4000.0
+
 var _island: Island
+var _curtain: Node2D
 
 
 func setup(island: Island) -> void:
@@ -39,6 +43,16 @@ func setup(island: Island) -> void:
 	var out: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out.position = island.cell_to_world(FLOOR.position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out)
+	# What has been bought at the shop, each in its place.
+	for id: StringName in GameState.furniture:
+		_furnish(id)
+	Events.furniture_bought.connect(_furnish)
+	# While the player is indoors, black hides everything but the room they
+	# are in: the sea, the other room, whatever the screen's shape.
+	_curtain = Node2D.new()
+	_curtain.z_index = 100
+	_curtain.draw.connect(_draw_curtain)
+	add_child(_curtain)
 	# A lamp, so the room is light at night.
 	add_child(Glow.make(Vector2(FLOOR.get_center() * Biome.CELL), 900.0, 1.1))
 
@@ -46,6 +60,28 @@ func setup(island: Island) -> void:
 ## The cell just inside the door.
 func entry_cell() -> Vector2i:
 	return FLOOR.position + Vector2i(DOOR_COLUMN, 0)
+
+
+## A room with its back wall and its frame, in pixels, from its floor in cells.
+static func framed(floor_cells: Rect2i) -> Rect2:
+	var wall: float = PixelLook.size(&"room_wall").y
+	return Rect2(Vector2(floor_cells.position * Biome.CELL) - Vector2(14, wall + 14), Vector2(floor_cells.size * Biome.CELL) + Vector2(28, wall + 28))
+
+
+func _process(_delta: float) -> void:
+	var inside: bool = _island != null and _island.indoors()
+	if inside or _curtain.visible:
+		_curtain.visible = inside
+		_curtain.queue_redraw()
+
+
+func _draw_curtain() -> void:
+	var room: Rect2 = framed(ShopRoom.FLOOR if _island.in_shop() else FLOOR)
+	var far: Rect2 = room.grow(CURTAIN)
+	_curtain.draw_rect(Rect2(far.position, Vector2(far.size.x, CURTAIN)), Color.BLACK)
+	_curtain.draw_rect(Rect2(Vector2(far.position.x, room.end.y), Vector2(far.size.x, CURTAIN)), Color.BLACK)
+	_curtain.draw_rect(Rect2(Vector2(far.position.x, room.position.y), Vector2(CURTAIN, room.size.y)), Color.BLACK)
+	_curtain.draw_rect(Rect2(Vector2(room.end.x, room.position.y), Vector2(CURTAIN, room.size.y)), Color.BLACK)
 
 
 func contains(world_pos: Vector2) -> bool:
@@ -71,6 +107,24 @@ func _stand(piece: StringName, cell: Vector2i, fills: Vector2i, _sink: float) ->
 			_island.grid.set_point_solid(FLOOR.position + cell + Vector2i(dx, -dy), true)
 
 
+## Stand a piece bought at the shop in its place (see Furniture).
+func _furnish(id: StringName) -> void:
+	var entry: Dictionary = Furniture.item(id)
+	if entry.is_empty():
+		return
+	if entry.lies != Furniture.Lies.STANDING:
+		queue_redraw()   # rugs and wall hangings are drawn with the room
+		return
+	var before: int = _island.entities.get_child_count()
+	_stand(entry.piece, entry.cell, entry.fills, 0.0)
+	(_island.entities.get_child(before) as Node2D).position += entry.get("nudge", Vector2.ZERO)
+	# Nobody is left standing inside it.
+	for node: Node in [_island.player] + get_tree().get_nodes_in_group(&"pal"):
+		var body: Node2D = node as Node2D
+		if body and contains(body.position) and not _island.is_walkable(_island.world_to_cell(body.position)):
+			body.position = _island.cell_to_world(_island.nearest_walkable(_island.world_to_cell(body.position)))
+
+
 func _draw() -> void:
 	var cell: float = Biome.CELL
 	draw_rect(Rect2(DARK.position * cell, DARK.size * cell), Color.BLACK)
@@ -94,5 +148,9 @@ func _draw() -> void:
 	PixelLook.draw(self, &"room_door", Vector2(door_x, floor_rect.position.y), 0.0)
 	for column: float in [2.5, 5.0]:
 		PixelLook.draw(self, &"room_window", Vector2(floor_rect.position.x + column * cell, floor_rect.position.y - 52.0), 0.0)
-	# The rug lies on the floor, under everyone's feet.
+	# Rugs lie on the floor, under everyone's feet; herbs hang on the wall.
+	for id: StringName in GameState.furniture:
+		var entry: Dictionary = Furniture.item(id)
+		if not entry.is_empty() and entry.lies != Furniture.Lies.STANDING:
+			PixelLook.draw(self, entry.piece, _foot(entry.cell) + entry.get("nudge", Vector2.ZERO), 0.0)
 	PixelLook.draw(self, &"rug", Vector2(floor_rect.position.x + 7.5 * cell, floor_rect.position.y + 5.2 * cell), 0.0)

@@ -7,12 +7,12 @@ const NAMES: Dictionary[StringName, String] = {
 	&"berry": "Berries", &"wood": "Wood", &"stone": "Stone", &"feather": "Feathers", &"mushroom": "Mushrooms",
 }
 ## The order things are shown in.
-const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather", &"mushroom"]
+const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather"]
 ## The things that are built with, and kept in the supply shed.
 const MATERIALS: Array[StringName] = [&"wood", &"stone", &"feather"]
-## Everything the supply shed keeps: the materials, and mushrooms, which are
-## for selling in town one day and not for building.
-const STORED: Array[StringName] = [&"wood", &"stone", &"feather", &"mushroom"]
+## Everything the supply shed keeps. (Mushrooms are money: they go in the
+## purse; see GameState.purse.)
+const STORED: Array[StringName] = [&"wood", &"stone", &"feather"]
 
 
 static func label(item: StringName) -> String:

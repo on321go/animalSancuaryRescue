@@ -74,11 +74,9 @@ func _toggle(helper: StringName) -> void:
 	GameState.set_helper(helper, not GameState.helper_on(helper))
 
 
-## Testing only: put mushrooms straight into the supply shed, which has no
-## limit; the cottage is paid for from the bag and the shed together.
+## Testing only: put mushrooms straight into the purse.
 func _give_test_mushrooms() -> void:
-	GameState.shed[&"mushroom"] = GameState.shed.get(&"mushroom", 0) + TEST_MUSHROOMS
-	Events.bag_changed.emit(true)
+	GameState.purse += TEST_MUSHROOMS
 
 
 func _draw_test(button: BaseButton) -> void:
