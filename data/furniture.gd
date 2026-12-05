@@ -54,6 +54,25 @@ const STARTER: Array[Dictionary] = [
 	{"id": &"rug", "name": "Red rug", "piece": &"rug", "lies": Lies.FLOOR, "cell": Vector2i(7, 4), "fills": Vector2i(1, 1), "nudge": Vector2(0, 13)},
 ]
 
+## The kinds furniture is sorted into where it waits to be placed, in the
+## order shown, each with the piece whose picture stands for it; and the
+## kind of every piece.
+const KINDS: Array[StringName] = [&"seats", &"tables", &"storage", &"plants", &"beds", &"rugs"]
+const KIND_PICTURE: Dictionary[StringName, StringName] = {
+	&"seats": &"chair", &"tables": &"cloth_table", &"storage": &"bookshelf", &"plants": &"leaf_plant",
+	&"beds": &"red_bed", &"rugs": &"rug",
+}
+const KIND_OF: Dictionary[StringName, StringName] = {
+	&"armchair": &"seats", &"chair": &"seats", &"sofa": &"seats", &"stool": &"seats", &"side_chair": &"seats", &"bench": &"seats",
+	&"table_set": &"tables", &"cloth_table": &"tables", &"oval_table": &"tables", &"long_table": &"tables", &"nightstand": &"tables",
+	&"bookshelf": &"storage", &"cupboard": &"storage", &"drawers": &"storage", &"low_shelf": &"storage", &"pantry": &"storage",
+	&"dish_shelf": &"storage", &"chest": &"storage",
+	&"plant_a": &"plants", &"plant_b": &"plants", &"flower_pot": &"plants", &"leaf_plant": &"plants", &"herbs": &"plants",
+	&"vase": &"plants", &"plant_bowl": &"plants", &"tall_plant": &"plants",
+	&"bed": &"beds", &"red_bed": &"beds", &"big_bed": &"beds", &"fireplace": &"beds",
+	&"rug": &"rugs", &"runner": &"rugs", &"rug_blue": &"rugs", &"rug_square": &"rugs",
+}
+
 ## What each costs in mushrooms, by town: mushrooms are not worth the same
 ## everywhere. Only Morgan Town has a shop so far.
 const PRICES: Dictionary[StringName, Dictionary] = {

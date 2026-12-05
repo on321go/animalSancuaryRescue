@@ -6,15 +6,22 @@ extends Control
 ## every piece glows, a tap on a piece picks it and shows where it may go,
 ## and a tap on one of those places puts it there. With a piece picked, two
 ## more buttons turn it round or put it away. What is put away, and what has
-## just been bought, waits in a tray along the top: a tap on one there picks
-## it to be placed. The tick in the hammer's corner stops.
+## just been bought, waits in a drawer down the left of the screen, in the
+## empty band beside the room: buttons along its top show everything or one
+## kind (seats, tables, storage, plants, beds, rugs), and the pieces below
+## scroll. A tap on one there picks it to be placed. The tick in the
+## hammer's corner stops.
 
-const TILE: float = 72.0
-const TILE_GAP: float = 8.0
-## The tray lies between the purse on the left and the day dial on the right.
-const TRAY_LEFT: float = 250.0
-const TRAY_RIGHT: float = 1000.0
-const TRAY_TOP: float = 14.0
+const TILE: float = 80.0
+const TILE_GAP: float = 6.0
+## The drawer: its size, and how far its middle is from the screen's left
+## edge and middle height. Indoors the room is held to the right of it.
+const DRAWER: Vector2 = Vector2(196, 500)
+const DRAWER_LEFT: float = 8.0
+const CHIP: Vector2 = Vector2(58, 42)
+const CHIPS_ACROSS: int = 3
+## Where the pieces start under the kind buttons.
+const CHIPS_DEEP: float = 150.0
 
 var active: bool = false
 
@@ -23,8 +30,14 @@ var _done: IconButton
 var _flip: IconButton
 var _away: IconButton
 var _tray: Control
+var _scroll: ScrollContainer
+var _grid: GridContainer
+## Which kind the drawer shows: empty for all.
+var kind: StringName = &""
+var _shown_kind: StringName = &"?"
+var _chips: Dictionary[StringName, BaseButton] = {}
 var _badge: Control
-## The tray's tiles by piece, and the pieces they were made for.
+## The drawer's tiles by piece, and the pieces they were made for.
 var _tiles: Dictionary[StringName, BaseButton] = {}
 var _tiled: Array[StringName] = []
 
@@ -33,10 +46,40 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tray = Control.new()
-	_tray.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tray.anchor_top = 0.5
+	_tray.anchor_bottom = 0.5
+	_tray.offset_left = DRAWER_LEFT
+	_tray.offset_right = DRAWER_LEFT + DRAWER.x
+	_tray.offset_top = -DRAWER.y / 2.0 - 14.0
+	_tray.offset_bottom = DRAWER.y / 2.0 - 14.0
 	_tray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tray.draw.connect(_draw_drawer)
+	_tray.visible = false
 	add_child(_tray)
+	# Along the top: everything, then each kind.
+	var kinds: Array[StringName] = [&""]
+	kinds.append_array(Furniture.KINDS)
+	for i: int in kinds.size():
+		var chip: BaseButton = BaseButton.new()
+		chip.focus_mode = Control.FOCUS_NONE
+		chip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		chip.size = CHIP
+		chip.position = Vector2(7.0 + (i % CHIPS_ACROSS) * (CHIP.x + 4.0), 8.0 + (i / CHIPS_ACROSS) * (CHIP.y + 4.0))
+		chip.draw.connect(_draw_chip.bind(chip, kinds[i]))
+		chip.pressed.connect(func() -> void: kind = kinds[i])
+		_tray.add_child(chip)
+		_chips[kinds[i]] = chip
+	# Below: the pieces, two across, scrolling.
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(6, CHIPS_DEEP + 6.0)
+	_scroll.size = Vector2(DRAWER.x - 10.0, DRAWER.y - CHIPS_DEEP - 14.0)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tray.add_child(_scroll)
+	_grid = GridContainer.new()
+	_grid.columns = 2
+	_grid.add_theme_constant_override(&"h_separation", int(TILE_GAP))
+	_grid.add_theme_constant_override(&"v_separation", int(TILE_GAP))
+	_scroll.add_child(_grid)
 	_hammer = _corner(&"hammer", 0)
 	_hammer.pressed.connect(open)
 	_done = _corner(&"tick", 0)
@@ -121,31 +164,83 @@ func _process(_delta: float) -> void:
 	_badge.queue_redraw()
 
 
-## The tray's tiles: one for each piece put away, made afresh when that
-## changes. More than fit in a row go in a second row under the first.
+## The pieces put away that are of the kind being shown.
+func shown() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for id: StringName in GameState.home_stored:
+		if kind == &"" or Furniture.KIND_OF.get(id, &"") == kind:
+			ids.append(id)
+	return ids
+
+
+## The drawer's tiles: one for each piece put away of the kind shown, made
+## afresh when either changes.
 func _lay_tray() -> void:
-	var stored: Array[StringName] = GameState.home_stored.duplicate() if active else ([] as Array[StringName])
-	if stored != _tiled:
+	_tray.visible = active
+	var stored: Array[StringName] = shown() if active else ([] as Array[StringName])
+	if stored != _tiled or kind != _shown_kind:
+		if kind != _shown_kind:
+			_scroll.scroll_vertical = 0
 		for tile: BaseButton in _tiles.values():
-			_tray.remove_child(tile)
+			_grid.remove_child(tile)
 			tile.queue_free()
 		_tiles.clear()
 		_tiled = stored
-		var per_row: int = int((TRAY_RIGHT - TRAY_LEFT + TILE_GAP) / (TILE + TILE_GAP))
-		for i: int in stored.size():
-			var in_row: int = mini(per_row, stored.size() - (i / per_row) * per_row)
-			var row_width: float = in_row * TILE + (in_row - 1) * TILE_GAP
+		_shown_kind = kind
+		for id: StringName in stored:
 			var tile: BaseButton = BaseButton.new()
 			tile.focus_mode = Control.FOCUS_NONE
+			# A finger dragged over a tile scrolls the drawer.
+			tile.mouse_filter = Control.MOUSE_FILTER_PASS
 			tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			tile.size = Vector2(TILE, TILE)
-			tile.position = Vector2((TRAY_LEFT + TRAY_RIGHT - row_width) / 2.0 + (i % per_row) * (TILE + TILE_GAP), TRAY_TOP + (i / per_row) * (TILE + TILE_GAP))
-			tile.draw.connect(_draw_tile.bind(tile, stored[i]))
-			tile.pressed.connect(_pick_stored.bind(stored[i]))
-			_tray.add_child(tile)
-			_tiles[stored[i]] = tile
+			tile.custom_minimum_size = Vector2(TILE, TILE)
+			tile.draw.connect(_draw_tile.bind(tile, id))
+			tile.pressed.connect(_pick_stored.bind(id))
+			_grid.add_child(tile)
+			_tiles[id] = tile
 	for tile: BaseButton in _tiles.values():
 		tile.queue_redraw()
+	for chip: BaseButton in _chips.values():
+		chip.queue_redraw()
+	_tray.queue_redraw()
+
+
+func _draw_drawer() -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color(1, 0.98, 0.94, 0.96)
+	box.set_corner_radius_all(22)
+	_tray.draw_style_box(box, Rect2(Vector2.ZERO, _tray.size))
+	_tray.draw_line(Vector2(10, CHIPS_DEEP), Vector2(_tray.size.x - 10, CHIPS_DEEP), Color("eadfc8"), 2.0)
+	if _tiled.is_empty():
+		var font: Font = get_theme_default_font()
+		var says: String = "Nothing put away" if GameState.home_stored.is_empty() else "None of these"
+		_tray.draw_string(font, Vector2(0, CHIPS_DEEP + 54.0), says, HORIZONTAL_ALIGNMENT_CENTER, _tray.size.x, 16, Color("8a7a6c"))
+
+
+## A button for everything (four squares) or for one kind (a piece of it).
+func _draw_chip(chip: BaseButton, which: StringName) -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("ffe2a8") if kind == which else Color("f1e9d8")
+	box.border_color = Color("e2a13a") if kind == which else Color(0, 0, 0, 0)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(12)
+	chip.draw_style_box(box, Rect2(Vector2.ZERO, chip.size))
+	if which == &"":
+		for at: Vector2 in [Vector2(-7, -7), Vector2(7, -7), Vector2(-7, 7), Vector2(7, 7)]:
+			chip.draw_rect(Rect2(chip.size / 2.0 + at - Vector2(5, 5), Vector2(10, 10)), Color("8a7a6c"))
+		return
+	var region: Rect2 = PixelThings.REGIONS[Furniture.KIND_PICTURE[which]]
+	var by: float = minf((chip.size.x - 10.0) / region.size.x, (chip.size.y - 8.0) / region.size.y)
+	for step: float in [1.0, 2.0 / 3.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 6.0]:
+		if step <= by:
+			by = step
+			break
+	var extent: Vector2 = region.size * by
+	# Faint if nothing of this kind is put away.
+	var waiting: bool = false
+	for id: StringName in GameState.home_stored:
+		waiting = waiting or Furniture.KIND_OF.get(id, &"") == which
+	chip.draw_texture_rect_region(PixelLook.sheet(), Rect2(((chip.size - extent) / 2.0).round(), extent), region, Color(1, 1, 1, 1.0 if waiting else 0.35))
 
 
 func _pick_stored(id: StringName) -> void:
@@ -167,7 +262,7 @@ func _draw_tile(tile: BaseButton, id: StringName) -> void:
 	var region: Rect2 = PixelThings.REGIONS[Furniture.item(id).piece]
 	var shrink: float = 1.0 / 6.0
 	for by: float in [1.0, 2.0 / 3.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0]:
-		if region.size.x * by <= TILE - 14.0 and region.size.y * by <= TILE - 14.0:
+		if region.size.x * by <= TILE - 12.0 and region.size.y * by <= TILE - 12.0:
 			shrink = by
 			break
 	var extent: Vector2 = region.size * shrink
