@@ -1,10 +1,15 @@
 class_name Forage
 extends Interactable
 ## Something lying on the ground that can be gathered: a fallen branch, a
-## loose stone, a dropped feather. Tap it to walk over and pick it up; it
-## goes in the bag. If the bag has no room it stays where it is.
+## loose stone, a dropped feather, a mushroom. Tap it to walk over and pick
+## it up; it goes in the bag. If the bag has no room it stays where it is.
+
+## The pictures a mushroom can have, from the sheet of pixel pictures.
+const MUSHROOMS: Array[StringName] = [&"mushroom", &"mushroom_red", &"mushroom_gold"]
 
 var item: StringName = &"wood"
+## For a mushroom: which of MUSHROOMS it looks like.
+var picture: StringName = &"mushroom"
 
 var _time: float = 0.0
 ## Counts up from 0 once picked, for the hop into the bag.
@@ -57,7 +62,13 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.35))
 		draw_circle(Vector2.ZERO, 17.0, Color(0, 0, 0, 0.13))
 		draw_set_transform(Vector2.ZERO)
-	ItemIcons.draw(self, item, at, size_by)
+	if item == &"mushroom":
+		# A mushroom growing: its own picture, standing on the ground.
+		draw_set_transform(at + Vector2(0, 8), 0.0, Vector2.ONE * (size_by / 0.85))
+		PixelLook.draw(self, picture, Vector2.ZERO, 4.0)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		ItemIcons.draw(self, item, at, size_by)
 	# A glint now and then, so it reads as something to pick up.
 	var glint: float = fmod(_time, 3.4)
 	if _pop < 0.0 and glint < 0.5:

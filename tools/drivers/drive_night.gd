@@ -130,7 +130,7 @@ func _run() -> void:
 	var on: int = 0
 	for g: PointLight2D in all:
 		if g.enabled: on += 1
-	check(all.size() == 8 and on == 0, "eight lights in the world (cottage, 2 lanterns, 2 homes, lighthouse, shop, hand lantern), all off by day: %d, %d on" % [all.size(), on])
+	check(all.size() == 9 and on == 0, "nine lights in the world (cottage, 2 lanterns, 2 homes, lighthouse, shop, the old tree, hand lantern), all off by day: %d, %d on" % [all.size(), on])
 	var hand: Node2D = player.get_node("HandLantern")
 	check(hand != null and not hand.visible, "no hand lantern by day")
 	player.position = sanc.position + Vector2(10.5, 6.5) * 64.0
@@ -142,7 +142,7 @@ func _run() -> void:
 	on = 0
 	for g: PointLight2D in all:
 		if g.enabled and g.energy > 0.7: on += 1
-	check(on == 8 and hand.visible, "at night every light is on and the hand lantern is out")
+	check(on == 9 and hand.visible, "at night every light is on and the hand lantern is out")
 	await shot("g2_night_home")
 	events.emit_signal(&"fast_travel_requested", &"town")
 	await wait(0.6)

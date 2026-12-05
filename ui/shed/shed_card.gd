@@ -3,7 +3,7 @@ extends Control
 ## What the supply shed holds: one box for each building material. Opens when
 ## the bag is tipped in, and marks what was just added.
 
-const PANEL_SIZE: Vector2 = Vector2(600, 310)
+const PANEL_SIZE: Vector2 = Vector2(760, 310)
 const SLOT: float = 150.0
 
 var _panel: Control
@@ -70,10 +70,10 @@ func _draw_panel() -> void:
 	var title: String = "Supply shed"
 	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	_panel.draw_string(font, Vector2((PANEL_SIZE.x - width) / 2.0, 68), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("5a4a42"))
-	var count_of: int = ItemIcons.MATERIALS.size()
+	var count_of: int = ItemIcons.STORED.size()
 	var left: float = (PANEL_SIZE.x - count_of * SLOT - (count_of - 1) * 14.0) / 2.0
 	for i: int in count_of:
-		var item: StringName = ItemIcons.MATERIALS[i]
+		var item: StringName = ItemIcons.STORED[i]
 		var held: int = GameState.shed.get(item, 0)
 		var cell: Rect2 = Rect2(left + i * (SLOT + 14.0), 104.0, SLOT, SLOT)
 		var box: StyleBoxFlat = StyleBoxFlat.new()
@@ -84,7 +84,9 @@ func _draw_panel() -> void:
 			box.set_border_width_all(3)
 		_panel.draw_style_box(box, cell)
 		ItemIcons.draw(_panel, item, cell.get_center() + Vector2(0, -14), 1.7)
-		_panel.draw_string(font, cell.position + Vector2(14, SLOT - 14), ItemIcons.label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("8a7a6c"))
+		# A long name is written smaller, to stay clear of the number.
+		var name_size: int = 17 if font.get_string_size(ItemIcons.label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= SLOT - 68.0 else 14
+		_panel.draw_string(font, cell.position + Vector2(14, SLOT - 14), ItemIcons.label(item), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color("8a7a6c"))
 		# How many are in store, bottom right.
 		var text: String = str(held)
 		var text_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x

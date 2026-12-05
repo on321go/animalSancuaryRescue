@@ -26,6 +26,9 @@ TREES = "*top-down-trees*/PNG/Assets_separately/Trees_texture_shadow/"
 BUSHES = "*top-down-bushes*/PNG/Assets_texture_shadow/"
 GRASS = "*grassland*/PNG/Objects_separated/"
 ROCKY = "*rocky-area*/PNG/Objects_separately/"
+FOREST = "*forest-objects*/PNG/Assets/"
+RUINS = "*top-down-ruins*/PNG/Assets_texture_shadow/"
+SWAMP = "*swamp*/PNG/Objects_separated/"
 THINGS = {
     "tree_0": TREES + "Tree1", "tree_1": TREES + "Moss_tree1", "tree_2": TREES + "Tree2",
     "pine_0": TREES + "Christmas_tree1", "pine_1": TREES + "Christmas_tree2",
@@ -37,11 +40,20 @@ THINGS = {
     "log": TREES + "Broken_tree4", "stump": TREES + "Broken_tree2",
     "tuft_0": GRASS + "grass_element1", "tuft_1": GRASS + "grass_element2", "tuft_2": GRASS + "grass_element3",
     "mushroom": ROCKY + "Orange_mushrooms1_grass_shadow",
+    # Kind Woods (5 Dec 2026): the old tree, trees with lights in them, willows, big toadstools,
+    # mossy rocks, the stone circle on the river island, and two more mushrooms to pick.
+    "old_tree": FOREST + "Mega_tree1",
+    "glow_tree_0": FOREST + "Luminous_tree1", "glow_tree_1": FOREST + "Luminous_tree2",
+    "willow_0": FOREST + "Willow1", "willow_1": FOREST + "Willow2",
+    "toadstool_0": FOREST + "White-red_mushroom1", "toadstool_1": FOREST + "White-red_mushroom2",
+    "moss_rock_0": SWAMP + "Stone_grass_shadow2", "moss_rock_1": SWAMP + "Stone_grass_shadow3",
+    "stone_circle": RUINS + "Brown-gray_ruins1",
+    "mushroom_red": FOREST + "White-red_mushroom3", "mushroom_gold": FOREST + "Chanterelles1",
 }
 for i, n in enumerate([1, 2, 4, 5, 7, 8, 9, 10]):
     THINGS["flower_%d" % i] = GRASS + "Flower%d" % n
 # Drawn large in its pack: kept at its own size, so it is a small thing on the ground.
-UNSCALED = {"mushroom"}
+UNSCALED = {"mushroom", "mushroom_red", "mushroom_gold"}
 GIRL = {"right": "stand_right", "step": "walk_left", "front": "front", "back": "back"}
 GIRL_SIZE = 7.4      # source pixels to one picture pixel
 GIRL_HEIGHT = 90     # every pose is brought to this height
@@ -52,6 +64,15 @@ def find(root, pattern):
     if not hits:
         sys.exit("not found: " + pattern)
     return hits[0]
+
+
+def keep(im, path):
+    """Save a picture, unless the one already there has the same pixels."""
+    if os.path.exists(path):
+        old = Image.open(path).convert("RGBA")
+        if old.size == im.size and old.tobytes() == im.convert("RGBA").tobytes():
+            return
+    im.save(path)
 
 
 def things(root, out):
@@ -75,7 +96,7 @@ def things(root, out):
     for name, (px, py, _, _) in regions.items():
         sheet.paste(pieces[name], (px, py))
     os.makedirs(out, exist_ok=True)
-    sheet.save(os.path.join(out, "things.png"))
+    keep(sheet, os.path.join(out, "things.png"))
     lines = [
         "class_name PixelThings",
         "extends RefCounted",
@@ -117,7 +138,7 @@ def girl(root, out):
             im = im.transpose(Image.FLIP_LEFT_RIGHT)   # every side view faces right
         if im.height != GIRL_HEIGHT:
             im = im.resize((round(im.width * GIRL_HEIGHT / im.height), GIRL_HEIGHT), Image.NEAREST)
-        im.save(os.path.join(out, "girl_%s.png" % name))
+        keep(im, os.path.join(out, "girl_%s.png" % name))
         made[name] = im
     return made
 

@@ -180,7 +180,7 @@ func _run() -> void:
 	for piece: StringName in pieces:
 		fits = fits and Rect2(Vector2.ZERO, sheet_size).encloses(pieces[piece])
 	var named: bool = true
-	for kind: int in 7:
+	for kind: int in 13:
 		for step: int in 5:
 			var thing: Node2D = (load("res://entities/props/obstacle.tscn") as PackedScene).instantiate()
 			thing.set(&"kind", kind)

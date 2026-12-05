@@ -4,12 +4,15 @@ extends RefCounted
 ## Shared by the things lying on the ground, the bag and (later) the shop.
 
 const NAMES: Dictionary[StringName, String] = {
-	&"berry": "Berries", &"wood": "Wood", &"stone": "Stone", &"feather": "Feathers",
+	&"berry": "Berries", &"wood": "Wood", &"stone": "Stone", &"feather": "Feathers", &"mushroom": "Mushrooms",
 }
 ## The order things are shown in.
-const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather"]
+const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather", &"mushroom"]
 ## The things that are built with, and kept in the supply shed.
 const MATERIALS: Array[StringName] = [&"wood", &"stone", &"feather"]
+## Everything the supply shed keeps: the materials, and mushrooms, which are
+## for selling in town one day and not for building.
+const STORED: Array[StringName] = [&"wood", &"stone", &"feather", &"mushroom"]
 
 
 static func label(item: StringName) -> String:
@@ -36,6 +39,11 @@ static func draw(canvas: CanvasItem, item: StringName, c: Vector2, s: float = 1.
 			canvas.draw_circle(c + Vector2(-6, 3) * s, 12.0 * s, grey.darkened(0.08))
 			canvas.draw_circle(c + Vector2(9, 6) * s, 8.0 * s, grey)
 			canvas.draw_circle(c + Vector2(-9, -1) * s, 4.0 * s, grey.lightened(0.25))
+		&"mushroom":
+			# The red mushroom's pixel picture, at a whole number of times its size.
+			var region: Rect2 = PixelThings.REGIONS[&"mushroom_red"]
+			var extent: Vector2 = region.size * maxf(1.0, roundf(s))
+			canvas.draw_texture_rect_region(PixelLook.sheet(), Rect2((c - extent / 2.0).round(), extent), region)
 		&"feather":
 			# A white feather with a blue tip, lying at a tilt.
 			var along: Vector2 = Vector2(0.85, -0.53)

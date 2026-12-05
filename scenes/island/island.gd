@@ -132,6 +132,28 @@ const GROWTH: Dictionary[int, Array] = {
 	Zone.FLOWERS: [0.12, [[Obstacle.Kind.FLOWER_BUSH, 70], [Obstacle.Kind.BUSH, 30]]],
 	Zone.ROCKY: [0.24, [[Obstacle.Kind.ROCK, 78], [Obstacle.Kind.BUSH, 22]]],
 }
+## Kind Woods has plants of its own. For a zone there: what grows, as
+## [kind, weight] pairs. The new kinds take the place of some plain trees, so
+## every bush, log and stump stays where it always was.
+const KIND_WOODS_GROWTH: Dictionary[int, Array] = {
+	Zone.WOODS: [
+		[Obstacle.Kind.TREE, 48], [Obstacle.Kind.GLOW_TREE, 7], [Obstacle.Kind.TOADSTOOL, 4], [Obstacle.Kind.WILLOW, 3],
+		[Obstacle.Kind.BUSH, 26], [Obstacle.Kind.LOG, 6], [Obstacle.Kind.STUMP, 6],
+	],
+}
+## And willows lean over its river banks, in place of the trees there.
+const KIND_WOODS_BANK: Array = [
+	[Obstacle.Kind.WILLOW, 62], [Obstacle.Kind.BUSH, 26], [Obstacle.Kind.LOG, 6], [Obstacle.Kind.STUMP, 6],
+]
+## Landmarks: one of a kind, always in the same place. Each is its kind, the
+## cell of its base, the cells it blocks (as a rectangle round its base) and
+## how far round it nothing else grows, in cells.
+const LANDMARKS: Array[Array] = [
+	# The old tree, in the sunny clearing in the north of Kind Woods.
+	[Obstacle.Kind.OLD_TREE, Vector2i(82, 28), Rect2i(-1, -1, 3, 2), 3.2],
+	# The stone circle, on the river island.
+	[Obstacle.Kind.STONE_CIRCLE, Vector2i(82, 50), Rect2i(-1, -2, 3, 3), 2.6],
+]
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
 	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 80),
@@ -168,6 +190,8 @@ const COLOURS: Dictionary[int, Array] = {
 @export var fallen_branches: int = 16
 @export var loose_stones: int = 12
 @export var dropped_feathers: int = 9
+## Mushrooms to pick each morning, in the woods of Kind Woods.
+@export var mushrooms: int = 20
 ## Wild animals keep at least this far from the sanctuary.
 @export var wild_min_distance_cells: int = 14
 ## Animals that are only out at night, and how many of them hide each night.
@@ -416,7 +440,12 @@ func _scatter_forage(rng: RandomNumberGenerator) -> void:
 		elif zone == Zone.OPEN:
 			airy.append(cell)
 	var taken: Dictionary[Vector2i, bool] = {}
-	for batch: Array in [[&"wood", woods, fallen_branches], [&"stone", stony, loose_stones], [&"feather", airy, dropped_feathers]]:
+	# Mushrooms come last, so the other three land where they always did.
+	var mushroom_woods: Array = []
+	for cell: Vector2i in woods:
+		if section_at(cell) == Section.KIND_WOODS:
+			mushroom_woods.append(cell)
+	for batch: Array in [[&"wood", woods, fallen_branches], [&"stone", stony, loose_stones], [&"feather", airy, dropped_feathers], [&"mushroom", mushroom_woods, mushrooms]]:
 		var cells: Array = batch[1]
 		var placed: int = 0
 		for attempt: int in int(batch[2]) * 40:
@@ -425,9 +454,14 @@ func _scatter_forage(rng: RandomNumberGenerator) -> void:
 			var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
 			if taken.has(cell) or not is_walkable(cell) or _beside_a_way(cell):
 				continue
+			# A mushroom is small: not where a tree just south would hide it.
+			if batch[0] == &"mushroom" and not (is_walkable(cell + Vector2i(0, 1)) and is_walkable(cell + Vector2i(0, 2))):
+				continue
 			taken[cell] = true
 			var piece: Forage = Forage.new()
 			piece.item = batch[0]
+			if piece.item == &"mushroom":
+				piece.picture = Forage.MUSHROOMS[rng.randi_range(0, Forage.MUSHROOMS.size() - 1)]
 			piece.position = cell_to_world(cell) + Vector2(rng.randf_range(-14, 14), rng.randf_range(0, 18))
 			entities.add_child(piece)
 			placed += 1
@@ -647,20 +681,44 @@ func _mark_oval(marks: PackedByteArray, oval: Vector4, value: int) -> void:
 func _grow_meadow(rng: RandomNumberGenerator) -> void:
 	if obstacle_scene == null:
 		return
+	# Ground kept clear round each landmark.
+	var kept_clear: Dictionary[Vector2i, bool] = {}
+	for landmark: Array in LANDMARKS:
+		var reach: int = ceili(landmark[3])
+		for dy: int in range(-reach, reach + 1):
+			for dx: int in range(-reach, reach + 1):
+				if Vector2(dx, dy).length() <= landmark[3]:
+					kept_clear[(landmark[1] as Vector2i) + Vector2i(dx, dy)] = true
 	for cell: Vector2i in _meadow_cells:
-		var growth: Array = GROWTH[zone_at(cell)]
+		var zone: Zone = zone_at(cell)
+		var growth: Array = GROWTH[zone]
 		var chance: float = growth[0]
 		var mix: Array = growth[1]
+		var in_kind_woods: bool = section_at(cell) == Section.KIND_WOODS
+		if in_kind_woods:
+			mix = KIND_WOODS_GROWTH.get(zone, mix)
 		# Rocks gather along the water's edge.
-		if _beside(cell, [Terrain.WATER]) and rng.randf() < 0.16:
+		var by_water: bool = _beside(cell, [Terrain.WATER])
+		if by_water and rng.randf() < 0.16:
 			chance = 1.0
 			mix = [[Obstacle.Kind.ROCK, 1]]
+		elif by_water and in_kind_woods and zone == Zone.WOODS:
+			mix = KIND_WOODS_BANK
 		if rng.randf() >= chance or _beside_a_way(cell):
 			continue
+		var kind: Obstacle.Kind = _pick(mix, rng)
+		var variation: float = rng.randf()
+		# Nothing grows right by a landmark. (The dice are still thrown, so
+		# everything else on the island stays where it was.)
+		if kept_clear.has(cell):
+			continue
+		# Rocks in Kind Woods are mossy.
+		if in_kind_woods and kind == Obstacle.Kind.ROCK:
+			kind = Obstacle.Kind.MOSS_ROCK
 		grid.set_point_solid(cell, true)
 		var obstacle: Obstacle = obstacle_scene.instantiate()
-		obstacle.kind = _pick(mix, rng)
-		obstacle.variation = rng.randf()
+		obstacle.kind = kind
+		obstacle.variation = variation
 		obstacle.cell = cell
 		obstacle.position = cell_to_world(cell) + Vector2(0, CELL * 0.3)
 		# Hidden until its piece of ground comes near the screen.
@@ -672,7 +730,32 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		entities.add_child(obstacle)
 		if obstacle.is_hiding_place():
 			bushes.append(obstacle)
-		elif obstacle.kind == Obstacle.Kind.TREE or obstacle.kind == Obstacle.Kind.PINE:
+		elif obstacle.is_tree():
+			_tree_spots.append(obstacle.position)
+	_stand_landmarks()
+
+
+## Put each landmark in its place. The cells it stands on cannot be walked.
+func _stand_landmarks() -> void:
+	for landmark: Array in LANDMARKS:
+		var base: Vector2i = landmark[1]
+		var blocked: Rect2i = landmark[2]
+		for dy: int in range(blocked.position.y, blocked.end.y):
+			for dx: int in range(blocked.position.x, blocked.end.x):
+				grid.set_point_solid(base + Vector2i(dx, dy), true)
+		var obstacle: Obstacle = obstacle_scene.instantiate()
+		obstacle.kind = landmark[0]
+		obstacle.cell = base
+		obstacle.position = cell_to_world(base) + Vector2(0, CELL * 0.3)
+		obstacle.visible = false
+		var piece: Vector2i = base / GROUND_PIECE
+		if not _ground_things.has(piece):
+			_ground_things[piece] = []
+		_ground_things[piece].append(obstacle)
+		entities.add_child(obstacle)
+		if obstacle.kind == Obstacle.Kind.OLD_TREE:
+			# Its lanterns come on at night.
+			obstacle.add_child(Glow.make(Vector2(0, -170), 330.0, 0.9))
 			_tree_spots.append(obstacle.position)
 
 
@@ -1044,11 +1127,10 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: b
 			elif lines:
 				pass
 			elif zone == Zone.FLOWERS and roll < 0.7:
-				# Flowers, mushrooms and tufts from the bought pictures.
+				# Flowers and tufts from the bought pictures. (Mushrooms are
+				# things to pick now, so none are painted on the ground.)
 				for i: int in 1 + int(roll * 4.0):
 					var flower: Vector2 = origin + Vector2(8.0 + _chance(cell, 10 + i) * 48.0, 8.0 + _chance(cell, 20 + i) * 48.0)
 					PixelLook.draw(canvas, PixelLook.pick("flower", 8, _chance(cell, 30 + i)), flower, 0.0)
-			elif kind == Terrain.FOREST and roll < 0.07:
-				PixelLook.draw(canvas, &"mushroom", at, 4.0)
 			elif roll > 0.62:
 				PixelLook.draw(canvas, PixelLook.pick("tuft", 3, _chance(cell, 5)), at, 0.0)
