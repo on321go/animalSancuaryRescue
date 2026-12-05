@@ -73,7 +73,7 @@ there are too few screen pixels for them to show.
 Makes the pictures for the pixel scene from the bought craftpix packs in `art_assets` and the blue-haired girl's
 four pictures in `art_assets/sources`: `art/world/pixel/things.png` (trees, bushes, rocks, a log, a stump, flowers, tufts and a
 mushroom in one sheet), `ui/look/pixel_things.gd` (where each piece sits in it) and `art/player/pixel/girl_*.png`.
-Only the pieces named at the top of the script are copied. A piece is a whole file, or a box cut from a sheet (the lily pads). The packs are drawn at half the size the game needs, so each piece is doubled:
+Only the pieces named at the top of the script are copied. A list of (file, box) is stacked top to bottom into one piece (the road bridge). The second set of packs is read from `art_assets/assets-pack-2` (roads, bridges, stepping stones). A piece is a whole file, or a box cut from a sheet (the lily pads). The packs are drawn at half the size the game needs, so each piece is doubled:
 a pack pixel is two of the animals' pixels. The girl is shrunk like the animals (7.4 source pixels to one, outlines kept), the walking
 picture's shadow and the patch between her legs are removed by rule, and all four are brought to 90 tall.
 Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.

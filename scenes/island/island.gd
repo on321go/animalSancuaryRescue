@@ -285,8 +285,10 @@ const PIXEL_COLOURS: Dictionary[Terrain, Color] = {
 	Terrain.FOREST: Color("839f53"),
 	Terrain.MARSH: Color("90a347"),
 }
-const PIXEL_STRAIGHT: Array[Terrain] = [Terrain.ROAD, Terrain.BRIDGE, Terrain.PAVED, Terrain.FORD]
-const PIXEL_WET: Array[Terrain] = [Terrain.SEA, Terrain.WATER, Terrain.SHALLOWS]
+## How much of a road bridge's picture is the far rail, above the road.
+const BRIDGE_RAIL: float = 34.0
+const PIXEL_STRAIGHT: Array[Terrain] = [Terrain.ROAD, Terrain.BRIDGE, Terrain.PAVED]
+const PIXEL_WET: Array[Terrain] = [Terrain.SEA, Terrain.WATER, Terrain.SHALLOWS, Terrain.FORD]
 var _pixel_ground: ShaderMaterial
 ## True once tonight's animals have come out to hide.
 var _night_out: bool = false
@@ -1135,6 +1137,70 @@ func _draw_ground(canvas: Node2D, cells: Rect2i, lines: bool) -> void:
 			_draw_ground_detail(canvas, Vector2i(x, y), _terrain[y * size_cells.x + x] as Terrain, lines)
 
 
+## Is this cell part of a road, trail or crossing?
+func _is_way(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.y < 0 or cell.x >= size_cells.x or cell.y >= size_cells.y:
+		return false
+	var kind: Terrain = _terrain[cell.y * size_cells.x + cell.x] as Terrain
+	return kind == Terrain.ROAD or kind == Terrain.BRIDGE or kind == Terrain.FORD
+
+
+## A road cell, laid from four half-cell tiles. Each tile is a corner, an edge
+## or a middle, by which of its sides the road carries on past. A cell that is
+## part of a two-by-two block of road is a road; one that is not is a trail.
+## Every road in Morgan Town is a street.
+func _draw_road(canvas: Node2D, cell: Vector2i) -> void:
+	var wide: bool = false
+	for corner: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
+		var block: bool = true
+		for part: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			block = block and _is_way(cell + corner + part)
+		wide = wide or block
+	var style: String = "road" if wide else "trail"
+	if section_at(cell) == Section.MORGAN_TOWN or TOWN_STREETS.has_point(cell):
+		style = "street"
+	var north: bool = _is_way(cell + Vector2i(0, -1))
+	var south: bool = _is_way(cell + Vector2i(0, 1))
+	var west: bool = _is_way(cell + Vector2i(-1, 0))
+	var east: bool = _is_way(cell + Vector2i(1, 0))
+	var half: float = CELL / 2.0
+	for sy: int in 2:
+		for sx: int in 2:
+			var row: int = 1 if (sy == 1 or north) and (sy == 0 or south) else (0 if sy == 0 else 2)
+			var column: int = 1 if (sx == 1 or west) and (sx == 0 or east) else (0 if sx == 0 else 2)
+			var tile: int = row * 3 + column
+			if tile == 4 and _chance(cell, 20 + sy * 2 + sx) < 0.5:
+				tile = 9
+			PixelLook.draw(canvas, StringName("%s_%d" % [style, tile]), Vector2(cell * CELL) + Vector2(sx * half + half / 2.0, sy * half + half), 0.0)
+
+
+## A bridge cell. A road's bridge runs east to west and is two cells deep:
+## each cell of its far row draws a whole slice, rails and all. A trail's
+## bridge runs north to south, one cell at a time.
+func _draw_bridge(canvas: Node2D, cell: Vector2i) -> void:
+	var origin: Vector2 = Vector2(cell * CELL)
+	var west: bool = _is_way(cell + Vector2i(-1, 0))
+	var east: bool = _is_way(cell + Vector2i(1, 0))
+	if west or east:
+		if terrain_at(cell + Vector2i(0, -1)) == Terrain.BRIDGE:
+			return
+		var slice: int = 1
+		if terrain_at(cell + Vector2i(-1, 0)) != Terrain.BRIDGE:
+			slice = 0
+		elif terrain_at(cell + Vector2i(1, 0)) != Terrain.BRIDGE:
+			slice = 2
+		var piece: StringName = StringName("bridge_h_%d" % slice)
+		# The far rail stands above the road's two cells, the near rail below.
+		PixelLook.draw(canvas, piece, origin + Vector2(CELL / 2.0, PixelLook.size(piece).y - BRIDGE_RAIL), 0.0)
+	else:
+		var slice: int = 1
+		if terrain_at(cell + Vector2i(0, -1)) != Terrain.BRIDGE:
+			slice = 0
+		elif terrain_at(cell + Vector2i(0, 1)) != Terrain.BRIDGE:
+			slice = 2
+		PixelLook.draw(canvas, StringName("bridge_v_%d" % slice), origin + Vector2(CELL / 2.0, CELL), 0.0)
+
+
 ## A filled circle on the ground, drawn from one shared picture of a disc so
 ## that hundreds of them go to the screen together instead of one at a time.
 func _dot(canvas: Node2D, at: Vector2, radius: float, colour: Color) -> void:
@@ -1160,18 +1226,16 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: b
 	var at: Vector2 = origin + Vector2(12.0 + _chance(cell, 1) * 40.0, 14.0 + _chance(cell, 2) * 38.0)
 	var roll: float = _chance(cell, 3)
 	match kind:
+		Terrain.ROAD:
+			if not lines:
+				_draw_road(canvas, cell)
 		Terrain.BRIDGE:
-			# Planks, with a rail down each side.
 			if not lines:
-				for plank: int in 4:
-					canvas.draw_rect(Rect2(origin.x + plank * 16.0, origin.y, 2.0, CELL), Color(0, 0, 0, 0.12))
+				_draw_bridge(canvas, cell)
 		Terrain.FORD:
-			# Stepping stones.
+			# A stepping stone.
 			if not lines:
-				for stone: Vector2 in [Vector2(18, 20), Vector2(44, 30), Vector2(24, 46)]:
-					_dot(canvas, origin + stone + Vector2(0, 2), 11.0, Color(0, 0, 0, 0.12))
-					_dot(canvas, origin + stone, 11.0, Color("b9bfc2"))
-					_dot(canvas, origin + stone + Vector2(-3, -3), 4.0, Color("d3d8da"))
+				PixelLook.draw(canvas, PixelLook.pick("stone", 3, _chance(cell, 4)), origin + Vector2(CELL * 0.5, CELL * 0.5 + 20.0), 0.0)
 		Terrain.WATER:
 			var in_pond: bool = false
 			for pond: Vector4 in PONDS:

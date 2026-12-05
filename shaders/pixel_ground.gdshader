@@ -52,6 +52,17 @@ void fragment() {
 		wander = vec2(0.0);
 	}
 	vec3 c = colours[kind];
+	if (kind == 5) {
+		// A road's tiles have rounded corners that leave a few pixels of this
+		// colour showing, so a road cell takes the colour of the ground beside
+		// its nearest edge (5, 6 and 10 are road, bridge and stepping stones).
+		vec2 from_middle = fract(p * pixel / cell) - 0.5;
+		vec2 across = abs(from_middle.x) > abs(from_middle.y) ? vec2(sign(from_middle.x), 0.0) : vec2(0.0, sign(from_middle.y));
+		int beside = kind_at(p + across * cell / pixel);
+		if (beside != 5 && beside != 6 && beside != 10) {
+			c = colours[beside];
+		}
+	}
 	if (straight[kind] < 0.5) {
 		// Speckle: a few pixels a shade lighter or darker.
 		float speck = hash(p);

@@ -80,6 +80,36 @@ THINGS = {
 # A fish jumping out of a pond and back: nine frames, each kept at its full 32 by 32 so they line up.
 for i in range(9):
     THINGS["fish_%d" % i] = (FARM_PNG + "fishes", (i * 32, 0, i * 32 + 32, 32))
+
+# Roads, bridges and stepping stones (5 Dec 2026), from the second set of packs in
+# art_assets/assets-pack-2. A road is laid from half-cell tiles: nine from one rounded
+# square in the sheet (corners, edges, middle, numbered 0 to 8 row by row) and a second
+# middle (9) for variety. Roads are sandy flagstones, trails brown earth, town streets
+# pale cobbles.
+ROADS2 = "assets-pack-2/*path-and-road*/PNG_Tiled/"
+RIVER2 = "assets-pack-2/*river-tileset*/3 Animated Objects/"
+for style, sheet_name in (("road", "Road3_grass"), ("trail", "Road4_grass"), ("street", "Road1_grass")):
+    for i in range(9):
+        left, top = 16 + 16 * (i % 3), 16 + 16 * (i // 3)
+        THINGS["%s_%d" % (style, i)] = (ROADS2 + sheet_name, (left, top, left + 16, top + 16))
+    THINGS["%s_9" % style] = (ROADS2 + sheet_name, (112, 32, 128, 48))
+# A road bridge is three slices side by side (left end, middle, right end), each one cell
+# wide. A slice is built top to bottom from parts of the first picture of the pack's wooden
+# bridge: the far rail, two lengths of plain planks (the two cells the road crosses on),
+# and the near rail with its posts in the water. A list of (file, box) is stacked like that.
+for i, left in enumerate((0, 48, 96)):
+    THINGS["bridge_h_%d" % i] = [
+        (RIVER2 + "Bridge1", (left, 5, left + 32, 22)),
+        (RIVER2 + "Bridge1", (left, 24, left + 32, 56)),
+        (RIVER2 + "Bridge1", (left, 24, left + 32, 56)),
+        (RIVER2 + "Bridge1", (left, 56, left + 32, 90)),
+    ]
+# A trail bridge is a plank walk in slices one cell long: far end, middle, near end.
+for i, top in enumerate((0, 32, 64)):
+    THINGS["bridge_v_%d" % i] = (RIVER2 + "Bridge6", (12, top, 53, top + 32))
+for i, n in enumerate((1, 3, 6)):
+    THINGS["stone_%d" % i] = (RIVER2 + "Stone%d" % n, (0, 0, 48, 48))
+STONES = ("stone_0", "stone_1", "stone_2")
 for i, n in enumerate([1, 2, 4, 5, 7, 8, 9, 10]):
     THINGS["flower_%d" % i] = GRASS + "Flower%d" % n
 # Drawn large in its pack: kept at its own size, so it is a small thing on the ground.
@@ -108,11 +138,21 @@ def keep(im, path):
 def things(root, out):
     pieces = {}
     for name, pattern in THINGS.items():
-        box = None
-        if isinstance(pattern, tuple):
-            pattern, box = pattern
-        im = Image.open(find(root, pattern)).convert("RGBA")
-        im = im.crop(box if box else im.getbbox())
+        if isinstance(pattern, list):
+            parts = [Image.open(find(root, part)).convert("RGBA").crop(box) for part, box in pattern]
+            im = Image.new("RGBA", (parts[0].width, sum(part.height for part in parts)), (0, 0, 0, 0))
+            down = 0
+            for part in parts:
+                im.paste(part, (0, down))
+                down += part.height
+        else:
+            box = None
+            if isinstance(pattern, tuple):
+                pattern, box = pattern
+            im = Image.open(find(root, pattern)).convert("RGBA")
+            im = im.crop(box if box else im.getbbox())
+            if name in STONES:
+                im = im.crop(im.getbbox())
         times = 1 if name in UNSCALED else SCALE
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
     # Shelves, tallest first, with a clear pixel round each piece.
