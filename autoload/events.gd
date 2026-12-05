@@ -51,6 +51,8 @@ signal purse_changed(mushrooms: int)
 ## The shopkeeper was tapped; and a piece of furniture was bought.
 signal store_opened
 signal furniture_bought(id: StringName)
+## A piece of furniture was put somewhere else in the home.
+signal furniture_moved(id: StringName)
 ## The player wants to choose a bed for an animal.
 signal bed_pick_requested(animal_uid: String)
 signal buildable_placed(buildable_id: StringName, cell: Vector2i)

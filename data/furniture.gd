@@ -1,7 +1,8 @@
 class_name Furniture
 extends RefCounted
-## What the shop in Morgan Town sells for the player's home. Each piece has
-## its place in the room: buying it stands it there. Content only.
+## The furniture of the player's home: what it starts with and what the shop
+## in Morgan Town sells. Each piece has a place it first stands in; the
+## player can move it (GameState.home_layout). Content only.
 
 enum Lies { STANDING, FLOOR, WALL }
 
@@ -23,6 +24,19 @@ const ITEMS: Array[Dictionary] = [
 	{"id": &"rug_blue", "name": "Big blue rug", "piece": &"rug_blue", "lies": Lies.FLOOR, "cell": Vector2i(4, 5), "fills": Vector2i(1, 1), "nudge": Vector2(0, -12)},
 ]
 
+## What the home has from the start. The bed is slept in wherever it stands.
+const STARTER: Array[Dictionary] = [
+	{"id": &"bookshelf", "name": "Bookshelf", "piece": &"bookshelf", "lies": Lies.STANDING, "cell": Vector2i(1, 0), "fills": Vector2i(1, 1)},
+	{"id": &"cupboard", "name": "Cupboard", "piece": &"cupboard", "lies": Lies.STANDING, "cell": Vector2i(3, 0), "fills": Vector2i(1, 1)},
+	{"id": &"drawers", "name": "Drawers", "piece": &"drawers", "lies": Lies.STANDING, "cell": Vector2i(9, 0), "fills": Vector2i(1, 1)},
+	{"id": &"bed", "name": "Bed", "piece": &"bed", "lies": Lies.STANDING, "cell": Vector2i(10, 1), "fills": Vector2i(1, 2)},
+	{"id": &"table_set", "name": "Table and chairs", "piece": &"table_set", "lies": Lies.STANDING, "cell": Vector2i(3, 4), "fills": Vector2i(3, 2)},
+	{"id": &"armchair", "name": "Armchair", "piece": &"armchair", "lies": Lies.STANDING, "cell": Vector2i(9, 4), "fills": Vector2i(1, 1)},
+	{"id": &"plant_a", "name": "House plant", "piece": &"house_plant", "lies": Lies.STANDING, "cell": Vector2i(0, 5), "fills": Vector2i(1, 1)},
+	{"id": &"plant_b", "name": "House plant", "piece": &"house_plant", "lies": Lies.STANDING, "cell": Vector2i(11, 5), "fills": Vector2i(1, 1)},
+	{"id": &"rug", "name": "Red rug", "piece": &"rug", "lies": Lies.FLOOR, "cell": Vector2i(7, 4), "fills": Vector2i(1, 1), "nudge": Vector2(0, 13)},
+]
+
 ## What each costs in mushrooms, by town: mushrooms are not worth the same
 ## everywhere. Only Morgan Town has a shop so far.
 const PRICES: Dictionary[StringName, Dictionary] = {
@@ -34,10 +48,23 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 
 
 static func item(id: StringName) -> Dictionary:
-	for entry: Dictionary in ITEMS:
+	for entry: Dictionary in STARTER + ITEMS:
 		if entry.id == id:
 			return entry
 	return {}
+
+
+## The cells a standing piece fills with its foot on `cell`: rightwards and
+## upwards from there. Rugs and wall pieces fill none.
+static func cells_of(id: StringName, cell: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var entry: Dictionary = item(id)
+	if entry.is_empty() or entry.lies != Lies.STANDING:
+		return cells
+	for dy: int in entry.fills.y:
+		for dx: int in entry.fills.x:
+			cells.append(cell + Vector2i(dx, -dy))
+	return cells
 
 
 ## The price in a town's shop; -1 if that shop does not sell it.

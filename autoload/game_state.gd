@@ -65,6 +65,9 @@ var purse: int = 0:
 		Events.purse_changed.emit(purse)
 ## Furniture bought for the player's home, by id (see Furniture).
 var furniture: Array[StringName] = []
+## Where the player has moved pieces to in the home: id -> cell from the
+## room's top left corner. A piece not listed stands where Furniture says.
+var home_layout: Dictionary[StringName, Vector2i] = {}
 var materials: Dictionary[StringName, int] = {}
 ## Building materials put away in the supply shed at the sanctuary. It has
 ## no limit, and build mode draws from it.
@@ -465,6 +468,26 @@ func owns_furniture(id: StringName) -> bool:
 	return furniture.has(id)
 
 
+## Every piece in the home: what it started with and what has been bought.
+func home_pieces() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for entry: Dictionary in Furniture.STARTER:
+		ids.append(entry.id)
+	ids.append_array(furniture)
+	return ids
+
+
+## The cell a piece stands on in the home.
+func furniture_cell(id: StringName) -> Vector2i:
+	return home_layout.get(id, Furniture.item(id).get("cell", Vector2i.ZERO))
+
+
+## Put a piece somewhere else in the home. The room says whether it may.
+func move_furniture(id: StringName, cell: Vector2i) -> void:
+	home_layout[id] = cell
+	Events.furniture_moved.emit(id)
+
+
 ## Buy a piece of furniture for the home with mushrooms from the purse.
 ## Returns false, and changes nothing, if there is no home yet, it is owned
 ## already, the shop does not sell it or there are too few mushrooms.
@@ -479,6 +502,13 @@ func buy_furniture(id: StringName) -> bool:
 
 
 # --- Saving -----------------------------------------------------------------
+
+
+func _layout_to_save() -> Dictionary:
+	var plain: Dictionary = {}
+	for id: StringName in home_layout:
+		plain[String(id)] = [home_layout[id].x, home_layout[id].y]
+	return plain
 
 
 ## Everything worth keeping, as plain data that survives JSON.
@@ -508,6 +538,7 @@ func to_save() -> Dictionary:
 		"materials": stock,
 		"purse": purse,
 		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
+		"home_layout": _layout_to_save(),
 		"shed": stored,
 		"cart": cart,
 		"placed": placed,
@@ -564,6 +595,10 @@ func load_save(data: Dictionary) -> void:
 	furniture.clear()
 	for id: String in data.get("furniture", []):
 		furniture.append(StringName(id))
+	home_layout.clear()
+	var layout: Dictionary = data.get("home_layout", {})
+	for id: String in layout:
+		home_layout[StringName(id)] = Vector2i(int(layout[id][0]), int(layout[id][1]))
 	wake_in_home = false
 	# And one from before pens could be built gets the first pen.
 	pens.clear()
@@ -610,6 +645,7 @@ func reset() -> void:
 	wake_in_home = false
 	purse = 0
 	furniture.clear()
+	home_layout.clear()
 	plans.clear()
 	animals.clear()
 	unlocks.clear()
