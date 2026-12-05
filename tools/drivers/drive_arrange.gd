@@ -5,8 +5,9 @@ extends SceneTree
 ## and the squares it fills move with it; a piece cannot go on the doorway,
 ## on another piece, or where it would shut part of the room off; rugs stay
 ## on the floor and wall pieces on the wall; the bed is slept in where it
-## stands; a piece bought while its place is taken goes to a free one; the
-## tick stops. PHASE=2 checks the places were saved.
+## stands; what is bought waits in a tray and is placed from it; a picked
+## piece can be turned round or put away (not the bed); the tick stops.
+## PHASE=2 checks the places, the turn and what is put away were saved.
 var out: String = OS.get_environment("SHOTS")
 var phase: String = OS.get_environment("PHASE")
 var fails: int = 0
@@ -85,6 +86,7 @@ func _run() -> void:
 			if named(c) == "TitleCard":
 				c.queue_free()
 		check(state.call(&"furniture_cell", &"armchair") == Vector2i(6, 3) and state.call(&"furniture_cell", &"rug") == Vector2i(2, 4) and state.call(&"furniture_cell", &"herbs") == Vector2i(4, 0) and state.call(&"furniture_cell", &"bed") == Vector2i(0, 3), "after a relaunch the armchair, the rug, the herbs and the bed are where they were put")
+		check((state.get(&"home_flipped") as Array) == [&"armchair"] and (state.get(&"home_stored") as Array) == [&"plant_b"] and state.call(&"furniture_cell", &"chair") == Vector2i(10, 5), "and the armchair is still turned, the plant still put away and the chair where it was placed")
 		check(not island.call(&"is_walkable", corner + Vector2i(6, 3)) and island.call(&"is_walkable", corner + Vector2i(9, 4)), "and the room's squares agree")
 		island.call(&"enter_home", true)
 		await wait(0.6)
@@ -108,6 +110,15 @@ func _run() -> void:
 	await wait(0.3)
 	check(arrange.get(&"active") and home.get(&"arranging") and done.visible and not hammer.visible and not player.get(&"input_enabled"), "pressing it starts: the tick shows and the player stands still")
 	await shot("r1_arranging")
+	# What was bought waits in the tray along the top: tap it, then a place.
+	var tiles: Dictionary = arrange.get(&"_tiles")
+	check((state.get(&"home_stored") as Array) == [&"herbs"] and tiles.size() == 1 and tiles.has(&"herbs") and not (state.call(&"home_pieces") as Array).has(&"herbs"), "the herbs just bought wait in the tray, not on the wall")
+	await click((tiles[&"herbs"] as Control).get_global_rect().get_center())
+	await wait(0.2)
+	check(home.get(&"picked") == &"herbs" and not (arrange.get(&"_flip") as Control).visible and not (arrange.get(&"_away") as Control).visible, "a tap on the tray picks the herbs; there is nothing to turn or put away yet")
+	await click(spot_at.call(&"herbs", Vector2i(8, 0)))
+	await wait(0.4)
+	check(state.call(&"furniture_cell", &"herbs") == Vector2i(8, 0) and (state.get(&"home_stored") as Array).is_empty() and (arrange.get(&"_tiles") as Dictionary).is_empty() and (state.call(&"home_pieces") as Array).has(&"herbs"), "a tap on a place hangs them there and the tray is empty")
 	# Pick the armchair and put it in the middle of the room.
 	var before: Vector2 = player.position
 	await click(middle.call(&"armchair"))
@@ -119,6 +130,30 @@ func _run() -> void:
 	await click(spot_at.call(&"armchair", Vector2i(6, 3)))
 	await wait(0.4)
 	check(state.call(&"furniture_cell", &"armchair") == Vector2i(6, 3) and home.get(&"picked") == &"" and not island.call(&"is_walkable", corner + Vector2i(6, 3)) and island.call(&"is_walkable", corner + Vector2i(9, 4)), "a tap on a place puts it there: that square is filled and the old one is free")
+	# Turned round, and it stays picked to be turned back.
+	await click(middle.call(&"armchair"))
+	await wait(0.2)
+	var flip: Control = arrange.get(&"_flip")
+	var away: Control = arrange.get(&"_away")
+	check(flip.visible and away.visible, "with the armchair picked the turn and put-away buttons show")
+	await click(flip.get_global_rect().get_center())
+	await wait(0.3)
+	check((state.get(&"home_flipped") as Array).has(&"armchair") and ((home.get(&"_pieces") as Dictionary)[&"armchair"] as Node2D).scale.x == -1.0 and home.get(&"picked") == &"armchair" and state.call(&"furniture_cell", &"armchair") == Vector2i(6, 3), "the turn button faces it the other way, where it stands, still picked")
+	await shot("r2b_flipped")
+	await click(middle.call(&"armchair"))
+	await wait(0.2)
+	check(home.get(&"picked") == &"", "a second tap on the picked piece lets it go")
+	# Put away: out of the room, into the tray.
+	await click(middle.call(&"plant_b"))
+	await wait(0.2)
+	await click(away.get_global_rect().get_center())
+	await wait(0.3)
+	check((state.get(&"home_stored") as Array) == [&"plant_b"] and island.call(&"is_walkable", corner + Vector2i(11, 5)) and (arrange.get(&"_tiles") as Dictionary).has(&"plant_b") and home.get(&"picked") == &"", "the put-away button takes the plant out of the room and into the tray, and its square is free")
+	await click(middle.call(&"bed"))
+	await wait(0.2)
+	check(home.get(&"picked") == &"bed" and flip.visible and not away.visible and not state.call(&"store_furniture", &"bed"), "the bed can be turned but not put away")
+	await click(middle.call(&"bed"))
+	await wait(0.2)
 	# A tap where it may not go moves nothing.
 	await click(middle.call(&"armchair"))
 	await wait(0.2)
@@ -192,13 +227,19 @@ func _run() -> void:
 	player.set(&"input_enabled", true)
 	state.set(&"wake_in_home", false)
 	await wait(0.3)
-	# A piece bought while its place is taken goes somewhere free.
-	state.call(&"move_furniture", &"plant_a", Vector2i(0, 2))
-	await wait(0.2)
+	# A piece bought later waits in the tray too, and is placed from it.
 	state.call(&"buy_furniture", &"chair")
 	await wait(0.3)
-	var chair_at: Vector2i = state.call(&"furniture_cell", &"chair")
-	check(chair_at != Vector2i(0, 2) and not island.call(&"is_walkable", corner + chair_at) and not island.call(&"is_walkable", corner + Vector2i(0, 2)), "a chair bought while a plant stands in its place goes to a free square (%s)" % str(chair_at))
+	check((state.get(&"home_stored") as Array).has(&"chair") and not (state.call(&"home_pieces") as Array).has(&"chair"), "a chair bought later is not out in the room: it waits to be placed")
+	await click(hammer.get_global_rect().get_center())
+	await wait(0.3)
+	await click(((arrange.get(&"_tiles") as Dictionary)[&"chair"] as Control).get_global_rect().get_center())
+	await wait(0.2)
+	await click(spot_at.call(&"chair", Vector2i(10, 5)))
+	await wait(0.3)
+	check(state.call(&"furniture_cell", &"chair") == Vector2i(10, 5) and not island.call(&"is_walkable", corner + Vector2i(10, 5)) and (state.get(&"home_stored") as Array) == [&"plant_b"], "it is placed from the tray; only the plant put away is left there")
+	await click(done.get_global_rect().get_center())
+	await wait(0.3)
 	await shot("r5_done")
 	main.call(&"save_game")
 	print("FAILS %d" % fails)

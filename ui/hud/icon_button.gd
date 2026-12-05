@@ -1,7 +1,7 @@
 class_name IconButton
 extends BaseButton
 ## Big round picture button. Icons: "home", "tree", "moon", "sun", "back", "gear",
-## "hammer", "tick", "bin", "undo".
+## "hammer", "tick", "bin", "undo", "flip", "box".
 
 var icon: StringName = &"home"
 
@@ -63,6 +63,26 @@ func _draw() -> void:
 			var tip: Vector2 = middle + Vector2.RIGHT.rotated(-PI * 0.75) * 22.0 * s
 			draw_colored_polygon(PackedVector2Array([
 				tip + Vector2(-17, 2) * s, tip + Vector2(6, -15) * s, tip + Vector2(8, 13) * s,
+			]), ink)
+		&"flip":
+			# Two arrowheads pointing apart either side of a line: turn it round.
+			var s: float = radius / 58.0
+			var ink: Color = Color("3f8fc8")
+			draw_line(center + Vector2(0, -26) * s, center + Vector2(0, 26) * s, Color("8a7a6c"), 4.0 * s, true)
+			for side: float in [-1.0, 1.0]:
+				draw_colored_polygon(PackedVector2Array([
+					center + Vector2(side * 9, -16) * s, center + Vector2(side * 31, 0) * s, center + Vector2(side * 9, 16) * s,
+				]), ink)
+		&"box":
+			# An open box with an arrow going into it: put it away.
+			var s: float = radius / 58.0
+			var wood: Color = Color("b9895a")
+			draw_rect(Rect2(center + Vector2(-24, -2) * s, Vector2(48, 28) * s), wood)
+			draw_rect(Rect2(center + Vector2(-28, -8) * s, Vector2(56, 9) * s), wood.darkened(0.18))
+			var ink: Color = Color("e0803a")
+			draw_line(center + Vector2(0, -34) * s, center + Vector2(0, -16) * s, ink, 7.0 * s, true)
+			draw_colored_polygon(PackedVector2Array([
+				center + Vector2(-11, -19) * s, center + Vector2(11, -19) * s, center + Vector2(0, -7) * s,
 			]), ink)
 		_:
 			draw_tree(self, center, 1.0)

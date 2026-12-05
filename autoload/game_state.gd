@@ -68,6 +68,11 @@ var furniture: Array[StringName] = []
 ## Where the player has moved pieces to in the home: id -> cell from the
 ## room's top left corner. A piece not listed stands where Furniture says.
 var home_layout: Dictionary[StringName, Vector2i] = {}
+## Pieces put away: owned, but not standing in the room. What is bought at
+## the shop arrives here, for the player to place.
+var home_stored: Array[StringName] = []
+## Pieces turned round to face the other way.
+var home_flipped: Array[StringName] = []
 var materials: Dictionary[StringName, int] = {}
 ## Building materials put away in the supply shed at the sanctuary. It has
 ## no limit, and build mode draws from it.
@@ -468,12 +473,16 @@ func owns_furniture(id: StringName) -> bool:
 	return furniture.has(id)
 
 
-## Every piece in the home: what it started with and what has been bought.
+## Every piece out in the home: what it started with and what has been
+## bought, less what is put away.
 func home_pieces() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for entry: Dictionary in Furniture.STARTER:
-		ids.append(entry.id)
-	ids.append_array(furniture)
+		if not home_stored.has(entry.id):
+			ids.append(entry.id)
+	for id: StringName in furniture:
+		if not home_stored.has(id):
+			ids.append(id)
 	return ids
 
 
@@ -482,9 +491,29 @@ func furniture_cell(id: StringName) -> Vector2i:
 	return home_layout.get(id, Furniture.item(id).get("cell", Vector2i.ZERO))
 
 
-## Put a piece somewhere else in the home. The room says whether it may.
+## Put a piece somewhere else in the home, or out into it if it was put
+## away. The room says whether it may.
 func move_furniture(id: StringName, cell: Vector2i) -> void:
 	home_layout[id] = cell
+	home_stored.erase(id)
+	Events.furniture_moved.emit(id)
+
+
+## Put a piece away. The bed stays out: it is needed to sleep in.
+func store_furniture(id: StringName) -> bool:
+	if id == &"bed" or home_stored.has(id) or not home_pieces().has(id):
+		return false
+	home_stored.append(id)
+	Events.furniture_moved.emit(id)
+	return true
+
+
+## Turn a piece round to face the other way, or back.
+func flip_furniture(id: StringName) -> void:
+	if home_flipped.has(id):
+		home_flipped.erase(id)
+	else:
+		home_flipped.append(id)
 	Events.furniture_moved.emit(id)
 
 
@@ -497,6 +526,7 @@ func buy_furniture(id: StringName) -> bool:
 		return false
 	purse -= cost
 	furniture.append(id)
+	home_stored.append(id)   # it waits to be placed
 	Events.furniture_bought.emit(id)
 	return true
 
@@ -539,6 +569,8 @@ func to_save() -> Dictionary:
 		"purse": purse,
 		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
 		"home_layout": _layout_to_save(),
+		"home_stored": home_stored.map(func(id: StringName) -> String: return String(id)),
+		"home_flipped": home_flipped.map(func(id: StringName) -> String: return String(id)),
 		"shed": stored,
 		"cart": cart,
 		"placed": placed,
@@ -595,6 +627,12 @@ func load_save(data: Dictionary) -> void:
 	furniture.clear()
 	for id: String in data.get("furniture", []):
 		furniture.append(StringName(id))
+	home_stored.clear()
+	for id: String in data.get("home_stored", []):
+		home_stored.append(StringName(id))
+	home_flipped.clear()
+	for id: String in data.get("home_flipped", []):
+		home_flipped.append(StringName(id))
 	home_layout.clear()
 	var layout: Dictionary = data.get("home_layout", {})
 	for id: String in layout:
@@ -646,6 +684,8 @@ func reset() -> void:
 	purse = 0
 	furniture.clear()
 	home_layout.clear()
+	home_stored.clear()
+	home_flipped.clear()
 	plans.clear()
 	animals.clear()
 	unlocks.clear()

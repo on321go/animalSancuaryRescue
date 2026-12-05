@@ -2,8 +2,8 @@ class_name StoreCard
 extends Control
 ## The shop's furniture: a tile for each piece on sale, five across and two
 ## down, each with its picture, its name and its price in mushrooms. A tap
-## on a tile buys the piece, and it stands in its place in the player's home
-## from then on; a piece already bought shows a tick. With no home yet
+## on a tile buys the piece, and it waits in the player's home to be placed
+## (see HomeArrange); a piece already bought shows a tick. With no home yet
 ## nothing can be bought, and the card says so.
 
 const PANEL_SIZE: Vector2 = Vector2(1000, 600)
@@ -102,6 +102,8 @@ func _draw_panel() -> void:
 	# The shopkeeper, and what he says.
 	Adopter.draw_picture(_panel, Vector2(160, 118), 1.0, Shopkeeper.WHO, 0.0, true)
 	var says: String = "Something for your home?" if GameState.home_owned else "Buy a home first, then come and furnish it!"
+	if not GameState.home_stored.is_empty():
+		says = "It is waiting at home: press the hammer there!"
 	_panel.draw_string(font, Vector2(226, 74), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
 	# What the player has to spend, top right.
 	var purse: String = str(GameState.purse)

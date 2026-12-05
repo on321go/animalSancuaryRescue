@@ -42,7 +42,6 @@ func setup(island: Island) -> void:
 	island.entities.add_child(out)
 	# The furniture, each piece where the player last put it.
 	_refurnish()
-	Events.furniture_bought.connect(_on_bought)
 	Events.furniture_moved.connect(func(_id: StringName) -> void: _refurnish())
 	# What shows while the furniture is being moved about: above the
 	# furniture, below the curtain.
@@ -133,6 +132,7 @@ func _refurnish() -> void:
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		picture.position = _piece_foot(id, cell)
 		picture.draw.connect(func() -> void: PixelLook.draw(picture, entry.piece, Vector2.ZERO, 0.0))
+		picture.scale.x = -1.0 if GameState.home_flipped.has(id) else 1.0
 		_island.entities.add_child(picture)
 		_pieces[id] = picture
 		for filled: Vector2i in Furniture.cells_of(id, cell):
@@ -146,15 +146,6 @@ func _refurnish() -> void:
 		var body: Node2D = node as Node2D
 		if body and FLOOR.has_point(_island.world_to_cell(body.position)) and not _island.is_walkable(_island.world_to_cell(body.position)):
 			body.position = _island.cell_to_world(_island.nearest_walkable(_island.world_to_cell(body.position)))
-
-
-## A piece just bought: if something stands where it would go, it goes to
-## the first place that has room.
-func _on_bought(id: StringName) -> void:
-	var spots: Array[Vector2i] = spots_for(id)
-	if not spots.is_empty() and not spots.has(GameState.furniture_cell(id)):
-		GameState.home_layout[id] = spots[0]
-	_refurnish()
 
 
 # --- Moving the furniture -----------------------------------------------------
@@ -251,6 +242,12 @@ func piece_at(world_pos: Vector2) -> StringName:
 	return &""
 
 
+## Pick a piece that is put away, to place it; or any piece, by id.
+func pick(id: StringName) -> void:
+	picked = id
+	_marks.queue_redraw()
+
+
 ## Start, or stop, moving the furniture about. While it goes on every piece
 ## glows; a tap on one picks it and shows where it may go, and a tap on one
 ## of those places puts it there.
@@ -276,7 +273,7 @@ func arrange_tap(world_pos: Vector2) -> bool:
 			if away < nearest:
 				nearest = away
 				best = cell
-		if best.x >= 0 and best != GameState.furniture_cell(picked):
+		if best.x >= 0 and (best != GameState.furniture_cell(picked) or GameState.home_stored.has(picked)):
 			var moved: StringName = picked
 			picked = &""
 			GameState.move_furniture(moved, best)
@@ -308,8 +305,9 @@ func _draw_marks() -> void:
 		return
 	# A green button at the middle of each place the piece may go.
 	var size_px: Vector2 = Vector2(42, 42)
+	var out: bool = not GameState.home_stored.has(picked)
 	for cell: Vector2i in spots_for(picked):
-		if cell == GameState.furniture_cell(picked):
+		if out and cell == GameState.furniture_cell(picked):
 			continue
 		var box: StyleBoxFlat = StyleBoxFlat.new()
 		box.bg_color = Color(0.4, 0.8, 0.45, 0.6 + 0.2 * pulse)
@@ -317,6 +315,8 @@ func _draw_marks() -> void:
 		box.set_border_width_all(2)
 		box.set_corner_radius_all(21)
 		_marks.draw_style_box(box, Rect2(_spot_middle(picked, cell) - size_px / 2.0, size_px))
+	if not out:
+		return
 	# The picked piece: a bright frame.
 	var frame: Rect2 = piece_rect(picked, GameState.furniture_cell(picked)).grow(4.0 + 2.0 * pulse)
 	_marks.draw_rect(frame, Color(1.0, 0.86, 0.35, 0.95), false, 5.0)
@@ -350,4 +350,6 @@ func _draw() -> void:
 	for id: StringName in GameState.home_pieces():
 		var entry: Dictionary = Furniture.item(id)
 		if not entry.is_empty() and entry.lies != Furniture.Lies.STANDING:
-			PixelLook.draw(self, entry.piece, _piece_foot(id, GameState.furniture_cell(id)), 0.0)
+			draw_set_transform(_piece_foot(id, GameState.furniture_cell(id)), 0.0, Vector2(-1.0 if GameState.home_flipped.has(id) else 1.0, 1.0))
+			PixelLook.draw(self, entry.piece, Vector2.ZERO, 0.0)
+			draw_set_transform(Vector2.ZERO)

@@ -2,9 +2,9 @@ extends SceneTree
 ## The shop in Morgan Town: the hall's door leads into a room of its own
 ## where black hides all but the room; the shopkeeper behind the counter is
 ## tapped across it and opens the store; with no home nothing can be bought;
-## with a home a tap on a tile takes its price from the purse and stands the
-## piece in the home; with all ten bought every free square of the home can
-## still be reached; the door leads back out. Mushrooms go into the purse and
+## with a home a tap on a tile takes its price from the purse and the piece
+## waits at home to be placed; with all ten put out in their first places
+## every free square of the home can still be reached; the door leads back out. Mushrooms go into the purse and
 ## the purse shows on the screen. PHASE=2 checks the purse and the furniture
 ## were saved, and that an older save's mushrooms move into the purse.
 var out: String = OS.get_environment("SHOTS")
@@ -173,6 +173,7 @@ func _run() -> void:
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.4)
 	check(state.call(&"owns_furniture", &"chair") and state.get(&"purse") == 62 and (tiles[&"chair"] as BaseButton).disabled and card.visible, "a tap on the chair buys it for 8 and the store stays open, the chair ticked")
+	check((state.get(&"home_stored") as Array) == [&"chair"] and not (state.call(&"home_pieces") as Array).has(&"chair"), "the chair waits at home to be placed: it is not out in the room yet")
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.3)
 	check(state.get(&"purse") == 62 and not state.call(&"buy_furniture", &"chair"), "it cannot be bought twice")
@@ -188,7 +189,10 @@ func _run() -> void:
 	for entry: Dictionary in items:
 		if entry.id != &"chair":
 			state.call(&"buy_furniture", entry.id)
-	check((state.get(&"furniture") as Array).size() == 10 and state.get(&"purse") == 4, "all ten bought for 130 in all (4 left of 126 and the 8 already spent)")
+	check((state.get(&"furniture") as Array).size() == 10 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 10, "all ten bought for 130 in all (4 left of 126 and the 8 already spent), all waiting to be placed")
+	# Put each out in its first place, as a player might.
+	for entry: Dictionary in items:
+		state.call(&"move_furniture", entry.id, entry.cell)
 	var out_spot: Node2D = spot(5)
 	await click(out_spot.get_viewport().get_canvas_transform() * (out_spot.position + Vector2(0, -44)))
 	t = 0.0
