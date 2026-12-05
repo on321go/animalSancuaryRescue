@@ -122,7 +122,17 @@ func _run() -> void:
 	# In through the door.
 	var before: Vector2 = player.position
 	var door: Node2D = spot(1)
-	await click(door.get_viewport().get_canvas_transform() * (door.position + Vector2(0, -70)))
+	# The door lights up only when the player is near it.
+	player.position = island.call(&"cell_to_world", Vector2i(263, 99))
+	await wait(0.6)
+	var lit_far: bool = door.call(&"lit")
+	player.position = island.call(&"cell_to_world", Vector2i(258, 98))
+	player.get("camera").call(&"reset_smoothing")
+	await wait(0.6)
+	check(not lit_far and door.call(&"lit"), "the cottage door is plain from far off and lit up from near")
+	await shot("h4b_door_lit")
+	before = player.position
+	await click(door.get_viewport().get_canvas_transform() * (door.position + Vector2(-47, -28)))
 	t = 0.0
 	while not island.call(&"in_home") and t < 6.0:
 		await wait(0.2)
@@ -153,7 +163,12 @@ func _run() -> void:
 	check(player.position.distance_to(target) < 40.0, "a tap on the floor walks there")
 	# Out again.
 	var out_spot: Node2D = spot(2)
-	await click(out_spot.get_viewport().get_canvas_transform() * (out_spot.position + Vector2(0, -20)))
+	var out_far: bool = out_spot.call(&"lit")
+	player.position = island.call(&"cell_to_world", room.call(&"entry_cell"))
+	await wait(0.6)
+	check(not out_far and out_spot.call(&"lit") and not door.call(&"lit"), "the door in the room is plain from across the room and lit up from near; the one outside is not lit meanwhile")
+	await shot("h5b_exit_lit")
+	await click(out_spot.get_viewport().get_canvas_transform() * (out_spot.position + Vector2(0, -44)))
 	t = 0.0
 	while island.call(&"in_home") and t < 8.0:
 		await wait(0.2)

@@ -8,7 +8,14 @@ enum Kind { SIGN, DOOR, EXIT, BED }
 var kind: Kind = Kind.SIGN
 var island: Island
 
+## How close the player has to be for a door to light up, in pixels.
+const NEAR: float = 170.0
+## Where each door's picture is, from this spot's origin.
+const DOOR_BOX: Rect2 = Rect2(-68, -57, 42, 56)
+const EXIT_BOX: Rect2 = Rect2(-33, -87, 66, 87)
+
 var _time: float = 0.0
+var _near: float = 0.0
 
 
 static func make(what: Kind, where: Island) -> HomeSpot:
@@ -20,11 +27,11 @@ static func make(what: Kind, where: Island) -> HomeSpot:
 			spot.pick_offset = Vector2(0, -44)
 			spot.pick_radius = 56.0
 		Kind.DOOR:
-			spot.pick_offset = Vector2(0, -70)
-			spot.pick_radius = 60.0
+			spot.pick_offset = DOOR_BOX.get_center()
+			spot.pick_radius = 58.0
 		Kind.EXIT:
-			spot.pick_offset = Vector2(0, -20)
-			spot.pick_radius = 64.0
+			spot.pick_offset = EXIT_BOX.get_center()
+			spot.pick_radius = 62.0
 		Kind.BED:
 			spot.pick_offset = Vector2(0, -50)
 			spot.pick_radius = 70.0
@@ -37,7 +44,21 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	# A door the player can go through lights up as they come near.
+	var wanted: float = 0.0
+	if kind == Kind.EXIT or (kind == Kind.DOOR and GameState.home_owned):
+		var player: Node2D = get_tree().get_first_node_in_group(&"player") as Node2D
+		var box: Rect2 = EXIT_BOX if kind == Kind.EXIT else DOOR_BOX
+		var foot: Vector2 = global_position + Vector2(box.get_center().x, 0)
+		if player and player.global_position.distance_to(foot) <= NEAR and (kind == Kind.EXIT) == island.in_home():
+			wanted = 1.0
+	_near = move_toward(_near, wanted, delta * 5.0)
 	queue_redraw()
+
+
+## Whether this door is lit up because the player is near enough to use it.
+func lit() -> bool:
+	return _near > 0.5
 
 
 func _on_interact(by: Player) -> void:
@@ -77,8 +98,33 @@ func _draw() -> void:
 			if GameState.home_owned:
 				# A little house above the door: this one is yours.
 				IconButton.draw_house(self, Vector2(0, -128 + bob), 0.4)
+				_draw_lit_door(DOOR_BOX)
 		Kind.EXIT:
-			pass
+			_draw_lit_door(EXIT_BOX)
 		Kind.BED:
 			# A moon above the bed, as above the sanctuary cottage's door.
 			IconButton.draw_moon(self, Vector2(0, -178 + bob), 0.5)
+
+
+## The door's own shape, glowing, with an arrow pointing through it: up into
+## the cottage from outside, and the same way out through the room's back wall.
+func _draw_lit_door(box: Rect2) -> void:
+	if _near <= 0.01:
+		return
+	var pulse: float = 0.5 + 0.5 * sin(_time * 5.0)
+	var radius: float = box.size.x / 2.0
+	var outline: PackedVector2Array = PackedVector2Array([box.position + Vector2(0, box.size.y)])
+	for i: int in 13:
+		var angle: float = PI + PI * i / 12.0
+		outline.append(box.position + Vector2(radius, radius) + Vector2(cos(angle), sin(angle)) * radius)
+	outline.append(box.end)
+	draw_colored_polygon(outline, Color(1.0, 0.93, 0.6, (0.18 + 0.14 * pulse) * _near))
+	outline.append(outline[0])
+	draw_polyline(outline, Color(1.0, 0.86, 0.35, (0.75 + 0.25 * pulse) * _near), 5.0, true)
+	draw_polyline(outline, Color(1, 1, 1, 0.9 * _near), 2.0, true)
+	# The arrow bobs towards the door.
+	var tip: Vector2 = Vector2(box.get_center().x, box.position.y - 14.0 - pulse * 8.0)
+	var arrow: PackedVector2Array = PackedVector2Array([tip, tip + Vector2(15, 18), tip + Vector2(6, 18), tip + Vector2(6, 34), tip + Vector2(-6, 34), tip + Vector2(-6, 18), tip + Vector2(-15, 18)])
+	draw_colored_polygon(arrow, Color(1, 1, 1, 0.95 * _near))
+	arrow.append(arrow[0])
+	draw_polyline(arrow, Color("8a5a34", 0.9 * _near), 2.5, true)
