@@ -157,6 +157,18 @@ const DUCK_POND_GROWTH: Dictionary[int, Array] = {
 		[Obstacle.Kind.BUSH, 26], [Obstacle.Kind.LOG, 6], [Obstacle.Kind.STUMP, 6],
 	],
 }
+## Sherman Mills is where the trees grow back: stumps, saplings, young trees
+## and grown trees side by side, again in place of some plain trees.
+const SHERMAN_MILLS_GROWTH: Dictionary[int, Array] = {
+	Zone.OPEN: [
+		[Obstacle.Kind.BUSH, 56], [Obstacle.Kind.TREE, 7], [Obstacle.Kind.YOUNG_TREE, 5], [Obstacle.Kind.SAPLING, 3],
+		[Obstacle.Kind.STUMP, 2], [Obstacle.Kind.ROCK, 13], [Obstacle.Kind.FLOWER_BUSH, 12], [Obstacle.Kind.LOG, 4], [Obstacle.Kind.STUMP, 4],
+	],
+	Zone.WOODS: [
+		[Obstacle.Kind.TREE, 24], [Obstacle.Kind.YOUNG_TREE, 16], [Obstacle.Kind.SAPLING, 12], [Obstacle.Kind.STUMP, 10],
+		[Obstacle.Kind.BUSH, 26], [Obstacle.Kind.LOG, 6], [Obstacle.Kind.STUMP, 6],
+	],
+}
 ## Landmarks: one of a kind, always in the same place. Each is its kind, the
 ## cell of its base, the cells it blocks (as a rectangle round its base) and
 ## how far round it nothing else grows, in cells.
@@ -167,7 +179,15 @@ const LANDMARKS: Array[Array] = [
 	[Obstacle.Kind.STONE_CIRCLE, Vector2i(82, 50), Rect2i(-1, -2, 3, 3), 2.6],
 	# The ruined arch, tucked between the lagoon and the sea in the west of Duck Pond.
 	[Obstacle.Kind.RUINED_ARCH, Vector2i(28, 120), Rect2i(-1, -1, 3, 2), 2.6],
+	# Sherman Mills: the windmill by the north road, with a barn and a hay shed south of it.
+	[Obstacle.Kind.WINDMILL, Vector2i(200, 75), Rect2i(-1, -1, 3, 2), 3.0],
+	[Obstacle.Kind.BARN, Vector2i(198, 82), Rect2i(-1, -1, 3, 2), 2.6],
+	[Obstacle.Kind.HAY_SHED, Vector2i(203, 82), Rect2i(-1, 0, 3, 1), 2.2],
 ]
+## The fenced meadow in Sherman Mills, south of the barn: the fence stands on
+## the cells round its edge, with a gap for a gate. Nothing else grows in it.
+const PADDOCK: Rect2i = Rect2i(199, 85, 10, 5)
+const PADDOCK_GATE: Vector2i = Vector2i(203, 85)
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
 	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 80),
@@ -703,6 +723,9 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 			for dx: int in range(-reach, reach + 1):
 				if Vector2(dx, dy).length() <= landmark[3]:
 					kept_clear[(landmark[1] as Vector2i) + Vector2i(dx, dy)] = true
+	for y: int in range(PADDOCK.position.y - 1, PADDOCK.end.y + 1):
+		for x: int in range(PADDOCK.position.x - 1, PADDOCK.end.x + 1):
+			kept_clear[Vector2i(x, y)] = true
 	for cell: Vector2i in _meadow_cells:
 		var zone: Zone = zone_at(cell)
 		var growth: Array = GROWTH[zone]
@@ -714,6 +737,8 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 			mix = KIND_WOODS_GROWTH.get(zone, mix)
 		elif in_duck_pond:
 			mix = DUCK_POND_GROWTH.get(zone, mix)
+		elif section_at(cell) == Section.SHERMAN_MILLS:
+			mix = SHERMAN_MILLS_GROWTH.get(zone, mix)
 		# Rocks gather along the water's edge.
 		var by_water: bool = _beside(cell, [Terrain.WATER])
 		if by_water and rng.randf() < 0.16:
@@ -774,6 +799,35 @@ func _stand_landmarks() -> void:
 			# Its lanterns come on at night.
 			obstacle.add_child(Glow.make(Vector2(0, -170), 330.0, 0.9))
 			_tree_spots.append(obstacle.position)
+	# The fence round the meadow: a rail along the top and bottom rows, and a
+	# rail down each side that reaches up to the row above.
+	for y: int in range(PADDOCK.position.y, PADDOCK.end.y):
+		for x: int in range(PADDOCK.position.x, PADDOCK.end.x):
+			var cell: Vector2i = Vector2i(x, y)
+			var left: bool = x == PADDOCK.position.x
+			var right: bool = x == PADDOCK.end.x - 1
+			var top: bool = y == PADDOCK.position.y
+			var bottom: bool = y == PADDOCK.end.y - 1
+			if cell == PADDOCK_GATE or not (left or right or top or bottom):
+				continue
+			grid.set_point_solid(cell, true)
+			if top or bottom:
+				_stand_fence(cell, Obstacle.Kind.FENCE_H, 0.0)
+			if (left or right) and not top:
+				_stand_fence(cell, Obstacle.Kind.FENCE_V, -26.0 if left else 26.0)
+
+
+func _stand_fence(cell: Vector2i, kind: Obstacle.Kind, shift: float) -> void:
+	var obstacle: Obstacle = obstacle_scene.instantiate()
+	obstacle.kind = kind
+	obstacle.cell = cell
+	obstacle.position = cell_to_world(cell) + Vector2(shift, CELL * 0.3)
+	obstacle.visible = false
+	var piece: Vector2i = cell / GROUND_PIECE
+	if not _ground_things.has(piece):
+		_ground_things[piece] = []
+	_ground_things[piece].append(obstacle)
+	entities.add_child(obstacle)
 
 
 ## One kind from [kind, weight] pairs.

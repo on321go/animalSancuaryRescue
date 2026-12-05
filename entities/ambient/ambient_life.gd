@@ -22,6 +22,8 @@ const BIRD_SHARE: float = 0.35
 const RIPPLE_WAIT: Vector2 = Vector2(0.8, 2.2)
 const FISH_SHARE: float = 0.65
 const RIPPLE_TRIES: int = 40
+## How long a fish's jump lasts.
+const FISH_SECONDS: float = 0.8
 const WING_COLOURS: Array[Color] = [
 	Color("ffb347"), Color("ff8fb0"), Color("9ad6ee"), Color("fff1a8"), Color("c9b6ff"),
 ]
@@ -147,14 +149,9 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 6.0 + t * 26.0, 0.0, TAU, 28, Color(1, 1, 1, 0.7 * (1.0 - t)), 2.5, true)
 		draw_arc(Vector2.ZERO, 2.0 + t * 15.0, 0.0, TAU, 20, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.0, true)
 		draw_set_transform(Vector2.ZERO)
-		if ripple.jump and ripple.age < 0.6:
-			# A fish hops out and back.
-			var hop: float = float(ripple.age) / 0.6
-			var fish: Vector2 = at + Vector2(-14.0 + hop * 28.0, -sin(hop * PI) * 26.0)
-			draw_set_transform(fish, lerpf(-0.9, 0.9, hop), Vector2.ONE)
-			draw_circle(Vector2.ZERO, 5.0, Color("f08a4b"))
-			draw_colored_polygon(PackedVector2Array([Vector2(-4, 0), Vector2(-11, -5), Vector2(-11, 5)]), Color("f08a4b"))
-			draw_set_transform(Vector2.ZERO)
+		if ripple.jump and ripple.age < FISH_SECONDS:
+			# A fish jumps out and back: nine pictures, one after another.
+			PixelLook.draw(self, StringName("fish_%d" % mini(8, int(float(ripple.age) / FISH_SECONDS * 9.0))), at + Vector2(0, 44), 0.0)
 	for butterfly: Dictionary in _butterflies:
 		var at: Vector2 = (butterfly.at as Vector2) + Vector2(0, sin(_time * 5.0 + float(butterfly.phase)) * 5.0)
 		var flap: float = absf(sin(_time * 13.0 + float(butterfly.phase)))

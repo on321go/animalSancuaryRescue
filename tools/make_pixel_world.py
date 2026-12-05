@@ -30,6 +30,8 @@ FOREST = "*forest-objects*/PNG/Assets/"
 RUINS = "*top-down-ruins*/PNG/Assets_texture_shadow/"
 SWAMP = "*swamp*/PNG/Objects_separated/"
 SWAMP_SHEETS = "*swamp*/PNG/"
+FARM = "*farm-with-animals*/Tiled_files/"
+FARM_PNG = "*farm-with-animals*/PNG/"
 THINGS = {
     "tree_0": TREES + "Tree1", "tree_1": TREES + "Moss_tree1", "tree_2": TREES + "Tree2",
     "pine_0": TREES + "Christmas_tree1", "pine_1": TREES + "Christmas_tree2",
@@ -64,7 +66,20 @@ THINGS = {
     "lily_2": (SWAMP_SHEETS + "water_lilis", (50, 13, 68, 24)),
     "lily_3": (SWAMP_SHEETS + "water_lilis", (17, 44, 33, 58)),
     "lily_4": (SWAMP_SHEETS + "water_lilis", (10, 69, 32, 88)),
+    # Sherman Mills (5 Dec 2026), all cut from the farm pack's sheets: the windmill, the barn
+    # and the hay shed, fence pieces for the meadow, and trees at two younger ages.
+    "windmill": (FARM_PNG + "Houses", (10, 0, 125, 144)),
+    "barn": (FARM_PNG + "Houses", (403, 12, 494, 95)),
+    "hay_shed": (FARM_PNG + "Houses", (133, 96, 204, 144)),
+    "fence_h": (FARM + "ground_grass_bricks", (416, 244, 448, 256)),
+    "fence_v": (FARM + "ground_grass_bricks", (411, 260, 417, 304)),
+    "sapling_0": (FARM + "trees", (7, 57, 23, 78)), "sapling_1": (FARM + "trees", (33, 43, 61, 78)),
+    "sapling_2": (FARM + "trees", (8, 217, 22, 238)), "sapling_3": (FARM + "trees", (36, 206, 61, 238)),
+    "young_tree_0": (FARM + "trees", (78, 27, 114, 78)), "young_tree_1": (FARM + "trees", (75, 189, 116, 237)),
 }
+# A fish jumping out of a pond and back: nine frames, each kept at its full 32 by 32 so they line up.
+for i in range(9):
+    THINGS["fish_%d" % i] = (FARM_PNG + "fishes", (i * 32, 0, i * 32 + 32, 32))
 for i, n in enumerate([1, 2, 4, 5, 7, 8, 9, 10]):
     THINGS["flower_%d" % i] = GRASS + "Flower%d" % n
 # Drawn large in its pack: kept at its own size, so it is a small thing on the ground.
