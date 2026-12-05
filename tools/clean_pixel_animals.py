@@ -8,8 +8,15 @@ grid, which thinned the outlines and lost cheeks, highlights and mouths.)
 A cell that is a good part outline becomes outline, so lines never break.
 All seven share one palette.
 
-Usage: python3 tools/clean_pixel_animals.py <out dir> name=source.png ...
+Usage: python3 tools/clean_pixel_animals.py <out dir> [--fine] name=source.png ...
 The source pictures are not in the project.
+
+--fine makes the close-up pictures in art/animals/pixel/fine (5 Dec 2026):
+the same drawings at twice the detail, two pixels for each one of the usual
+picture's. The drawings carry face detail (beaks, mouths, cheeks, the shine
+in an eye) finer than their own big pixels, which only shows at this size.
+The owl and hedgehog are simply not halved; the others are read at half
+their grid. The game uses them on cards and other close-ups only.
 """
 import sys, numpy as np
 from PIL import Image
@@ -49,7 +56,7 @@ def crop(rgb, al):
     return rgb[sl], al[sl]
 
 
-def clean(path, size):
+def clean(path, size, fine=False):
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     bg = np.median(a[:40, :40].reshape(-1, 3), axis=0)
     lab, _ = ndimage.label(np.abs(a - bg).sum(2) < 34)
@@ -63,6 +70,8 @@ def clean(path, size):
     ex = (np.abs(np.diff(box, axis=1)).sum(2) > 45).sum(0).astype(float)
     ey = (np.abs(np.diff(box, axis=0)).sum(2) > 45).sum(1).astype(float)
     px, ox = grid(ex, size); py, oy = grid(ey, size)
+    if fine:   # the same grid, each cell cut in four
+        px /= 2; py /= 2
     cols = np.arange(ox + 1 - px, box.shape[1], px); rows = np.arange(oy + 1 - py, box.shape[0], py)
     h, w = len(rows), len(cols)
     rgb = np.zeros((h, w, 3), np.uint8); al = np.zeros((h, w), np.uint8)
@@ -123,11 +132,15 @@ def drop_shadow(rgb, al):
 
 
 if __name__ == "__main__":
-    out_dir = sys.argv[1]; out = {}
-    for arg in sys.argv[2:]:
+    fine = "--fine" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--fine"]
+    out_dir = args[0]; out = {}
+    for arg in args[1:]:
         name, path = arg.split("=")
-        rgb, al, g = clean(path, SIZE[name])
-        if name in HALVE:
+        # Fine: twice the detail. The owl and hedgehog are simply not halved;
+        # the others are read at half their grid.
+        rgb, al, g = clean(path, SIZE[name], fine and name not in HALVE)
+        if name in HALVE and not fine:
             rgb, al = halve(rgb, al, HALVE[name])
         if name == "kitten":
             rgb, al = drop_shadow(rgb, al)

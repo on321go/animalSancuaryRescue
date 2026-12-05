@@ -213,6 +213,19 @@ func _run() -> void:
 		look.queue_free()
 		all_five = all_five and coats.size() == 5 and seen.size() == 5
 	check(all_five, "each of the six species has five coats and a different picture for each")
+	# The close-up pictures: one for every coat, twice the size of the usual.
+	var all_fine: bool = true
+	for kind: String in kinds:
+		for coat: int in 5:
+			var file_name: String = kind if coat == 0 else "%s_%d" % [kind, coat]
+			var usual: Texture2D = load("res://art/animals/pixel/%s.png" % file_name)
+			var close: Texture2D = load("res://art/animals/pixel/fine/%s.png" % file_name) if ResourceLoader.exists("res://art/animals/pixel/fine/%s.png" % file_name) else null
+			all_fine = all_fine and close != null and (close.get_size() - usual.get_size() * 2.0).abs().x <= 3.0 and (close.get_size() - usual.get_size() * 2.0).abs().y <= 3.0
+	check(all_fine, "and each has a close-up picture, twice the size to within three pixels")
+	var in_world: int = 0
+	for n: Node in main.get_tree().get_nodes_in_group(&"resident"):
+		in_world += 1 if (n.get(&"visual") as Node).get(&"_fine") else 0
+	check(in_world == 0, "out in the world the animals keep their usual pictures")
 	# One of each coat side by side, to look at.
 	var row: Array[Node2D] = []
 	for i: int in 5:
@@ -249,6 +262,10 @@ func _run() -> void:
 	events.emit_signal(&"animal_card_requested", uids[0])
 	await wait(0.6)
 	await shot("p5b_animal_card")
+	var on_card: Node2D = find_script(main, "AnimalCard").get(&"_visual")
+	var usual_picture: Texture2D = on_card.call(&"_pixel_texture")
+	var close_picture: Texture2D = on_card.call(&"_pixel_texture", true)
+	check(on_card.get(&"_fine") and close_picture.resource_path.contains("/fine/") and close_picture != usual_picture, "on its card an animal is drawn from its close-up picture")
 	find_script(main, "AnimalCard").call(&"_close")
 	await wait(0.3)
 	main.call(&"save_game")

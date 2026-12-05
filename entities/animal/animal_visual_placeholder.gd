@@ -7,6 +7,11 @@ extends Node2D
 ## Each coat in the species' list has its own picture: <id>.png for the
 ## first (as drawn), then <id>_1.png and so on.
 const PIXEL_ART: String = "res://art/animals/pixel/%s.png"
+## The same pictures at twice the detail (two pixels for each one), for cards
+## and other close-ups, where the faces can be seen properly. Used once one
+## of the usual picture's pixels is this many screen pixels or more.
+const FINE_ART: String = "res://art/animals/pixel/fine/%s.png"
+const FINE_FROM: float = 4.0
 const PIXEL_SHADER: Shader = preload("res://shaders/animal_sprite.gdshader")
 static var _pixel_textures: Dictionary[String, Texture2D] = {}
 
@@ -19,6 +24,8 @@ var _time: float = 0.0
 var _facing: float = 1.0
 ## How high it hops, as a multiple of the usual. A happy pal trots bouncier.
 var _bounce: float = 1.0
+## True while the close-up picture is the one being drawn.
+var _fine: bool = false
 
 
 func set_species(species: SpeciesData) -> void:
@@ -73,17 +80,23 @@ static func top(species: SpeciesData) -> float:
 	return maxf(usual, (load(path) as Texture2D).get_height() + 14.0)
 
 
-## This individual's picture, or null when its species has none.
-func _pixel_texture() -> Texture2D:
+## This individual's picture, or null when its species has none. `fine` asks
+## for the close-up picture, and gets the usual one if there is none.
+func _pixel_texture(fine: bool = false) -> Texture2D:
 	var coat: int = _coat_index()
 	var named: String = String(_species.id) if coat == 0 else "%s_%d" % [_species.id, coat]
-	if not _pixel_textures.has(named):
-		var path: String = PIXEL_ART % named
-		_pixel_textures[named] = load(path) as Texture2D if ResourceLoader.exists(path) else null
-	if _pixel_textures[named] == null and coat != 0:
+	var tries: Array[String] = [PIXEL_ART % named, PIXEL_ART % _species.id]
+	if fine:
+		tries.push_front(FINE_ART % _species.id)
+		tries.push_front(FINE_ART % named)
+	if not _pixel_textures.has(tries[0]):
 		# No picture for this coat: fall back to the one as drawn.
-		_pixel_textures[named] = _pixel_textures.get(String(_species.id), load(PIXEL_ART % _species.id) as Texture2D if ResourceLoader.exists(PIXEL_ART % _species.id) else null)
-	return _pixel_textures[named]
+		var found: Texture2D = null
+		for path: String in tries:
+			if found == null and ResourceLoader.exists(path):
+				found = load(path) as Texture2D
+		_pixel_textures[tries[0]] = found
+	return _pixel_textures[tries[0]]
 
 
 ## Which of the species' coats this individual has: the nearest in its list.
@@ -104,7 +117,7 @@ func _coat_index() -> int:
 
 ## Draw the pixel picture with its feet at the origin. Each of its pixels is
 ## a whole number of screen pixels, whatever size the card or world asks for.
-func _draw_pixel(picture: Texture2D, lift: float, squash: float, eating: bool) -> void:
+func _draw_pixel(lift: float, squash: float, eating: bool) -> void:
 	var paint: ShaderMaterial = material as ShaderMaterial
 	if paint == null:
 		paint = ShaderMaterial.new()
@@ -113,7 +126,15 @@ func _draw_pixel(picture: Texture2D, lift: float, squash: float, eating: bool) -
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	paint.set_shader_parameter(&"healing", _healing)
 	var on_screen: float = maxf(0.01, absf(get_global_transform().get_scale().y))
-	var each: float = maxf(1.0, roundf(on_screen / _species.visual_scale + 0.01)) / on_screen
+	var whole: float = maxf(1.0, roundf(on_screen / _species.visual_scale + 0.01))
+	var picture: Texture2D = _pixel_texture(whole >= FINE_FROM)
+	if picture == null:
+		return
+	var each: float = whole / on_screen
+	_fine = picture.resource_path.begins_with(FINE_ART.get_base_dir())
+	if _fine:
+		# Two of its pixels for each one of the usual picture's: the same size.
+		each /= 2.0
 	var extent: Vector2 = picture.get_size()
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4) * each)
 	draw_circle(Vector2.ZERO, extent.x * 0.38, Color(0, 0, 0, 0.18))
@@ -123,7 +144,7 @@ func _draw_pixel(picture: Texture2D, lift: float, squash: float, eating: bool) -
 		tilt = _facing * 0.16
 		dip = absf(sin(_time * 11.0)) * 2.0
 	draw_set_transform(Vector2(0, dip - lift), tilt, Vector2(_facing, squash) * each)
-	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), 1.0 - extent.y))
+	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), (2.0 if _fine else 1.0) - extent.y))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -142,6 +163,4 @@ func _draw() -> void:
 		&"sleep":
 			squash = 0.82 + sin(_time * 1.5) * 0.03
 
-	var picture: Texture2D = _pixel_texture()
-	if picture:
-		_draw_pixel(picture, lift, squash, _animation == &"eat")
+	_draw_pixel(lift, squash, _animation == &"eat")

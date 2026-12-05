@@ -2,7 +2,8 @@
 
 Run from the project folder:  python3 tools/make_pixel_coats.py
 Reads art/animals/pixel/<species>.png (coat 0, as drawn) and writes
-<species>_1.png to <species>_4.png beside it. Only the fur colours listed for
+<species>_1.png to <species>_4.png beside it. With --fine it does the same
+in art/animals/pixel/fine, the close-up pictures. Only the fur colours listed for
 a species (and shades close to them) are changed; outlines, eyes, pink ears and cheeks, beaks, feet and
 cream bellies stay as drawn. Each fur colour keeps its place in the shading:
 it takes the new coat's hue, and its lightness and strength are moved by as
@@ -12,7 +13,10 @@ and run this again; to hand-paint one, just replace its PNG.
 import colorsys, sys
 from PIL import Image
 
-DIR = "art/animals/pixel/"
+FINE = "--fine" in sys.argv
+DIR = "art/animals/pixel/fine/" if FINE else "art/animals/pixel/"
+ARGS = [a for a in sys.argv[1:] if a != "--fine"]
+BIG = 3 if FINE else 6
 CREAM_SHADE = [(235, 184, 163), (217, 166, 155), (202, 150, 147), (181, 142, 140)]
 ORANGE = [(253, 161, 83), (253, 147, 73), (252, 182, 121), (251, 138, 67), (232, 135, 97)]
 ORANGE_SHADE = [(205, 91, 75), (221, 103, 76), (166, 79, 84), (186, 103, 95), (200, 114, 104)]
@@ -85,12 +89,12 @@ for species, (main, fur, coats) in COATS.items():
                     px[x, y] = recolour((r, g, b), main, coat) + (a,)
         made.save(DIR + "%s_%d.png" % (species, index))
 
-if len(sys.argv) > 1:  # a sheet to look at: every species down, its five coats across
+if ARGS:  # a sheet to look at: every species down, its five coats across
     sheet = Image.new("RGB", (5 * 430, len(COATS) * 370), (120, 170, 110))
     for row, species in enumerate(COATS):
         for index in range(5):
             name = species + (".png" if index == 0 else "_%d.png" % index)
             im = Image.open(DIR + name)
-            big = im.resize((im.width * 6, im.height * 6), Image.NEAREST)
+            big = im.resize((im.width * BIG, im.height * BIG), Image.NEAREST)
             sheet.paste(big, (index * 430 + 10, row * 370 + 5), big)
-    sheet.save(sys.argv[1])
+    sheet.save(ARGS[0])

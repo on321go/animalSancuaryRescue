@@ -21,7 +21,7 @@ what makes a pal happy for the day and how it shows, that a berry is never waste
 that happy is saved and gone the next morning with nothing else changed. `drive_undo.gd` checks undoing a wrong adoption: the result screen changes nothing until it is closed,
 the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `drive_pixels.gd` checks that the game is pixel art with no other look:
 no storybook sheet and no look to choose, the settings' three helper rows, the ground shader, the sheet and player pictures, all six species drawn from `art/animals/pixel`
-with five coats each, and (PHASE=2) that it is the same after a relaunch and that an older save that named a look still loads.
+with five coats each, a close-up picture for every coat and its use on the animal card but not in the world, and (PHASE=2) that it is the same after a relaunch and that an older save that named a look still loads.
 `look_shots.gd` is not a test: it saves a picture at home, in the woods, in the marsh and in town, by day and by night, to look at.
 No phase 2, so run with PHASE=1 only: `drive_card`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
 `map_picture.gd` saves a picture of the whole island's terrain to
@@ -54,6 +54,12 @@ All seven share one 96-colour palette. The kitten's drawn shadow is removed by a
 The first version shrank every picture below its grid (32 to 40 tall), which thinned the outlines and lost detail;
 the pictures are now 36 to 59 tall. The source pictures are not in the project: pass them as `name=file`.
 
+With `--fine` the script writes the close-up pictures in `art/animals/pixel/fine` (5 Dec 2026): the same drawings at twice the detail,
+two pixels for each one of the usual picture's, 70 to 118 tall. The drawings carry face detail finer than their own big pixels (beaks, mouths,
+cheeks, the shine in an eye). The owl and hedgehog are simply not halved; the others are read at half their grid. The game draws them
+only where one of the usual picture's pixels is four screen pixels or more (the animal card, Bath and Brush), at the same size; in the world
+there are too few screen pixels for them to show.
+
 ## make_pixel_world.py
 
 Makes the pictures for the pixel scene from the bought craftpix packs in `art_assets` and the blue-haired girl's
@@ -68,4 +74,4 @@ Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.
 
 Makes coats 2 to 5 of each pixel animal (`<species>_1.png` to `_4.png`) from the picture as drawn, by recolouring
 only its fur colours (a pixel is fur when the nearest known colour to it is a fur colour). Each coat is one colour in the script. Run it from the project folder after changing one;
-pass a file name to also save a sheet of every coat. The order matches each species' `coat_colors`.
+pass a file name to also save a sheet of every coat. The order matches each species' `coat_colors`. With `--fine` it makes the close-up coats in `art/animals/pixel/fine` the same way.
