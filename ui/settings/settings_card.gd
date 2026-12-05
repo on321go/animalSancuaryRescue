@@ -6,6 +6,8 @@ extends Control
 
 const PANEL_SIZE: Vector2 = Vector2(760, 470)
 const ROW_SIZE: Vector2 = Vector2(660, 92)
+const TEST_SIZE: Vector2 = Vector2(150, 64)
+const TEST_MUSHROOMS: int = 30
 const ROWS: Array[Array] = [
 	[&"", "The bush shakes", "Always on"],
 	[&"tracks", "Paw prints", "Faint tracks that hint at the way"],
@@ -44,6 +46,17 @@ func _ready() -> void:
 		row.draw.connect(_draw_row.bind(row, i))
 		row.pressed.connect(_toggle.bind(ROWS[i][0]))
 		_panel.add_child(row)
+	# For testing only, and only in a debug build (run from Godot or Xcode;
+	# never in a build sent to the App Store): mushrooms without the picking.
+	if OS.is_debug_build():
+		var gift: BaseButton = BaseButton.new()
+		gift.name = "TestMushrooms"
+		gift.focus_mode = Control.FOCUS_NONE
+		gift.size = TEST_SIZE
+		gift.position = Vector2(PANEL_SIZE.x - TEST_SIZE.x - 24, 22)
+		gift.draw.connect(_draw_test.bind(gift))
+		gift.pressed.connect(_give_test_mushrooms)
+		_panel.add_child(gift)
 	visible = false
 
 
@@ -59,6 +72,23 @@ func close() -> void:
 
 func _toggle(helper: StringName) -> void:
 	GameState.set_helper(helper, not GameState.helper_on(helper))
+
+
+## Testing only: put mushrooms straight into the supply shed, which has no
+## limit; the cottage is paid for from the bag and the shed together.
+func _give_test_mushrooms() -> void:
+	GameState.shed[&"mushroom"] = GameState.shed.get(&"mushroom", 0) + TEST_MUSHROOMS
+	Events.bag_changed.emit(true)
+
+
+func _draw_test(button: BaseButton) -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("f4e3c8") if not button.button_pressed else Color("e8cfa6")
+	style.set_corner_radius_all(18)
+	button.draw_style_box(style, Rect2(Vector2.ZERO, TEST_SIZE))
+	var font: Font = get_theme_default_font()
+	button.draw_string(font, Vector2(0, 28), "Test: +%d" % TEST_MUSHROOMS, HORIZONTAL_ALIGNMENT_CENTER, TEST_SIZE.x, 18, Color("5a4a42"))
+	button.draw_string(font, Vector2(0, 50), "mushrooms: %d" % GameState.mushrooms_owned(), HORIZONTAL_ALIGNMENT_CENTER, TEST_SIZE.x, 15, Color("8a7a6c"))
 
 
 func _process(delta: float) -> void:

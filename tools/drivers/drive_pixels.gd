@@ -154,8 +154,11 @@ func _run() -> void:
 	await wait(0.3)
 	var rows: Array[Control] = []
 	var others: int = 0
+	var test_button: Control = null
 	for c: Node in (settings.get(&"_panel") as Control).get_children():
-		if c is BaseButton and not (c is IconButton):
+		if c.name == &"TestMushrooms":
+			test_button = c
+		elif c is BaseButton and not (c is IconButton):
 			rows.append(c)
 		elif not (c is IconButton):
 			others += 1
@@ -165,6 +168,14 @@ func _run() -> void:
 		inside = inside and (settings.get(&"_panel") as Control).get_global_rect().encloses(b.get_global_rect())
 	check(rows.size() == 3 and others == 0 and inside and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has its three helper rows and nothing else, and fits the screen")
 	await shot("p2_settings")
+	# The testing button (debug builds only) gives thirty mushrooms a tap.
+	var had: int = state.call(&"mushrooms_owned")
+	check(test_button != null and (settings.get(&"_panel") as Control).get_global_rect().encloses(test_button.get_global_rect()), "in a debug build the settings card has a test button for mushrooms, inside the card")
+	if test_button:
+		await click(center(test_button))
+		await wait(0.3)
+	check(int(state.call(&"mushrooms_owned")) == had + 30, "a tap on it adds thirty mushrooms")
+	await shot("p2b_settings_tested")
 	await click(center(rows[1]))
 	await wait(0.3)
 	check(state.call(&"helper_on", &"tracks"), "a tap on the paw prints row still switches them on")
