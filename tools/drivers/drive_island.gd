@@ -101,7 +101,7 @@ func _run() -> void:
 		if script and script.get_global_name() == "Adopter":
 			adopters += 1
 			check(steps(HOME_CELL, island.call(&"world_to_cell", (child as Node2D).position) + Vector2i(0, 1)) > 0, "an adopter can be walked to from home")
-	check(adopters == 3, "all three adopters are in town: %d" % adopters)
+	check(adopters == 8, "all eight adopters are in town: %d" % adopters)
 
 	# The rivers. The main river cuts the western end off except at its
 	# two bridges and one thin stretch.

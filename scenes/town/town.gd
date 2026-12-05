@@ -6,12 +6,13 @@ extends Node2D
 ## out on the point. Adopted animals live in their family's yard. Cells are map cells.
 
 ## Top-left cell of each adopter's house, in the order of GameState.ADOPTER_IDS.
-@export var house_cells: Array[Vector2i] = [Vector2i(255, 77), Vector2i(261, 77), Vector2i(322, 62)]
+@export var house_cells: Array[Vector2i] = [
+	Vector2i(255, 77), Vector2i(261, 77), Vector2i(322, 62), Vector2i(267, 77), Vector2i(261, 93),
+	Vector2i(273, 85), Vector2i(273, 77), Vector2i(255, 85),
+]
 ## Lots with a house but nobody adopting yet: townsfolk to come.
 @export var empty_lots: Array[Vector2i] = [
-	Vector2i(267, 77), Vector2i(273, 77), Vector2i(279, 77),
-	Vector2i(255, 85), Vector2i(273, 85), Vector2i(279, 85),
-	Vector2i(261, 93), Vector2i(267, 93), Vector2i(273, 93), Vector2i(279, 93),
+	Vector2i(279, 77), Vector2i(279, 85), Vector2i(267, 93), Vector2i(273, 93), Vector2i(279, 93),
 ]
 ## The cottage for sale, one day the player's.
 @export var for_sale_lot: Vector2i = Vector2i(255, 93)
@@ -28,6 +29,8 @@ extends Node2D
 @export var shop_cell: Vector2i = Vector2i(263, 89)
 ## The built-up part, for hiding the wild-animal actions.
 @export var streets_rect: Rect2i = Island.TOWN_STREETS
+## The homes with a light in the window at night.
+const LIT_HOMES: Array[String] = ["baker", "gardener"]
 ## Which picture each lot's home is, by its top-left cell.
 const HOME_LOOK: Dictionary[Vector2i, StringName] = {
 	Vector2i(255, 77): &"cottage_4", Vector2i(261, 77): &"farmhouse_2", Vector2i(267, 77): &"cottage_2",
@@ -61,7 +64,10 @@ func setup(biome: Biome) -> void:
 			add_child(Glow.make(house + Vector2(house_size.x * Biome.CELL / 2.0, -63), 520.0, 1.2))
 		else:
 			_stand_home(house_cells[i], adopter)
-			add_child(Glow.make(house + Vector2(70, 190), 210.0))
+			# Only the first homes have a light, to keep the number of lights
+			# on the island down: too many at once and some stop showing.
+			if LIT_HOMES.has(ids[i]):
+				add_child(Glow.make(house + Vector2(70, 190), 210.0))
 	for lot: Vector2i in empty_lots:
 		_block_house(lot)
 		_stand_home(lot, null)
@@ -89,7 +95,7 @@ func contains(world_pos: Vector2) -> bool:
 	if Rect2(streets_rect.position * Biome.CELL, streets_rect.size * Biome.CELL).has_point(world_pos):
 		return true
 	# The lighthouse and its yard.
-	var lot: Rect2i = Rect2i(house_cells[house_cells.size() - 1], house_size + Vector2i(0, yard_rows + 1))
+	var lot: Rect2i = Rect2i(house_cells[GameState.ADOPTER_IDS.find("keeper")], house_size + Vector2i(0, yard_rows + 1))
 	return Rect2(lot.position * Biome.CELL, lot.size * Biome.CELL).has_point(world_pos)
 
 
@@ -194,18 +200,50 @@ func _draw_fence(house_cell: Vector2i) -> void:
 func _draw_emblem(canvas: Node2D, sign_at: Vector2, adopter: AdopterData) -> void:
 	canvas.draw_rect(Rect2(sign_at.x - 3, sign_at.y, 6, 44), Color("8a5a34"))
 	canvas.draw_circle(sign_at, 22.0, Color("fffaf0"))
-	if adopter.id == &"baker":
-		# A loaf of bread.
-		canvas.draw_set_transform(sign_at, 0.0, Vector2(1.0, 0.65))
-		canvas.draw_circle(Vector2.ZERO, 16.0, Color("d9963f"))
-		canvas.draw_set_transform(Vector2.ZERO)
-		for x: float in [-7.0, 0.0, 7.0]:
-			canvas.draw_line(sign_at + Vector2(x - 2, -5), sign_at + Vector2(x + 2, 5), Color("f6d79a"), 2.5, true)
-	else:
-		# A flower.
-		for p: int in 6:
-			canvas.draw_circle(sign_at + Vector2.RIGHT.rotated(TAU * p / 6.0) * 9.0, 6.5, Color("ff8fb0"))
-		canvas.draw_circle(sign_at, 6.0, Color("ffd23f"))
+	var ink: Color = Color("3a2e2a")
+	match adopter.id:
+		&"baker":
+			# A loaf of bread.
+			canvas.draw_set_transform(sign_at, 0.0, Vector2(1.0, 0.65))
+			canvas.draw_circle(Vector2.ZERO, 16.0, Color("d9963f"))
+			canvas.draw_set_transform(Vector2.ZERO)
+			for x: float in [-7.0, 0.0, 7.0]:
+				canvas.draw_line(sign_at + Vector2(x - 2, -5), sign_at + Vector2(x + 2, 5), Color("f6d79a"), 2.5, true)
+		&"librarian":
+			# An open book.
+			canvas.draw_rect(Rect2(sign_at + Vector2(-14, -9), Vector2(13, 18)), Color("5a8fd0"))
+			canvas.draw_rect(Rect2(sign_at + Vector2(1, -9), Vector2(13, 18)), Color("5a8fd0"))
+			canvas.draw_rect(Rect2(sign_at + Vector2(-11, -6), Vector2(9, 12)), Color.WHITE)
+			canvas.draw_rect(Rect2(sign_at + Vector2(2, -6), Vector2(9, 12)), Color.WHITE)
+		&"fisher":
+			# A fish.
+			canvas.draw_set_transform(sign_at + Vector2(-3, 0), 0.0, Vector2(1.0, 0.6))
+			canvas.draw_circle(Vector2.ZERO, 12.0, Color("5aa9d6"))
+			canvas.draw_set_transform(Vector2.ZERO)
+			canvas.draw_colored_polygon(PackedVector2Array([sign_at + Vector2(7, 0), sign_at + Vector2(16, -8), sign_at + Vector2(16, 8)]), Color("5aa9d6"))
+			canvas.draw_circle(sign_at + Vector2(-9, -2), 2.0, ink)
+		&"teacher":
+			# An apple.
+			canvas.draw_circle(sign_at + Vector2(-4, 2), 9.0, Color("e8574f"))
+			canvas.draw_circle(sign_at + Vector2(4, 2), 9.0, Color("e8574f"))
+			canvas.draw_line(sign_at + Vector2(0, -6), sign_at + Vector2(2, -13), Color("8a5a34"), 3.0, true)
+			canvas.draw_circle(sign_at + Vector2(7, -11), 4.0, Color("6fae4f"))
+		&"carpenter":
+			# A hammer.
+			canvas.draw_line(sign_at + Vector2(-8, 12), sign_at + Vector2(6, -6), Color("b9895a"), 5.0, true)
+			canvas.draw_set_transform(sign_at + Vector2(6, -7), -PI / 4.0)
+			canvas.draw_rect(Rect2(-11, -6, 22, 11), Color("7d8790"))
+			canvas.draw_set_transform(Vector2.ZERO)
+		&"mailcarrier":
+			# A letter.
+			canvas.draw_rect(Rect2(sign_at + Vector2(-14, -9), Vector2(28, 18)), Color("f4e3c1"))
+			canvas.draw_rect(Rect2(sign_at + Vector2(-14, -9), Vector2(28, 18)), Color("b9895a"), false, 2.0)
+			canvas.draw_polyline(PackedVector2Array([sign_at + Vector2(-14, -9), sign_at + Vector2(0, 2), sign_at + Vector2(14, -9)]), Color("b9895a"), 2.0, true)
+		_:
+			# A flower.
+			for p: int in 6:
+				canvas.draw_circle(sign_at + Vector2.RIGHT.rotated(TAU * p / 6.0) * 9.0, 6.5, Color("ff8fb0"))
+			canvas.draw_circle(sign_at, 6.0, Color("ffd23f"))
 
 
 ## A striped lighthouse.

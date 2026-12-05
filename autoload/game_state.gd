@@ -2,7 +2,9 @@ extends Node
 ## Everything that gets saved. See the Technical Plan, "Data model".
 
 ## Adopters in town, in house order. Their data lives in data/adopters/<id>.tres.
-const ADOPTER_IDS: Array[String] = ["baker", "gardener", "keeper"]
+const ADOPTER_IDS: Array[String] = [
+	"baker", "gardener", "keeper", "librarian", "fisher", "teacher", "carpenter", "mailcarrier",
+]
 
 ## The bag: how many slots it has, and how many of one thing fit in a slot.
 const BAG_SLOTS: int = 6

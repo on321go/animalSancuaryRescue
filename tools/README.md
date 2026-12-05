@@ -29,7 +29,7 @@ willows, light trees, toadstools and mossy rocks growing only there; 20 mushroom
 bare trees and giant marsh mushrooms growing only there, willows and mossy rocks there too, its bushes still there to hide in; and the cattail, reed and lily pad pictures in the sheet. No phase 2.
 `drive_shermanmills.gd` checks Sherman Mills as filled in: the windmill, the barn and the hay shed in their places, blocking their cells, with clear ground round them and a way to walk there;
 the fence on every cell round the meadow but the gate, the meadow open inside and reached only through the gate; saplings and young trees growing only there, beside grown trees and stumps. No phase 2.
-`drive_town.gd` checks Morgan Town as redrawn: fourteen lots with a building and the square filling a grid five by three, no house walkable, the street in front of every lot reachable,
+`drive_town.gd` checks Morgan Town as redrawn: eight townsfolk each at the gate of their own home and wishing, able between them to wish for all six kinds of animal; fourteen lots with a building and the square filling a grid five by three, no house walkable, the street in front of every lot reachable,
 the square cobbled with the well and notice board, the shop found by a tap on the hall or the board at its door and opening, and a picture for every home. No phase 2.
 `drive_view.gd` checks the whole-number view: the camera's zoom brings the window's stretch to the nearest whole number, so a world pixel is 1, 2 or 3 screen pixels.
 It checks whatever window size it is given: run it once as usual, and once at a phone's size with `-s "-screen 0 2556x1179x24"` and `--resolution 2556x1179`.

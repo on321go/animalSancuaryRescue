@@ -228,11 +228,18 @@ func _draw_panel() -> void:
 		_draw_result()
 		return
 	var columns: int = _adopter_ids.size()
-	for i: int in columns:
-		var cx: float = PANEL_SIZE.x * (i + 0.5) / columns
-		if columns == 1:
-			cx = PANEL_SIZE.x / 2.0
-		_draw_adopter(_adopter_ids[i], Vector2(cx, 196), 1.5 if columns > 1 else 1.8)
+	if columns > 4:
+		# The whole town: two rows, smaller, so everyone's wishes fit.
+		var across: int = ceili(columns / 2.0)
+		for i: int in columns:
+			# Clear of the back button in the corner.
+			_draw_adopter_small(_adopter_ids[i], Vector2(200.0 + (i % across) * (PANEL_SIZE.x - 360.0) / maxf(across - 1, 1.0), 104 + (i / across) * 176))
+	else:
+		for i: int in columns:
+			var cx: float = PANEL_SIZE.x * (i + 0.5) / columns
+			if columns == 1:
+				cx = PANEL_SIZE.x / 2.0
+			_draw_adopter(_adopter_ids[i], Vector2(cx, 196), 1.5 if columns > 1 else 1.8)
 	# A shelf under the adopters, then the animals.
 	_panel.draw_line(Vector2(40, 372), Vector2(PANEL_SIZE.x - 40, 372), Color("eadfc8"), 3.0, true)
 	if _animal_uids.is_empty():
@@ -254,6 +261,20 @@ func _draw_adopter(adopter_id: String, at: Vector2, scale_by: float) -> void:
 		var icon_at: Vector2 = at + Vector2((i - (wishes.size() - 1) / 2.0) * 92.0, 88)
 		TraitIcons.draw(_panel, wishes[i].axis, wishes[i].value, icon_at, 1.0)
 		_centred(font, TraitIcons.label(wishes[i].value), icon_at + Vector2(0, 52), 16, Color("8a7a6c"))
+
+
+## The same in less room: no words under the wishes.
+func _draw_adopter_small(adopter_id: String, at: Vector2) -> void:
+	var adopter: AdopterData = GameState.adopter_by_id(adopter_id)
+	Adopter.draw_person(_panel, at, 1.0, adopter, _time)
+	_centred(get_theme_default_font(), adopter.display_name, at + Vector2(0, 24), 17, Color("5a4a42"))
+	var request: Dictionary = GameState.requests.get(adopter_id, {})
+	if request.is_empty():
+		Emote.draw_heart(_panel, at + Vector2(0, 56), 22.0, Color("ff6f8f"))
+		return
+	var wishes: Array = request.wishes
+	for i: int in wishes.size():
+		TraitIcons.draw(_panel, wishes[i].axis, wishes[i].value, at + Vector2((i - (wishes.size() - 1) / 2.0) * 60.0, 60), 0.64)
 
 
 func _draw_tile(tile: BaseButton, uid: String) -> void:

@@ -1,5 +1,5 @@
 extends SceneTree
-## Morgan Town as redrawn: fifteen lots, five across and three down; a home
+## Morgan Town as redrawn, with its eight townsfolk: fifteen lots, five across and three down; a home
 ## standing on twelve of them, the cottage for sale, the shop's hall and the
 ## square with its well and notice board; every house's cells solid, every
 ## front gate reachable from the town sign's arrival; the shop opening from
@@ -73,6 +73,27 @@ func _run() -> void:
 	var homes: int = lots.size()
 	lots.append(town.get(&"for_sale_lot"))
 	lots.append(town.get(&"shop_lot"))
+	# Eight townsfolk: each has a home (on the grid, or the lighthouse), stands
+	# at its gate, and is wishing for something on the first morning.
+	var ids: Array = state.get(&"ADOPTER_IDS")
+	var houses: Array = town.get(&"house_cells")
+	var people: Dictionary = {}
+	for n: Node in (island.get(&"entities") as Node).get_children():
+		if named(n) == "Adopter":
+			people[String(n.get(&"data").id)] = n
+	var settled: bool = ids.size() == 8 and houses.size() == 8 and people.size() == 8
+	var wishing: int = 0
+	var wild: Dictionary = {}
+	for i: int in ids.size():
+		settled = settled and people.has(ids[i]) and island.call(&"world_to_cell", (people[ids[i]] as Node2D).position) == (houses[i] as Vector2i) + Vector2i(size.x / 2, size.y + (town.get(&"yard_rows") as int))
+		if (state.get(&"requests") as Dictionary).has(ids[i]):
+			wishing += 1
+		for wish: String in state.call(&"adopter_by_id", ids[i]).wish_pool:
+			if wish.begins_with("species:"):
+				wild[wish.trim_prefix("species:")] = true
+	check(settled, "eight townsfolk, each standing at the gate of their own home")
+	check(wishing == 8, "all eight are wishing for something on the first morning")
+	check(wild.size() == 6, "between them they can wish for all six kinds of animal (%s)" % ", ".join(wild.keys()))
 	check(homes == 12 and lots.size() == 14, "twelve homes, a cottage for sale and the shop: %d lots with a building" % lots.size())
 	# Every lot is on the grid, no two share a place, and with the square they fill it.
 	var places: Dictionary = {}
