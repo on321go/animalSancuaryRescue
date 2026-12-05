@@ -16,6 +16,12 @@ const STARTLE_CELLS: float = 2.3
 const BIRD_RETURN_SECONDS: float = 90.0
 ## Share of trees that have a bird in them.
 const BIRD_SHARE: float = 0.35
+## Ripples on the ponds: seconds between them (shortest, longest), the share
+## of them a fish jumps out of, and how many pond cells are tried to find one
+## near the player.
+const RIPPLE_WAIT: Vector2 = Vector2(0.8, 2.2)
+const FISH_SHARE: float = 0.65
+const RIPPLE_TRIES: int = 40
 const WING_COLOURS: Array[Color] = [
 	Color("ffb347"), Color("ff8fb0"), Color("9ad6ee"), Color("fff1a8"), Color("c9b6ff"),
 ]
@@ -70,7 +76,7 @@ func _process(delta: float) -> void:
 	_birds = _birds.filter(func(bird: Dictionary) -> bool: return bird.life > 0.0)
 	_next_ripple -= delta
 	if _next_ripple <= 0.0:
-		_next_ripple = _rng.randf_range(1.6, 4.5)
+		_next_ripple = _rng.randf_range(RIPPLE_WAIT.x, RIPPLE_WAIT.y)
 		_add_ripple(player_pos)
 	for ripple: Dictionary in _ripples:
 		ripple.age += delta
@@ -122,13 +128,13 @@ func _startle_birds(player_pos: Vector2) -> void:
 func _add_ripple(player_pos: Vector2) -> void:
 	if _pond_cells.is_empty():
 		return
-	for attempt: int in 8:
+	for attempt: int in RIPPLE_TRIES:
 		var cell: Vector2i = _pond_cells[_rng.randi_range(0, _pond_cells.size() - 1)]
 		var at: Vector2 = _island.cell_to_world(cell)
 		if at.distance_to(player_pos) < FAR_CELLS * Biome.CELL:
 			_ripples.append({
 				"at": at + Vector2(_rng.randf_range(-16, 16), _rng.randf_range(-16, 16)),
-				"age": 0.0, "jump": _rng.randf() < 0.4,
+				"age": 0.0, "jump": _rng.randf() < FISH_SHARE,
 			})
 			return
 
