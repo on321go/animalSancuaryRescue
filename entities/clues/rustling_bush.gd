@@ -114,11 +114,14 @@ func _draw() -> void:
 	if _peek >= 0.0 and species:
 		_draw_peek(sin(_peek * PI))
 	draw_set_transform(Vector2(shake, 0))
-	var green: Color = Color("479a52")
-	draw_circle(Vector2(-14, -18), 20.0, green.darkened(0.08))
-	draw_circle(Vector2(14, -18), 20.0, green.darkened(0.08))
-	draw_circle(Vector2(0, -32), 24.0, green)
-	draw_circle(Vector2(-6, -38), 5.0, green.lightened(0.18))
+	if PixelLook.on():
+		PixelLook.draw(self, &"bush_0", Vector2.ZERO)
+	else:
+		var green: Color = Color("479a52")
+		draw_circle(Vector2(-14, -18), 20.0, green.darkened(0.08))
+		draw_circle(Vector2(14, -18), 20.0, green.darkened(0.08))
+		draw_circle(Vector2(0, -32), 24.0, green)
+		draw_circle(Vector2(-6, -38), 5.0, green.lightened(0.18))
 	draw_set_transform(Vector2.ZERO)
 
 	if rustling and GameState.helper_on(&"rings"):

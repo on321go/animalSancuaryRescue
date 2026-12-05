@@ -207,6 +207,25 @@ var _ground_pieces: Dictionary[Vector2i, Array] = {}
 ## while their piece is near the screen, so the far ones cost nothing to draw.
 var _ground_things: Dictionary[Vector2i, Array] = {}
 var _ground_shown: Rect2i = Rect2i()
+## The pixel scene, a trial (4 Dec 2026): with the pixel look chosen the
+## ground is coloured by a shader in the bought packs' colours, and the small
+## things on it come from their pictures. Roads, bridges, fords and paving
+## keep their code-drawn colours.
+const PIXEL_GROUND: Shader = preload("res://shaders/pixel_ground.gdshader")
+const PIXEL_COLOURS: Dictionary[Terrain, Color] = {
+	Terrain.SEA: Color("5472bc"),
+	Terrain.SAND: Color("d2b268"),
+	Terrain.GRASS: Color("a0b35a"),
+	Terrain.MEADOW: Color("93aa56"),
+	Terrain.WATER: Color("5b84cc"),
+	Terrain.HOME: Color("a9bb64"),
+	Terrain.SHALLOWS: Color("6ea3df"),
+	Terrain.FOREST: Color("839f53"),
+	Terrain.MARSH: Color("90a347"),
+}
+const PIXEL_STRAIGHT: Array[Terrain] = [Terrain.ROAD, Terrain.BRIDGE, Terrain.PAVED, Terrain.FORD]
+const PIXEL_WET: Array[Terrain] = [Terrain.SEA, Terrain.WATER, Terrain.SHALLOWS]
+var _pixel_ground: ShaderMaterial
 ## True once tonight's animals have come out to hide.
 var _night_out: bool = false
 var _tree_spots: Array[Vector2] = []
@@ -265,7 +284,9 @@ func _on_land_bought() -> void:
 			if terrain_at(cell) == Terrain.GRASS:
 				_terrain[cell.y * size_cells.x + cell.x] = Terrain.HOME
 	_land_cache.erase("ground")
+	_land_cache.erase("kinds")
 	_ground_base.queue_redraw()
+	_dress_ground()
 	for pair: Array in _ground_pieces.values():
 		for piece: Node2D in pair:
 			piece.queue_redraw()
@@ -841,6 +862,53 @@ func _lay_ground() -> void:
 	for layer: int in 2:
 		_ground_layers.append(Node2D.new())
 		_ground.add_child(_ground_layers[layer])
+	Events.helpers_changed.connect(_dress_ground)
+	_dress_ground()
+
+
+## Each cell's kind of land, a pixel a cell, for the pixel look's shader.
+func _kinds_picture() -> Texture2D:
+	if not _land_cache.has("kinds"):
+		var picture: Image = Image.create(size_cells.x, size_cells.y, false, Image.FORMAT_R8)
+		for index: int in _terrain.size():
+			picture.set_pixel(index % size_cells.x, index / size_cells.x, Color(_terrain[index] / 255.0, 0, 0))
+		_land_cache["kinds"] = ImageTexture.create_from_image(picture)
+	return _land_cache.kinds
+
+
+## Give the ground the chosen look. The small things on it are made again,
+## since each look draws its own.
+func _dress_ground() -> void:
+	var pixels: bool = PixelLook.on()
+	if pixels and _pixel_ground == null:
+		_pixel_ground = ShaderMaterial.new()
+		_pixel_ground.shader = PIXEL_GROUND
+		var colours: PackedVector3Array = PackedVector3Array()
+		var straight: PackedFloat32Array = PackedFloat32Array()
+		var wet: PackedFloat32Array = PackedFloat32Array()
+		for kind: int in Terrain.size():
+			var colour: Color = PIXEL_COLOURS.get(kind, COLOURS[kind][0] if COLOURS.has(kind) else Color.BLACK)
+			colours.append(Vector3(colour.r, colour.g, colour.b))
+			straight.append(1.0 if PIXEL_STRAIGHT.has(kind) else 0.0)
+			wet.append(1.0 if PIXEL_WET.has(kind) else 0.0)
+		_pixel_ground.set_shader_parameter(&"colours", colours)
+		_pixel_ground.set_shader_parameter(&"straight", straight)
+		_pixel_ground.set_shader_parameter(&"wet", wet)
+		_pixel_ground.set_shader_parameter(&"cells", Vector2(size_cells))
+		_pixel_ground.set_shader_parameter(&"cell", float(CELL))
+	if pixels:
+		_pixel_ground.set_shader_parameter(&"kinds", _kinds_picture())
+	var dressed: bool = _ground_base.material != null
+	_ground_base.material = _pixel_ground if pixels else null
+	for layer: Node2D in _ground_layers:
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixels else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	if dressed != pixels:
+		for at: Vector2i in _ground_pieces.keys():
+			for piece: Node2D in _ground_pieces[at]:
+				piece.queue_free()
+		_ground_pieces.clear()
+		_ground_shown = Rect2i()
+		queue_redraw()
 
 
 ## Every cell's colour, a pixel a cell, in its chequered shades. Kept with
@@ -907,7 +975,7 @@ func _show_things(piece: Vector2i, showing: bool) -> void:
 
 func _draw() -> void:
 	# The open sea, out past the edge of the map.
-	draw_rect(Rect2(Vector2(-2000, -2000), Vector2(size_cells * CELL) + Vector2(4000, 4000)), Color("7cc4e8"))
+	draw_rect(Rect2(Vector2(-2000, -2000), Vector2(size_cells * CELL) + Vector2(4000, 4000)), PIXEL_COLOURS[Terrain.SEA] if PixelLook.on() else Color("7cc4e8"))
 
 
 func _draw_ground(canvas: Node2D, cells: Rect2i, lines: bool) -> void:
@@ -978,6 +1046,20 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: b
 				_dot(canvas, at + Vector2(8, 5), 2.5, Color("fff6dd"))
 		Terrain.MEADOW, Terrain.FOREST, Terrain.MARSH, Terrain.GRASS:
 			var zone: Zone = zone_at(cell) if kind != Terrain.GRASS else Zone.OPEN
+			if PixelLook.on() and not (kind != Terrain.GRASS and _beside(cell, [Terrain.WATER]) and roll < 0.55):
+				# The pixel scene (a trial): the same flowers, mushrooms and
+				# tufts in the same places, from the bought pictures.
+				if lines:
+					return
+				if zone == Zone.FLOWERS and roll < 0.7:
+					for i: int in 1 + int(roll * 4.0):
+						var flower: Vector2 = origin + Vector2(8.0 + _chance(cell, 10 + i) * 48.0, 8.0 + _chance(cell, 20 + i) * 48.0)
+						PixelLook.draw(canvas, PixelLook.pick("flower", 8, _chance(cell, 30 + i)), flower, 0.0)
+				elif kind == Terrain.FOREST and roll < 0.07:
+					PixelLook.draw(canvas, &"mushroom", at, 4.0)
+				elif roll > 0.62:
+					PixelLook.draw(canvas, PixelLook.pick("tuft", 3, _chance(cell, 5)), at, 0.0)
+				return
 			if kind != Terrain.GRASS and _beside(cell, [Terrain.WATER]) and roll < 0.55:
 				# Reeds on the bank: the stems are lines, the heads dots.
 				for i: int in 3:

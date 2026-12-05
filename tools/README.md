@@ -20,7 +20,7 @@ nothing given away while it hides, keeping their distance, no taps, and coming b
 what makes a pal happy for the day and how it shows, that a berry is never wasted, a treat on an outing, and (PHASE=2)
 that happy is saved and gone the next morning with nothing else changed. `drive_undo.gd` checks undoing a wrong adoption: the result screen changes nothing until it is closed,
 the undo button goes back to choosing, the tick or a tap elsewhere makes it real, and (PHASE=2) a result left showing never happened. `drive_pixels.gd` checks the look trial:
-the three looks in the settings (as it is, storybook, pixel), the storybook sheet shown only for its look, all six species drawn from `art/animals/pixel`
+the three looks in the settings (as it is, storybook, pixel), the storybook sheet shown only for its look, the pixel scene's ground shader, sheet and player pictures, all six species drawn from `art/animals/pixel`
 for the pixel look, back to code-drawn otherwise, and (PHASE=2) that the choice is saved and an older save's on/off switch becomes the right look.
 `look_shots.gd` is not a test: it saves a picture of every look at home, in the woods and in the marsh, by day and by night, to look at side by side.
 No phase 2, so run with PHASE=1 only: `drive_card`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
@@ -53,6 +53,16 @@ becomes outline. The owl and hedgehog were drawn twice as fine, with outlines tw
 All seven share one 96-colour palette. The kitten's drawn shadow is removed by a rule at the end.
 The first version shrank every picture below its grid (32 to 40 tall), which thinned the outlines and lost detail;
 the pictures are now 36 to 59 tall. The source pictures are not in the project: pass them as `name=file`.
+
+## make_pixel_world.py
+
+Makes the pictures for the pixel scene (the Pixel look) from the bought craftpix packs in `art_assets` and the blue-haired girl's
+four pictures in `art_assets/sources`: `art/world/pixel/things.png` (trees, bushes, rocks, a log, a stump, flowers, tufts and a
+mushroom in one sheet), `ui/look/pixel_things.gd` (where each piece sits in it) and `art/player/pixel/girl_*.png`.
+Only the pieces named at the top of the script are copied. The packs are drawn at half the size the game needs, so each piece is doubled:
+a pack pixel is two of the animals' pixels. The girl is shrunk like the animals (7.4 source pixels to one, outlines kept), the walking
+picture's shadow and the patch between her legs are removed by rule, and all four are brought to 90 tall.
+Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.
 
 ## make_pixel_coats.py
 

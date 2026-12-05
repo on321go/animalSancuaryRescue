@@ -1,0 +1,129 @@
+"""Makes the pictures for the pixel scene trial (4 Dec 2026) from the bought craftpix packs
+and the blue-haired girl's four pictures, and writes where each piece sits in the sheet.
+
+    python3 tools/make_pixel_world.py art_assets
+
+Run from the project folder. Only the pieces named here are copied out of art_assets:
+  art/world/pixel/things.png      trees, bushes, rocks, a log, a stump and small ground things, in one sheet
+  ui/look/pixel_things.gd         the sheet's regions (class PixelThings), written by this script
+  art/player/pixel/girl_*.png     the player: right (standing), step (mid-step), front, back
+
+The packs are drawn at half the size the game needs (a tree is about 62 by 79), so every
+piece is doubled: one pack pixel is two of the animals' pixels. The girl is shrunk to the
+animals' pixel size the way the animals were cleaned, with her outlines kept.
+"""
+import glob, os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+sys.path.insert(0, os.path.dirname(__file__))
+import clean_pixel_animals as cleaner
+
+SCALE = 2
+# name in the game: (pack folder pattern, file). The first folder that matches is used.
+TREES = "*top-down-trees*/PNG/Assets_separately/Trees_texture_shadow/"
+BUSHES = "*top-down-bushes*/PNG/Assets_texture_shadow/"
+GRASS = "*grassland*/PNG/Objects_separated/"
+ROCKY = "*rocky-area*/PNG/Objects_separately/"
+THINGS = {
+    "tree_0": TREES + "Tree1", "tree_1": TREES + "Moss_tree1", "tree_2": TREES + "Tree2",
+    "pine_0": TREES + "Christmas_tree1", "pine_1": TREES + "Christmas_tree2",
+    "bush_0": GRASS + "Bush5", "bush_1": BUSHES + "Bush_simple2_1", "bush_2": BUSHES + "Bush_simple1_1",
+    "flower_bush_0": GRASS + "Bush1", "flower_bush_1": GRASS + "Bush6",
+    "flower_bush_2": GRASS + "Bush3", "flower_bush_3": GRASS + "Bush14",
+    "berry_bush": GRASS + "Bush2",
+    "rock_0": GRASS + "Stone3_grass_shadow", "rock_1": GRASS + "Stone4_grass_shadow",
+    "log": TREES + "Broken_tree4", "stump": TREES + "Broken_tree2",
+    "tuft_0": GRASS + "grass_element1", "tuft_1": GRASS + "grass_element2", "tuft_2": GRASS + "grass_element3",
+    "mushroom": ROCKY + "Orange_mushrooms1_grass_shadow",
+}
+for i, n in enumerate([1, 2, 4, 5, 7, 8, 9, 10]):
+    THINGS["flower_%d" % i] = GRASS + "Flower%d" % n
+# Drawn large in its pack: kept at its own size, so it is a small thing on the ground.
+UNSCALED = {"mushroom"}
+GIRL = {"right": "stand_right", "step": "walk_left", "front": "front", "back": "back"}
+GIRL_SIZE = 7.4      # source pixels to one picture pixel
+GIRL_HEIGHT = 90     # every pose is brought to this height
+
+
+def find(root, pattern):
+    hits = glob.glob(os.path.join(root, pattern + ".png"))
+    if not hits:
+        sys.exit("not found: " + pattern)
+    return hits[0]
+
+
+def things(root, out):
+    pieces = {}
+    for name, pattern in THINGS.items():
+        im = Image.open(find(root, pattern)).convert("RGBA")
+        im = im.crop(im.getbbox())
+        times = 1 if name in UNSCALED else SCALE
+        pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
+    # Shelves, tallest first, with a clear pixel round each piece.
+    order = sorted(pieces, key=lambda n: -pieces[n].height)
+    width, x, y, shelf, regions = 512, 1, 1, 0, {}
+    for name in order:
+        im = pieces[name]
+        if x + im.width + 1 > width:
+            x, y, shelf = 1, y + shelf + 2, 0
+        regions[name] = (x, y, im.width, im.height)
+        x += im.width + 2
+        shelf = max(shelf, im.height)
+    sheet = Image.new("RGBA", (width, y + shelf + 1), (0, 0, 0, 0))
+    for name, (px, py, _, _) in regions.items():
+        sheet.paste(pieces[name], (px, py))
+    os.makedirs(out, exist_ok=True)
+    sheet.save(os.path.join(out, "things.png"))
+    lines = [
+        "class_name PixelThings",
+        "extends RefCounted",
+        "## Where each piece sits in art/world/pixel/things.png. Written by",
+        "## tools/make_pixel_world.py: change that, not this.",
+        "",
+        "const SHEET: String = \"res://art/world/pixel/things.png\"",
+        "const REGIONS: Dictionary[StringName, Rect2] = {",
+    ]
+    for name in sorted(regions):
+        lines.append("\t&\"%s\": Rect2(%d, %d, %d, %d)," % ((name,) + regions[name]))
+    lines.append("}")
+    with open("ui/look/pixel_things.gd", "w") as f:
+        f.write("\n".join(lines) + "\n")
+    return sheet
+
+
+def girl(root, out):
+    cleaner.OUTLINE = 0.30
+    os.makedirs(out, exist_ok=True)
+    made = {}
+    for name, source in GIRL.items():
+        rgb, al = cleaner.clean(os.path.join(root, "sources", "girl_blue_%s.png" % source), GIRL_SIZE)[:2]
+        rgb = rgb.astype(int)
+        if name == "step":
+            # The walking picture has a drawn shadow under her and a patch of the
+            # background caught between her legs: both pale, both low down.
+            low = np.zeros(al.shape, bool)
+            low[int(al.shape[0] * 0.6):] = True
+            pale = (rgb.min(2) > 150) & (rgb.max(2) - rgb.min(2) < 45) & low & (al > 0)
+            lab, count = ndimage.label(pale)
+            for i in range(1, count + 1):
+                rows = np.where(lab == i)[0]
+                if (lab == i).sum() > 40 or (rows.min() >= al.shape[0] - 14 and (lab == i).sum() > 2):
+                    al[lab == i] = 0
+        im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
+        im = im.crop(im.getbbox())
+        if name == "step":
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)   # every side view faces right
+        if im.height != GIRL_HEIGHT:
+            im = im.resize((round(im.width * GIRL_HEIGHT / im.height), GIRL_HEIGHT), Image.NEAREST)
+        im.save(os.path.join(out, "girl_%s.png" % name))
+        made[name] = im
+    return made
+
+
+if __name__ == "__main__":
+    root = sys.argv[1] if len(sys.argv) > 1 else "art_assets"
+    sheet = things(root, "art/world/pixel")
+    made = girl(root, "art/player/pixel")
+    print("things.png", sheet.size, " girl:", {n: im.size for n, im in made.items()})

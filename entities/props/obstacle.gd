@@ -23,6 +23,7 @@ var _shake: float = 0.0
 
 func _ready() -> void:
 	set_process(false)
+	Events.helpers_changed.connect(queue_redraw)
 
 
 func _process(delta: float) -> void:
@@ -39,12 +40,40 @@ func shake_offset() -> float:
 	return _shake
 
 
+## The pixel look's piece for this kind, from the sheet of bought pictures.
+func _pixel_piece() -> StringName:
+	match kind:
+		Kind.BUSH:
+			return PixelLook.pick("bush", 3, variation)
+		Kind.FLOWER_BUSH:
+			return PixelLook.pick("flower_bush", 4, variation)
+		Kind.ROCK:
+			return PixelLook.pick("rock", 2, variation)
+		Kind.TREE:
+			return PixelLook.pick("tree", 3, variation)
+		Kind.PINE:
+			return PixelLook.pick("pine", 2, variation)
+		Kind.LOG:
+			return &"log"
+	return &"stump"
+
+
 func _draw() -> void:
-	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, 28.0, Color(0, 0, 0, 0.15))
 	var phase: float = fmod(_time, 2.2)
 	var shaking: bool = rustling and phase < 0.8
 	_shake = sin(_time * 30.0) * 3.0 if shaking else 0.0
+	if PixelLook.on():
+		# The pixel scene (a trial): the picture, shaken the same way.
+		PixelLook.draw(self, _pixel_piece(), Vector2(_shake, 0))
+		if shaking and GameState.helper_on(&"rings"):
+			var ring: float = phase / 0.8
+			for i: int in 2:
+				var ring_t: float = clampf(ring - i * 0.25, 0.0, 1.0)
+				if ring_t > 0.0:
+					draw_arc(Vector2(0, -26), 34.0 + ring_t * 40.0, 0.0, TAU, 40, Color(1, 1, 1, (1.0 - ring_t) * 0.8), 3.0, true)
+		return
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, 28.0, Color(0, 0, 0, 0.15))
 	draw_set_transform(Vector2(sin(_time * 30.0) * 3.0 if shaking else 0.0, 0))
 	if shaking and GameState.helper_on(&"rings"):
 		var t: float = phase / 0.8

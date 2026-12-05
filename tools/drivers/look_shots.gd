@@ -29,7 +29,7 @@ func _run() -> void:
 			player.position = places[place]
 			player.get("camera").call(&"reset_smoothing")
 			await wait(1.2)
-			for look: StringName in state.get(&"LOOKS"):
+			for look: StringName in ([&"pixel"] if OS.get_environment("ONLY") == "pixel" else state.get(&"LOOKS")):
 				state.call(&"set_look", look)
 				await wait(0.3)
 				await shot("%s_%s_%s" % [place, time, look])

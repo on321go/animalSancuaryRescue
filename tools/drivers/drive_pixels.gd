@@ -180,6 +180,27 @@ func _run() -> void:
 	check(state.get(&"look") == &"pixel" and not sheet.visible and not state.call(&"helper_on", &"tracks") and not state.call(&"helper_on", &"rings"), "a tap on Pixel chooses the pixel look, lifts the sheet, and changes nothing else")
 	settings.call(&"close")
 	await wait(0.6)
+	# The pixel scene: the ground, the things standing on it and the player.
+	var ground: CanvasItem = island.get(&"_ground_base")
+	var pieces: Dictionary = (load("res://ui/look/pixel_things.gd") as Script).get_script_constant_map().REGIONS
+	var sheet_size: Vector2 = (load("res://art/world/pixel/things.png") as Texture2D).get_size()
+	var fits: bool = true
+	for piece: StringName in pieces:
+		fits = fits and Rect2(Vector2.ZERO, sheet_size).encloses(pieces[piece])
+	var named: bool = true
+	for kind: int in 7:
+		for step: int in 5:
+			var thing: Node2D = (load("res://entities/props/obstacle.tscn") as PackedScene).instantiate()
+			thing.set(&"kind", kind)
+			thing.set(&"variation", step / 4.0)
+			named = named and pieces.has(thing.call(&"_pixel_piece"))
+			thing.free()
+	check(ground.material != null and fits and named, "with the pixel look the ground has its shader, and every tree, bush and rock has a picture in the sheet")
+	var girl: bool = true
+	for pose: String in ["right", "step", "front", "back"]:
+		var picture: Texture2D = load("res://art/player/pixel/girl_%s.png" % pose)
+		girl = girl and picture != null and picture.get_height() == 90
+	check(girl, "and the player's four pictures are there, all one height")
 	var now: Array[int] = visuals_with_paint()
 	check(now[0] == 6 and now[1] == 0, "all six animals at home are now drawn as pixels (%d)" % now[0])
 	await shot("p3_on")
@@ -241,7 +262,7 @@ func _run() -> void:
 	# And off again.
 	state.call(&"set_look", &"current")
 	await wait(0.5)
-	check(visuals_with_paint()[0] == 0, "back to the look as it is, every animal is code-drawn again")
+	check(visuals_with_paint()[0] == 0 and (island.get(&"_ground_base") as CanvasItem).material == null, "back to the look as it is, every animal is code-drawn again and the ground has no shader")
 	state.call(&"set_look", &"pixel")
 	await wait(0.5)
 	main.call(&"save_game")
