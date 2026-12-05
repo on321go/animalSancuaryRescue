@@ -369,7 +369,9 @@ func _on_world_input(event: InputEvent) -> void:
 		if not _dragged and motion.position.distance_to(_press) > DRAG_SLOP:
 			_dragged = true
 		if _dragged:
-			_slide(-motion.relative)
+			# A drag is in screen steps; the view moves in the world's.
+			var dragger: Player = _player()
+			_slide(-motion.relative / (dragger.camera.zoom if dragger else Vector2.ONE))
 
 
 ## A tap on the world: pick up what is built there, or build or move to it.

@@ -23,6 +23,8 @@ the undo button goes back to choosing, the tick or a tap elsewhere makes it real
 no storybook sheet and no look to choose, the settings' three helper rows, the ground shader, the sheet and player pictures, all six species drawn from `art/animals/pixel`
 with five coats each, a close-up picture for every coat and its use on the animal card but not in the world, and (PHASE=2) that it is the same after a relaunch and that an older save that named a look still loads.
 `look_shots.gd` is not a test: it saves a picture at home, in the woods, in the marsh and in town, by day and by night, to look at.
+`drive_view.gd` checks the whole-number view: the camera's zoom brings the window's stretch to the nearest whole number, so a world pixel is 1, 2 or 3 screen pixels.
+It checks whatever window size it is given: run it once as usual, and once at a phone's size with `-s "-screen 0 2556x1179x24"` and `--resolution 2556x1179`.
 No phase 2, so run with PHASE=1 only: `drive_card`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
 `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.

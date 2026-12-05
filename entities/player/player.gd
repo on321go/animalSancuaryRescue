@@ -44,6 +44,23 @@ var _face_x: float = 1.0
 
 func _ready() -> void:
 	add_to_group(&"player")
+	get_viewport().size_changed.connect(_fit_view)
+	_fit_view()
+
+
+## The game is pixel art, so the world is shown at a whole number of screen
+## pixels to each of its own: 1, 2 or 3, whichever is nearest to what the
+## screen's size asks for. The window's stretch gives the HUD its size and is
+## rarely a whole number (about 1.6 on a phone), so the camera's zoom makes up
+## the difference. A little more or less of the world shows than at 1280x720.
+func _fit_view() -> void:
+	var stretch: float = maxf(0.01, get_viewport().get_stretch_transform().get_scale().y)
+	camera.zoom = Vector2.ONE * view_zoom(stretch)
+
+
+## The zoom that brings a stretch to the nearest whole number, never under 1.
+static func view_zoom(stretch: float) -> float:
+	return maxf(1.0, roundf(stretch)) / stretch
 
 
 func setup(biome: Biome) -> void:
