@@ -1,7 +1,13 @@
 class_name BuildIcons
 extends RefCounted
 ## Pictures of things that can be built. Shared by the piece standing in the
-## sanctuary and its button in the build tray. Placeholder art.
+## sanctuary and its button in the build tray. The fence, the pens, the
+## path, the pond and the carts are pixel pictures; the lantern and the beds
+## are still drawn here, until they have pictures of their own.
+
+const CART_PICTURES: String = "res://art/wagon/pixel/%s.png"
+## The cart pictures, kept: one let go before the frame is drawn shows blank.
+static var _carts: Dictionary[StringName, Texture2D] = {}
 
 
 ## Draw a buildable. For one that stands up, `base` is its foot on the
@@ -9,12 +15,8 @@ extends RefCounted
 static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s: float = 1.0) -> void:
 	match buildable_id:
 		&"fence":
-			# Two posts and two rails, a cell wide so a row joins up.
-			var wood: Color = Color("b9895a")
-			for x: float in [-32.0, 32.0]:
-				canvas.draw_rect(Rect2(base + Vector2(x - 5, -40) * s, Vector2(10, 40) * s), wood.darkened(0.15))
-			for y: float in [-32.0, -16.0]:
-				canvas.draw_rect(Rect2(base + Vector2(-32, y) * s, Vector2(64, 7) * s), wood)
+			# A length of rail fence, a cell wide so a row joins up.
+			_piece(canvas, &"fence_h", base, s)
 		&"lantern":
 			# A post with a glowing lamp on top.
 			canvas.draw_rect(Rect2(base + Vector2(-4, -44) * s, Vector2(8, 44) * s), Color("6b5a4e"))
@@ -38,29 +40,41 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			var half: Vector2 = (Vector2(30, 17) if buildable_id == &"pen_big" else Vector2(20, 15)) * s
 			draw_pen(canvas, Rect2(base + Vector2(0, 6) * s - half, half * 2.0), 0.4 * s)
 		&"duck_pond":
-			# A round pond with a stone rim and a lily pad.
-			canvas.draw_colored_polygon(_oval(base, Vector2(38, 27) * s), Color("b7bec3"))
-			canvas.draw_colored_polygon(_oval(base, Vector2(32, 22) * s), Color("5fb0e0"))
-			canvas.draw_colored_polygon(_oval(base + Vector2(-6, -5) * s, Vector2(18, 8) * s), Color("8ccbee"))
-			canvas.draw_colored_polygon(_oval(base + Vector2(14, 8) * s, Vector2(8, 5) * s), Color("66b35c"))
+			# A small round pond with a lily pad.
+			_piece(canvas, &"pond", base + Vector2(0, 26) * s, s)
+			_piece(canvas, &"lily_1", base + Vector2(12, 16) * s, s)
 		&"cart_small", &"cart_big":
-			# A wooden box on two wheels with a bar to hitch it; the big one
-			# is longer.
-			var half: float = (34.0 if buildable_id == &"cart_big" else 24.0) * s
-			var c: Vector2 = base + Vector2(-4, 2) * s
-			canvas.draw_line(c + Vector2(half, 2 * s), c + Vector2(half + 12 * s, 2 * s), Color("47606a"), 4.0 * s)
-			canvas.draw_rect(Rect2(c + Vector2(-half, -12 * s), Vector2(half * 2.0, 20 * s)), Color("b9895a"))
-			canvas.draw_rect(Rect2(c + Vector2(-half, -12 * s), Vector2(half * 2.0, 5 * s)), Color("d3a676"))
-			for x: float in [-half + 11 * s, half - 11 * s]:
-				canvas.draw_circle(c + Vector2(x, 12 * s), 9.0 * s, Color("3d3a3a"))
-				canvas.draw_circle(c + Vector2(x, 12 * s), 4.0 * s, Color("d5d0c8"))
+			# The cart as it looks behind the wagon, small enough for a cell.
+			if not _carts.has(buildable_id):
+				_carts[buildable_id] = load(CART_PICTURES % buildable_id)
+			var picture: Texture2D = _carts[buildable_id]
+			var extent: Vector2 = picture.get_size() * 0.42 * s
+			canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			canvas.draw_texture_rect(picture, Rect2(base + Vector2(-extent.x / 2.0, 14.0 * s - extent.y / 2.0 - 8.0 * s), extent), false)
 		&"path":
-			# Flat stepping stones.
-			var grey: Color = Color("b7bec3")
-			for stone: Vector3 in [Vector3(-13, -12, 14), Vector3(14, -9, 12), Vector3(-9, 13, 12), Vector3(15, 14, 13)]:
-				var at: Vector2 = base + Vector2(stone.x, stone.y) * s
-				canvas.draw_circle(at + Vector2(0, 2) * s, stone.z * s, grey.darkened(0.14))
-				canvas.draw_circle(at, (stone.z - 1.0) * s, grey)
+			# A cell of flat stones.
+			_piece(canvas, &"path", base + Vector2(0, 32) * s, s)
+
+
+## A piece from the sheet with the middle of its foot on `foot`, at a scale.
+static func _piece(canvas: CanvasItem, piece: StringName, foot: Vector2, s: float = 1.0, tint: Color = Color.WHITE) -> void:
+	var region: Rect2 = PixelThings.REGIONS[piece]
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canvas.draw_texture_rect_region(PixelLook.sheet(), Rect2(foot + Vector2(-region.size.x / 2.0, -region.size.y) * s, region.size * s), region, tint)
+
+
+## A run of rail fence from `from_x` to `to_x`, its rails level with `y`: as
+## many whole lengths as fit, and part of one to finish.
+static func _rail(canvas: CanvasItem, from_x: float, to_x: float, y: float, s: float, tint: Color) -> void:
+	var region: Rect2 = PixelThings.REGIONS[&"fence_h"]
+	var x: float = from_x
+	while x < to_x - 0.5:
+		var part: float = minf(region.size.x * s, to_x - x)
+		canvas.draw_texture_rect_region(
+			PixelLook.sheet(), Rect2(x, y - region.size.y * s * 0.75, part, region.size.y * s),
+			Rect2(region.position, Vector2(part / s, region.size.y)), tint
+		)
+		x += region.size.x * s
 
 
 ## A pen: a sandy floor inside a post-and-rail fence, with a gap in the
@@ -68,23 +82,23 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 ## colours, for the see-through pen shown before one is built.
 static func draw_pen(canvas: CanvasItem, pen: Rect2, s: float = 1.0, tint: Color = Color.WHITE) -> void:
 	canvas.draw_rect(pen, Color("e7d9a8") * tint)
-	var post: Color = Color("9a6b3f") * tint
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var gate_x: float = pen.position.x + pen.size.x / 2.0
 	var gap: float = minf(48.0 * s, pen.size.x * 0.22)
-	var x: float = pen.position.x
-	while x <= pen.end.x + 0.5:
-		canvas.draw_rect(Rect2(x - 4 * s, pen.position.y - 10 * s, 8 * s, 20 * s), post)
-		if absf(x - gate_x) > gap:
-			canvas.draw_rect(Rect2(x - 4 * s, pen.end.y - 10 * s, 8 * s, 20 * s), post)
-		x += 32.0 * s
+	# The far rail, the two sides, then the near rail either side of the way in.
+	_rail(canvas, pen.position.x, pen.end.x, pen.position.y, s, tint)
+	var side: Rect2 = PixelThings.REGIONS[&"fence_v"]
 	var y: float = pen.position.y
-	while y <= pen.end.y + 0.5:
-		canvas.draw_rect(Rect2(pen.position.x - 4 * s, y - 10 * s, 8 * s, 20 * s), post)
-		canvas.draw_rect(Rect2(pen.end.x - 4 * s, y - 10 * s, 8 * s, 20 * s), post)
-		y += 32.0 * s
-	canvas.draw_rect(Rect2(pen.position.x, pen.position.y - 3 * s, pen.size.x, 5 * s), post)
-	canvas.draw_rect(Rect2(pen.position.x, pen.end.y - 3 * s, pen.size.x / 2.0 - gap, 5 * s), post)
-	canvas.draw_rect(Rect2(gate_x + gap, pen.end.y - 3 * s, pen.size.x / 2.0 - gap, 5 * s), post)
+	while y < pen.end.y - 0.5:
+		var tall: float = minf(side.size.y * s, pen.end.y - y + 8.0 * s)
+		for x: float in [pen.position.x, pen.end.x]:
+			canvas.draw_texture_rect_region(
+				PixelLook.sheet(), Rect2(x - side.size.x * s / 2.0, y - 8.0 * s, side.size.x * s, tall),
+				Rect2(side.position, Vector2(side.size.x, tall / s)), tint
+			)
+		y += 64.0 * s
+	_rail(canvas, pen.position.x, gate_x - gap, pen.end.y, s, tint)
+	_rail(canvas, gate_x + gap, pen.end.x, pen.end.y, s, tint)
 
 
 static func _oval(c: Vector2, radius: Vector2) -> PackedVector2Array:
@@ -98,7 +112,7 @@ static func _oval(c: Vector2, radius: Vector2) -> PackedVector2Array:
 static func lift(buildable_id: StringName) -> float:
 	match buildable_id:
 		&"fence":
-			return 20.0
+			return 12.0
 		&"lantern":
 			return 36.0
 	return 0.0

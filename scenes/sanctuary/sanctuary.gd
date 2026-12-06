@@ -10,6 +10,8 @@ extends Node2D
 	Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8), Vector2i(9, 8),
 ]
 @export var cottage_rect: Rect2i = Rect2i(12, 1, 4, 3)
+## How far right of the cottage's middle its door is, in its picture.
+const DOOR_SHIFT: float = 63.0
 @export var meadow_sign_cell: Vector2i = Vector2i(1, 7)
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
 @export var board_cell: Vector2i = Vector2i(10, 4)
@@ -63,13 +65,17 @@ func setup(biome: Biome, at: Vector2i) -> void:
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
 			biome.grid.set_point_solid(origin + Vector2i(x, y), true)
 	# The way to bed: the cottage door.
+	# The cottage's picture stands among everyone, so its roof is in front
+	# of whoever walks behind it. Its door is right of the middle.
+	var foot: Vector2 = position + Vector2((cottage_rect.position.x + cottage_rect.size.x / 2.0) * Biome.CELL, cottage_rect.end.y * Biome.CELL)
+	var home: Node2D = Node2D.new()
+	home.position = foot
+	home.draw.connect(func() -> void: PixelLook.draw(home, &"cottage_0", Vector2.ZERO, 0.0))
+	biome.entities.add_child(home)
 	var door: BedDoor = BedDoor.new()
-	door.position = position + Vector2(
-		(cottage_rect.position.x + cottage_rect.size.x / 2.0) * Biome.CELL,
-		cottage_rect.end.y * Biome.CELL + 6.0
-	)
+	door.position = foot + Vector2(DOOR_SHIFT, 6.0)
 	biome.entities.add_child(door)
-	var door_cell: Vector2i = Vector2i(cottage_rect.position.x + cottage_rect.size.x / 2, cottage_rect.end.y)
+	var door_cell: Vector2i = Vector2i(cottage_rect.position.x + cottage_rect.size.x / 2 + 1, cottage_rect.end.y)
 	for dx: int in [-1, 0]:
 		_reserved[door_cell + Vector2i(dx, 0)] = true
 	_keys.append(door_cell)
@@ -703,8 +709,6 @@ func _stand(prop: Node2D, cell: Vector2i) -> void:
 func _draw_hedge() -> void:
 	var island: Island = _biome as Island
 	var bounds: Rect2i = GameState.land_bounds()
-	var dark: Color = Color("4f9a4a")
-	var light: Color = Color("66b35c")
 	for y: int in range(bounds.position.y, bounds.end.y):
 		for x: int in range(bounds.position.x, bounds.end.x):
 			var cell: Vector2i = Vector2i(x, y)
@@ -716,10 +720,9 @@ func _draw_hedge() -> void:
 				# The middle of this edge of the cell, and which way it runs.
 				var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5) + Vector2(side) * 0.5) * Biome.CELL
 				var along: Vector2 = Vector2(absi(side.y), absi(side.x))
-				var half: Vector2 = along * 32.0 + Vector2(absi(side.x), absi(side.y)) * 7.0
-				draw_rect(Rect2(mid - half, half * 2.0), dark)
-				for step: float in [-21.0, 0.0, 21.0]:
-					draw_circle(mid + along * step, 9.0, light)
+				# Two round bushes to a cell, side by side.
+				for step: float in [-16.0, 16.0]:
+					PixelLook.draw(self, &"hedge", mid + along * step + Vector2(0, 14), 0.0)
 
 
 ## The pal space: a rug with a cushion for each pal, and a little flag.
@@ -747,21 +750,5 @@ func _draw_pal_space() -> void:
 
 
 func _draw() -> void:
-	var cell_size: float = Biome.CELL
 	_draw_hedge()
 	_draw_pal_space()
-	# The player's cottage.
-	var house: Rect2 = Rect2(cottage_rect.position * cell_size, cottage_rect.size * cell_size)
-	draw_rect(Rect2(house.position + Vector2(8, 70), house.size - Vector2(16, 78)), Color("f3d9a4"))
-	draw_colored_polygon(
-		PackedVector2Array(
-			[
-				house.position + Vector2(-8, 76),
-				house.position + Vector2(house.size.x / 2.0, 0),
-				house.position + Vector2(house.size.x + 8, 76),
-			]
-		),
-		Color("e8674f")
-	)
-	draw_rect(Rect2(house.position + Vector2(house.size.x / 2.0 - 18, house.size.y - 62), Vector2(36, 54)), Color("8a5a34"))
-	draw_rect(Rect2(house.position + Vector2(34, 96), Vector2(40, 34)), Color("bfe3f0"))

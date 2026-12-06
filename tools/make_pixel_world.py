@@ -214,6 +214,13 @@ THINGS["cafe_table"] = (TAVERN2 + "Exterior", (194, 72, 240, 98))
 THINGS["street_barrel"] = (TAVERN2 + "Exterior", (327, 387, 344, 410))
 THINGS["carrot_crate"] = (LODGE2 + "Exterior_objects", (102, 465, 120, 488))
 THINGS["park_bench"] = (TAVERN2 + "Interior_1st_floor", (278, 117, 330, 141))
+# The sanctuary's things (6 Dec 2026): the supply shed is the farm pack's raised hut, the
+# stone path its blue-grey stones (one cell of them), and the hedge round the land a small
+# round bush from the home pack, set in a row. The pens and the fence use fence_h and
+# fence_v, above; the house is cottage_0. The duck pond is made in pond(), below.
+THINGS["shed"] = (FARM_PNG + "Houses", (229, 16, 265, 76))
+THINGS["path"] = (FARM_PNG + "ground_grass_bricks", (48, 272, 80, 304))
+THINGS["hedge"] = (OUT2, (224, 225, 240, 239))
 # Homes whose windows show a light at night: a second picture, <name>_lit, of the panes only.
 # The farmhouse is blue all over, so its panes are given as boxes in the piece's own pixels.
 LIT = {
@@ -263,6 +270,27 @@ GIRL_SIZE = 7.4      # source pixels to one picture pixel
 GIRL_HEIGHT = 90     # every pose is brought to this height
 
 
+def pond(root):
+    """The duck pond: the farm pack has the near bank of a pond, wider than a cell. Its two
+    ends are set side by side and the same again upside down above them, which makes a
+    small round pond."""
+    im = Image.open(find(root, FARM_PNG + "ground_grass_bricks")).convert("RGBA").crop((5, 304, 76, 317))
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if not (a > 0 and b > r + 40 and b > g + 20 and r < 110):
+                px[x, y] = (0, 0, 0, 0)   # the stones and grass beside it
+    half = 16
+    near = Image.new("RGBA", (half * 2, im.height), (0, 0, 0, 0))
+    near.paste(im.crop((0, 0, half, im.height)), (0, 0))
+    near.paste(im.crop((im.width - half, 0, im.width, im.height)), (half, 0))
+    out = Image.new("RGBA", (half * 2, im.height * 2), (0, 0, 0, 0))
+    out.paste(near.transpose(Image.FLIP_TOP_BOTTOM), (0, 0))
+    out.paste(near, (0, im.height))
+    return out
+
+
 def find(root, pattern):
     hits = glob.glob(os.path.join(root, pattern + ".png"))
     if not hits:
@@ -301,6 +329,8 @@ def things(root, out):
                 im = im.crop(im.getbbox())
         times = 1 if name in UNSCALED else SCALES.get(name, SCALE)
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
+    water = pond(root)
+    pieces["pond"] = water.resize((water.width * SCALE, water.height * SCALE), Image.NEAREST)
     for name, (source, which, turn, strength, brightness) in RECOLOURS.items():
         pieces[name] = recoloured(pieces[source], which, turn, strength, brightness)
     # A home's windows alone, in lamplight: drawn over the home at night.

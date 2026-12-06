@@ -89,6 +89,8 @@ a pack pixel is two of the animals' pixels. The girl is shrunk like the animals 
 picture's shadow and the patch between her legs are removed by rule, and all four are brought to 90 tall.
 Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.
 
+The sanctuary's things (6 Dec 2026) are in the same sheet: `shed`, `path`, `hedge` and `pond` (made by `pond()` from the two ends of the farm pack's pond bank), with `fence_h`, `fence_v` and `cottage_0` used again for the fence, the pens and the house. `BuildIcons` draws them, in the sanctuary and on every button; the lantern and the beds are still drawn in code until Joey's pictures come.
+
 ## make_pixel_wagon.py
 
 Makes the wagon's pictures in `art/wagon/pixel` from Joey's two side views in `art_assets/wagon` (`cart_side.png`, `trailer_side.png`): each read at its own grid
