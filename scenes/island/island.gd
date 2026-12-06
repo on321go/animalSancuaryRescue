@@ -1393,6 +1393,14 @@ func _draw_ground_detail(canvas: Node2D, cell: Vector2i, kind: Terrain, lines: b
 			if roll < 0.1 and not lines:
 				_dot(canvas, at, 3.5, Color("d8c79a"))
 				_dot(canvas, at + Vector2(8, 5), 2.5, Color("fff6dd"))
+		Terrain.PAVED:
+			# Morgan Town's grass: tufts as in the meadows, and a flower here
+			# and there in the yards.
+			if not lines:
+				if roll > 0.5:
+					PixelLook.draw(canvas, PixelLook.pick("tuft", 3, _chance(cell, 5)), at, 0.0)
+				elif roll < 0.14:
+					PixelLook.draw(canvas, PixelLook.pick("flower", 8, _chance(cell, 30)), at, 0.0)
 		Terrain.MEADOW, Terrain.FOREST, Terrain.MARSH, Terrain.GRASS:
 			var zone: Zone = zone_at(cell) if kind != Terrain.GRASS else Zone.OPEN
 			if kind != Terrain.GRASS and _beside(cell, [Terrain.WATER]) and roll < 0.55:
