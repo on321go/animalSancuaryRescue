@@ -159,18 +159,30 @@ func _process(_delta: float) -> void:
 	var picked: StringName = island.home_room.picked if active else &""
 	var out: bool = picked != &"" and not GameState.home_stored.has(picked)
 	_flip.visible = out
-	_away.visible = out and picked != &"bed"
+	_away.visible = out and GameState.can_store(picked)
 	_lay_tray()
 	_badge.queue_redraw()
 
 
-## The pieces put away that are of the kind being shown.
+## The pieces put away that are of the kind being shown: one of each, the
+## copy that has waited longest. More of the same share its tile.
 func shown() -> Array[StringName]:
 	var ids: Array[StringName] = []
+	var seen: Array[StringName] = []
 	for id: StringName in GameState.home_stored:
-		if kind == &"" or Furniture.KIND_OF.get(id, &"") == kind:
+		if (kind == &"" or Furniture.kind_of(id) == kind) and not seen.has(Furniture.sold_as(id)):
+			seen.append(Furniture.sold_as(id))
 			ids.append(id)
 	return ids
+
+
+## How many of a piece are put away.
+func waiting(id: StringName) -> int:
+	var count: int = 0
+	for other: StringName in GameState.home_stored:
+		if Furniture.sold_as(other) == Furniture.sold_as(id):
+			count += 1
+	return count
 
 
 ## The drawer's tiles: one for each piece put away of the kind shown, made
@@ -239,7 +251,7 @@ func _draw_chip(chip: BaseButton, which: StringName) -> void:
 	# Faint if nothing of this kind is put away.
 	var waiting: bool = false
 	for id: StringName in GameState.home_stored:
-		waiting = waiting or Furniture.KIND_OF.get(id, &"") == which
+		waiting = waiting or Furniture.kind_of(id) == which
 	chip.draw_texture_rect_region(PixelLook.sheet(), Rect2(((chip.size - extent) / 2.0).round(), extent), region, Color(1, 1, 1, 1.0 if waiting else 0.35))
 
 
@@ -267,6 +279,19 @@ func _draw_tile(tile: BaseButton, id: StringName) -> void:
 			break
 	var extent: Vector2 = region.size * shrink
 	tile.draw_texture_rect_region(PixelLook.sheet(), Rect2(((tile.size - extent) / 2.0).round(), extent), region)
+	# How many of it are waiting, if more than one.
+	var count: int = waiting(id)
+	if count > 1:
+		_draw_count(tile, Vector2(tile.size.x - 15.0, 15.0), count, Color("8a7a6c"))
+
+
+## A small round count.
+static func _draw_count(on: CanvasItem, at: Vector2, count: int, colour: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var text: String = str(count)
+	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	on.draw_circle(at, 13.0, colour)
+	on.draw_string(font, at + Vector2(-width / 2.0, 6.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 
 func _draw_badge() -> void:

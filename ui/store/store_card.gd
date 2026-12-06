@@ -4,8 +4,10 @@ extends Control
 ## page (five across and two down) with arrows to turn the page, each with
 ## its picture, its name and its price in mushrooms. (Rooms are added at
 ## their doors in the home, not here.) A tap
-## on a tile buys the piece, and it waits in the player's home to be placed
-## (see HomeArrange); a piece already bought shows a tick. With no home yet
+## on a tile buys one of the piece, and it waits in the player's home to be
+## placed (see HomeArrange). A piece can be bought again and again, up to
+## Furniture.LIMIT; a small count on its tile says how many the player has,
+## and at the limit a tick stands where the price was. With no home yet
 ## nothing can be bought, and the card says so.
 
 const PANEL_SIZE: Vector2 = Vector2(1000, 648)
@@ -51,7 +53,7 @@ func _ready() -> void:
 	back.position = Vector2(14, 10)
 	back.pressed.connect(close)
 	_panel.add_child(back)
-	_entries.append_array(Furniture.ITEMS)
+	_entries = Furniture.on_sale()
 	var left: float = (PANEL_SIZE.x - ACROSS * TILE.x - (ACROSS - 1) * GAP) / 2.0
 	for i: int in _entries.size():
 		var id: StringName = _entries[i].id
@@ -97,8 +99,9 @@ func _turn_page(way: int) -> void:
 	_page = clampi(_page + way, 0, pages() - 1)
 
 
-func _owned(id: StringName) -> bool:
-	return GameState.owns_furniture(id)
+## Whether the player has as many of a piece as anyone may.
+func _full(id: StringName) -> bool:
+	return GameState.furniture_count(id) >= Furniture.LIMIT
 
 
 func _on_buy(id: StringName) -> void:
@@ -122,7 +125,7 @@ func _process(delta: float) -> void:
 	for i: int in _entries.size():
 		var tile: BaseButton = _tiles[_entries[i].id]
 		tile.visible = i / PER_PAGE == _page
-		tile.disabled = not (GameState.home_owned and not _owned(_entries[i].id) and GameState.purse >= Furniture.price(_entries[i].id))
+		tile.disabled = not (GameState.home_owned and not _full(_entries[i].id) and GameState.purse >= Furniture.price(_entries[i].id))
 		tile.queue_redraw()
 	_turn[0].disabled = _page == 0
 	_turn[1].disabled = _page == pages() - 1
@@ -170,7 +173,8 @@ func _draw_arrow(arrow: BaseButton, way: int) -> void:
 
 func _draw_tile(tile: BaseButton, entry: Dictionary) -> void:
 	var id: StringName = entry.id
-	var owned: bool = _owned(id)
+	var owned: bool = _full(id)
+	var count: int = GameState.furniture_count(id) if GameState.home_owned else 0
 	var cost: int = Furniture.price(id)
 	var can_pay: bool = not tile.disabled
 	var bump: float = _bump if _bumped == id else 0.0
@@ -189,8 +193,14 @@ func _draw_tile(tile: BaseButton, entry: Dictionary) -> void:
 	tile.draw_texture_rect_region(PixelLook.sheet(), Rect2((Vector2(TILE.x / 2.0, 12.0 + PICTURE_ROOM.y / 2.0) - extent / 2.0).round(), extent), region)
 	var font: Font = get_theme_default_font()
 	tile.draw_string(font, Vector2(0, 144), entry.name, HORIZONTAL_ALIGNMENT_CENTER, TILE.x, 18, Color("5a4a42"))
+	if count > 0:
+		# How many the player has, in the tile's corner.
+		var text_count: String = str(count)
+		var at: Vector2 = Vector2(TILE.x - 24.0, 24.0)
+		tile.draw_circle(at, 15.0 + bump * 4.0, Color("4fae5a"))
+		tile.draw_string(font, at + Vector2(-font.get_string_size(text_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x / 2.0, 6.5), text_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 	if owned:
-		# A green tick: it is in the home.
+		# A green tick: the home has as many as it may.
 		var c: Vector2 = Vector2(TILE.x / 2.0, 178)
 		tile.draw_circle(c, 17.0 + bump * 5.0, Color("4fae5a"))
 		tile.draw_polyline(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-2, 6), c + Vector2(9, -6)]), Color.WHITE, 4.0, true)

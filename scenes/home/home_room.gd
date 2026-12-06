@@ -31,7 +31,8 @@ const CURTAIN: float = 4000.0
 
 var _island: Island
 var _curtain: Node2D
-var _bed: HomeSpot
+## A place to sleep at each bed that is out, by the bed's id.
+var _beds: Dictionary[StringName, HomeSpot] = {}
 var _marks: Node2D
 ## Each standing piece's picture, by id.
 var _pieces: Dictionary[StringName, Node2D] = {}
@@ -51,9 +52,7 @@ var picked: StringName = &""
 func setup(island: Island) -> void:
 	_island = island
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# The bed is slept in; the door in the back wall is the way out.
-	_bed = HomeSpot.make(HomeSpot.Kind.BED, island)
-	island.entities.add_child(_bed)
+	# The door in the back wall is the way out. (Beds: see _refurnish.)
 	var out: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out.position = island.cell_to_world(FLOOR.position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out)
@@ -146,7 +145,7 @@ func _clear_doorways() -> void:
 	for id: StringName in GameState.home_pieces():
 		var ways: Array[Vector2i] = doorways(_room_of(id))
 		for filled: Vector2i in Furniture.cells_of(id, GameState.furniture_cell(id)):
-			if ways.has(filled) and id != &"bed":
+			if ways.has(filled) and GameState.can_store(id):
 				GameState.home_stored.append(id)
 				break
 
@@ -293,7 +292,18 @@ func _refurnish() -> void:
 		_pieces[id] = picture
 		for filled: Vector2i in Furniture.cells_of(id, cell):
 			_island.grid.set_point_solid(FLOORS[room].position + filled, true)
-	_bed.position = _foot(GameState.furniture_cell(&"bed"), _room_of(&"bed")) + Vector2(0, 31.0)
+	# Every bed that is out can be slept in.
+	for id: StringName in _beds.keys():
+		if not _pieces.has(id):
+			_beds[id].get_parent().remove_child(_beds[id])
+			_beds[id].queue_free()
+			_beds.erase(id)
+	for id: StringName in _pieces:
+		if Furniture.is_bed(id):
+			if not _beds.has(id):
+				_beds[id] = HomeSpot.make(HomeSpot.Kind.BED, _island)
+				_island.entities.add_child(_beds[id])
+			_beds[id].position = _foot(GameState.furniture_cell(id), _room_of(id)) + Vector2((Furniture.item(id).fills.x - 1) * Biome.CELL / 2.0, 31.0)
 	queue_redraw()
 	if _marks:
 		_marks.queue_redraw()
@@ -310,8 +320,8 @@ func _refurnish() -> void:
 ## Every cell (from the room's corner) of a room a piece may be put on; the
 ## room the player is in if none is given. A standing piece needs its
 ## squares free and inside the room, must leave the doorways clear, every
-## free square reachable from the door and, in the bed's room, a free square
-## beside the bed. A rug must lie wholly on the floor. A wall piece hangs
+## free square reachable from the door and a free square beside every bed
+## in the room. A rug must lie wholly on the floor. A wall piece hangs
 ## anywhere along the back wall but over the front door.
 func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
@@ -336,10 +346,11 @@ func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 		return spots
 	# Squares the other standing pieces in the room fill.
 	var taken: Dictionary[Vector2i, bool] = {}
-	var bed_here: bool = id == &"bed"
+	var beds: Array[Array] = []
 	for other: StringName in GameState.home_pieces():
 		if other != id and _room_of(other) == room:
-			bed_here = bed_here or other == &"bed"
+			if Furniture.is_bed(other):
+				beds.append(Furniture.cells_of(other, GameState.furniture_cell(other)))
 			for filled: Vector2i in Furniture.cells_of(other, GameState.furniture_cell(other)):
 				taken[filled] = true
 	var ways: Array[Vector2i] = doorways(room)
@@ -353,18 +364,18 @@ func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 					break
 			if not fits:
 				continue
-			var bed: Array[Vector2i] = []
-			if bed_here:
-				bed = Furniture.cells_of(&"bed", Vector2i(x, y) if id == &"bed" else GameState.furniture_cell(&"bed"))
-			if _stays_open(taken, wanted, bed, room):
+			var beds_then: Array[Array] = beds.duplicate()
+			if Furniture.is_bed(id):
+				beds_then.append(wanted)
+			if _stays_open(taken, wanted, beds_then, room):
 				spots.append(Vector2i(x, y))
 	return spots
 
 
 ## With `taken` and `more` filled in a room: can every free square be walked
-## to from its door, and (if the bed is there) is there a free square beside
-## the bed?
-func _stays_open(taken: Dictionary[Vector2i, bool], more: Array[Vector2i], bed: Array[Vector2i], room: int) -> bool:
+## to from its door, and is there a free square beside each of `beds` (the
+## cells each bed there fills)?
+func _stays_open(taken: Dictionary[Vector2i, bool], more: Array[Vector2i], beds: Array[Array], room: int) -> bool:
 	var inside: Rect2i = Rect2i(Vector2i.ZERO, FLOORS[room].size)
 	var filled: Dictionary[Vector2i, bool] = taken.duplicate()
 	for cell: Vector2i in more:
@@ -381,13 +392,14 @@ func _stays_open(taken: Dictionary[Vector2i, bool], more: Array[Vector2i], bed: 
 				queue.append(next)
 	if seen.size() != inside.size.x * inside.size.y - filled.size():
 		return false
-	if bed.is_empty():
-		return true
-	for cell: Vector2i in bed:
-		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			if seen.has(cell + step):
-				return true
-	return false
+	for bed: Array in beds:
+		var beside: bool = false
+		for cell: Vector2i in bed:
+			for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				beside = beside or seen.has(cell + step)
+		if not beside:
+			return false
+	return true
 
 
 ## The pieces out in a room.

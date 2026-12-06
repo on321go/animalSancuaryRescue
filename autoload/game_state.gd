@@ -63,7 +63,9 @@ var purse: int = 0:
 	set(value):
 		purse = max(value, 0)
 		Events.purse_changed.emit(purse)
-## Furniture bought for the player's home, by id (see Furniture).
+## Furniture bought for the player's home, by id (see Furniture). A second
+## copy of a piece has a number after its id (chair#2), and so everywhere
+## else a piece is named: where it stands, its room, put away, turned.
 var furniture: Array[StringName] = []
 ## Where the player has moved pieces to in the home: id -> cell from the
 ## room's top left corner. A piece not listed stands where Furniture says.
@@ -479,8 +481,39 @@ func buy_home() -> bool:
 	return true
 
 
+## Whether the player has at least one of a piece.
 func owns_furniture(id: StringName) -> bool:
-	return furniture.has(id)
+	return furniture_count(id) > 0
+
+
+## How many of a piece the player has, with what the home started with.
+func furniture_count(id: StringName) -> int:
+	var piece: StringName = Furniture.sold_as(id)
+	var count: int = 0
+	for entry: Dictionary in Furniture.STARTER:
+		if Furniture.sold_as(entry.id) == piece:
+			count += 1
+	for copy: StringName in furniture:
+		if Furniture.sold_as(copy) == piece:
+			count += 1
+	return count
+
+
+## How many beds stand in the home, not put away.
+func beds_out() -> int:
+	var count: int = 0
+	for id: StringName in home_pieces():
+		if Furniture.is_bed(id):
+			count += 1
+	return count
+
+
+## Whether a piece may be put away: it is out, and it is not the last bed
+## standing, which is needed to sleep in.
+func can_store(id: StringName) -> bool:
+	if home_stored.has(id) or not home_pieces().has(id):
+		return false
+	return not Furniture.is_bed(id) or beds_out() > 1
 
 
 ## Every piece out in the home: what it started with and what has been
@@ -539,9 +572,10 @@ func buy_room(room: int = 1) -> bool:
 	return true
 
 
-## Put a piece away. The bed stays out: it is needed to sleep in.
+## Put a piece away. The last bed standing stays out: it is needed to
+## sleep in.
 func store_furniture(id: StringName) -> bool:
-	if id == &"bed" or home_stored.has(id) or not home_pieces().has(id):
+	if not can_store(id):
 		return false
 	home_stored.append(id)
 	Events.furniture_moved.emit(id)
@@ -558,17 +592,33 @@ func flip_furniture(id: StringName) -> void:
 
 
 ## Buy a piece of furniture for the home with mushrooms from the purse.
-## Returns false, and changes nothing, if there is no home yet, it is owned
-## already, the shop does not sell it or there are too few mushrooms.
+## Returns false, and changes nothing, if there is no home yet, the player
+## has Furniture.LIMIT of it already, the shop does not sell it or there
+## are too few mushrooms.
 func buy_furniture(id: StringName) -> bool:
 	var cost: int = Furniture.price(id)
-	if not home_owned or cost < 0 or owns_furniture(id) or purse < cost:
+	if not home_owned or cost < 0 or furniture_count(id) >= Furniture.LIMIT or purse < cost:
 		return false
 	purse -= cost
-	furniture.append(id)
-	home_stored.append(id)   # it waits to be placed
-	Events.furniture_bought.emit(id)
+	var copy: StringName = _new_copy(id)
+	furniture.append(copy)
+	home_stored.append(copy)   # it waits to be placed
+	Events.furniture_bought.emit(copy)
 	return true
+
+
+## An id for one more of a piece: the piece's own if no copy has it, or else
+## with the lowest number none has.
+func _new_copy(id: StringName) -> StringName:
+	var taken: Array[StringName] = furniture.duplicate()
+	for entry: Dictionary in Furniture.STARTER:
+		taken.append(entry.id)
+	if not taken.has(id):
+		return id
+	var number: int = 2
+	while taken.has(StringName("%s#%d" % [id, number])):
+		number += 1
+	return StringName("%s#%d" % [id, number])
 
 
 # --- Saving -----------------------------------------------------------------

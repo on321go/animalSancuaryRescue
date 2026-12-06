@@ -83,7 +83,7 @@ func _run() -> void:
 		for c: Node in main.get_node("HUD").get_children():
 			if named(c) == "TitleCard":
 				c.queue_free()
-		check((state.get(&"furniture") as Array).size() == 25 and state.get(&"purse") == 4, "after a relaunch the twenty-five pieces and the 4 mushrooms left are still there")
+		check((state.get(&"furniture") as Array).size() == 26 and (state.get(&"furniture") as Array).has(&"chair#2") and state.get(&"purse") == 4, "after a relaunch the twenty-six pieces (two chairs) and the 4 mushrooms left are still there")
 		var room2: Node = island.get(&"home_room")
 		island.call(&"enter_home", true)
 		await wait(0.6)
@@ -159,7 +159,7 @@ func _run() -> void:
 	var showing: int = 0
 	for tile: Control in tiles.values():
 		if tile.visible: showing += 1
-	check(tiles.size() == 25 and showing == 10 and card.call(&"pages") == 3 and inside, "the store has twenty-five tiles on three pages of ten, all inside the card, and the card fits the screen")
+	check(tiles.size() == 33 and showing == 10 and card.call(&"pages") == 4 and inside and tiles.has(&"bed") and tiles.has(&"plant_a") and not tiles.has(&"plant_b"), "the store has thirty-three tiles on four pages of ten (its twenty-five and the eight the home starts with), all inside the card, and the card fits the screen")
 	state.set(&"purse", 100)
 	await wait(0.3)
 	var pressable: int = 0
@@ -172,7 +172,7 @@ func _run() -> void:
 	pressable = 0
 	for tile: BaseButton in tiles.values():
 		if not tile.disabled: pressable += 1
-	check(state.get(&"purse") == 70 and pressable == 25, "with a home and 70 mushrooms every tile can be pressed")
+	check(state.get(&"purse") == 70 and pressable == 33, "with a home and 70 mushrooms every tile can be pressed")
 	card.call(&"_turn_page", 1)
 	await wait(0.3)
 	check((tiles[&"vase"] as Control).visible and not (tiles[&"chair"] as Control).visible, "the arrow turns to the second page")
@@ -181,11 +181,12 @@ func _run() -> void:
 	await wait(0.3)
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.4)
-	check(state.call(&"owns_furniture", &"chair") and state.get(&"purse") == 66 and (tiles[&"chair"] as BaseButton).disabled and card.visible, "a tap on the chair buys it for 4 and the store stays open, the chair ticked")
+	check(state.call(&"owns_furniture", &"chair") and state.get(&"purse") == 66 and not (tiles[&"chair"] as BaseButton).disabled and state.call(&"furniture_count", &"chair") == 1 and card.visible, "a tap on the chair buys it for 4 and the store stays open, the chair still for sale and counted once")
 	check((state.get(&"home_stored") as Array) == [&"chair"] and not (state.call(&"home_pieces") as Array).has(&"chair"), "the chair waits at home to be placed: it is not out in the room yet")
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.3)
-	check(state.get(&"purse") == 66 and not state.call(&"buy_furniture", &"chair"), "it cannot be bought twice")
+	check(state.get(&"purse") == 62 and state.call(&"furniture_count", &"chair") == 2 and (state.get(&"home_stored") as Array) == [&"chair", &"chair#2"], "a second tap buys a second chair for 4 more, and both wait at home")
+	await shot("t3c_two_chairs")
 	state.set(&"purse", 9)
 	await wait(0.3)
 	check((tiles[&"sofa"] as BaseButton).disabled and not (tiles[&"herbs"] as BaseButton).disabled and not state.call(&"buy_furniture", &"sofa") and state.get(&"purse") == 9, "with 9 mushrooms the sofa cannot be bought and the herbs can")
@@ -198,7 +199,7 @@ func _run() -> void:
 	for entry: Dictionary in items:
 		if entry.id != &"chair":
 			state.call(&"buy_furniture", entry.id)
-	check((state.get(&"furniture") as Array).size() == 25 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 25, "all twenty-five bought for 180 in all (4 left of 180 and the 4 already spent), all waiting to be placed")
+	check((state.get(&"furniture") as Array).size() == 26 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 26, "one of each of the other twenty-four bought for 176 (4 left of 180), all waiting to be placed with the two chairs")
 	# Put each out in its first place, as a player might.
 	for entry: Dictionary in items:
 		if entry.has("cell"):
@@ -233,7 +234,7 @@ func _run() -> void:
 	var scroll: ScrollContainer = arrange.get(&"_scroll")
 	var grid: Control = arrange.get(&"_grid")
 	var room_on_screen: Rect2 = island.get_canvas_transform() * (home.call(&"framed", home_floor) as Rect2)
-	check(drawer.visible and (arrange.get(&"_tiles") as Dictionary).size() == 15 and (arrange.get(&"_chips") as Dictionary).size() == 7, "the drawer shows the fifteen pieces put away, under seven buttons: all, and six kinds")
+	check(drawer.visible and (arrange.get(&"_tiles") as Dictionary).size() == 16 and (arrange.get(&"_chips") as Dictionary).size() == 7, "the drawer shows the sixteen pieces put away (the second chair with them), under seven buttons: all, and six kinds")
 	check(Rect2(0, 0, 1280, 720).encloses(drawer.get_global_rect()) and not drawer.get_global_rect().intersects(room_on_screen) and drawer.get_global_rect().end.y < 604.0 and drawer.get_global_rect().position.y > 86.0, "it is on the screen, beside the room and clear of the gear and the bag")
 	check(grid.size.y > scroll.size.y + 100.0, "fifteen do not fit at once: the drawer scrolls (%d of %d)" % [int(scroll.size.y), int(grid.size.y)])
 	await shot("t5b_drawer")
@@ -241,13 +242,13 @@ func _run() -> void:
 	await wait(0.3)
 	var seats: Array = (arrange.get(&"_tiles") as Dictionary).keys().map(func(id: StringName) -> String: return String(id))
 	seats.sort()
-	check(arrange.get(&"kind") == &"seats" and seats == ["bench", "side_chair", "stool"], "a tap on the seats button shows only the seats put away")
+	check(arrange.get(&"kind") == &"seats" and seats == ["bench", "chair#2", "side_chair", "stool"], "a tap on the seats button shows only the seats put away")
 	await click(((arrange.get(&"_tiles") as Dictionary)[&"bench"] as Control).get_global_rect().get_center())
 	await wait(0.2)
 	check(home.get(&"picked") == &"bench", "and a tap on one there picks it")
 	await click(((arrange.get(&"_chips") as Dictionary)[&""] as Control).get_global_rect().get_center())
 	await wait(0.3)
-	check((arrange.get(&"_tiles") as Dictionary).size() == 15, "the first button shows everything again")
+	check((arrange.get(&"_tiles") as Dictionary).size() == 16, "the first button shows everything again")
 	arrange.call(&"close")
 	await wait(0.3)
 	main.call(&"save_game")

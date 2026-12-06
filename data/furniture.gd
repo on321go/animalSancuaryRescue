@@ -82,6 +82,10 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 		&"stool": 2, &"vase": 2, &"side_chair": 4, &"plant_bowl": 4, &"tall_plant": 5, &"chest": 6,
 		&"cloth_table": 7, &"bench": 7, &"oval_table": 8, &"dish_shelf": 9, &"rug_square": 10,
 		&"long_table": 10, &"red_bed": 12, &"big_bed": 15, &"fireplace": 15,
+		# What the home starts with, for more of the same. Both of its house
+		# plants are the one piece, sold as plant_a.
+		&"plant_a": 3, &"armchair": 6, &"drawers": 6, &"bookshelf": 8, &"cupboard": 8,
+		&"bed": 10, &"rug": 10, &"table_set": 12,
 		# Rooms added to the home, bought at their doors there. The home
 		# itself (GameState.HOME_PRICE, 30) is the dearest thing there is.
 		&"room_2": 15, &"room_3": 15, &"room_4": 15,
@@ -89,9 +93,52 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 }
 
 
+## The most of any one piece a player may own, counting what the home
+## started with.
+const LIMIT: int = 20
+## The beds: any of them can be slept in.
+const BEDS: Array[StringName] = [&"bed", &"red_bed", &"big_bed"]
+
+
+## A second copy of a piece and those after it are told apart by a number
+## after the id: chair, chair#2, chair#3. This is the id without it.
+static func base(id: StringName) -> StringName:
+	var text: String = String(id)
+	var at: int = text.find("#")
+	return id if at < 0 else StringName(text.substr(0, at))
+
+
+## The piece a copy is one of, as the shop sells and counts it: its id
+## without the number, and the home's two house plants are one piece.
+static func sold_as(id: StringName) -> StringName:
+	var piece: StringName = base(id)
+	return &"plant_a" if piece == &"plant_b" else piece
+
+
+static func is_bed(id: StringName) -> bool:
+	return BEDS.has(base(id))
+
+
+## The kind a piece is sorted into where it waits to be placed.
+static func kind_of(id: StringName) -> StringName:
+	return KIND_OF.get(base(id), &"")
+
+
+## What the shop shows, in order: its own goods, then the pieces the home
+## starts with (the house plant once).
+static func on_sale() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	entries.append_array(ITEMS)
+	for entry: Dictionary in STARTER:
+		if sold_as(entry.id) == entry.id:
+			entries.append(entry)
+	return entries
+
+
 static func item(id: StringName) -> Dictionary:
+	var piece: StringName = base(id)
 	for entry: Dictionary in STARTER + ITEMS:
-		if entry.id == id:
+		if entry.id == piece:
 			return entry
 	return {}
 
