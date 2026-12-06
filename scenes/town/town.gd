@@ -318,7 +318,7 @@ func _green() -> void:
 		hiding_cells.append(Vector2i(lot.x + 1, back + 1))
 		if lot == for_sale_lot:
 			# The sign and the door take the back corners here.
-			_plant(&"flower_bush_%d" % (i % 4), Vector2i(lot.x + 3, back + 1), true)
+			_plant_bush(&"flower_bush_%d" % (i % 4), Vector2i(lot.x + 3, back + 1))
 			continue
 		# A tree in one back corner, an apple tree at every other home.
 		var tree: StringName = &"apple_tree_%d" % (i % 2) if i % 2 == 0 else StringName("tree_%d" % (i % 3))
@@ -326,7 +326,10 @@ func _green() -> void:
 		tree_spots.append(_biome.cell_to_world(Vector2i(lot.x, back)) + Vector2(0, Biome.CELL * 0.3))
 		# Something in the other: flowers, a bush, an apple bush.
 		var other: StringName = [StringName("flower_bush_%d" % (i % 4)), StringName("bush_%d" % (i % 3)), &"apple_bush"][i % 3]
-		_plant(other, Vector2i(lot.x + 3, back), i % 3 == 0)
+		if other == &"apple_bush":
+			_plant(other, Vector2i(lot.x + 3, back))
+		else:
+			_plant_bush(other, Vector2i(lot.x + 3, back))
 	# The gardener keeps a scarecrow.
 	var garden: Vector2i = house_cells[GameState.ADOPTER_IDS.find("gardener")]
 	_plant(&"scarecrow", Vector2i(garden.x + 3, garden.y + house_size.y + 1))
@@ -336,8 +339,8 @@ func _green() -> void:
 	for corner: Vector2i in [square.position, Vector2i(square.end.x - 1, square.position.y)]:
 		_plant(&"apple_tree_0" if corner == square.position else &"tree_1", corner)
 		tree_spots.append(_biome.cell_to_world(corner) + Vector2(0, Biome.CELL * 0.3))
-	_plant(&"flower_bush_1", square.end - Vector2i.ONE, true)
-	_plant(&"flower_bush_2", Vector2i(square.position.x, square.end.y - 1), true)
+	_plant_bush(&"flower_bush_1", square.end - Vector2i.ONE)
+	_plant_bush(&"flower_bush_2", Vector2i(square.position.x, square.end.y - 1))
 	_plant(&"park_bench", Vector2i(square.position.x + 1, square.end.y - 1), false, Vector2(Biome.CELL / 2.0, 0), 2)
 	hiding_cells.append(Vector2i(square.position.x + 1, square.position.y + 3))
 	# Outside the shop: what has just been delivered, and a table to rest at.
@@ -351,6 +354,18 @@ func _green() -> void:
 		lamp.draw.connect(_draw_lamp.bind(lamp))
 		_stand(lamp, cell)
 		_glowing.append(lamp)
+
+
+## Grow a bush or a flowering bush on a cell: one an animal can hide in,
+## as in the wild. `piece` is bush_0 to 2 or flower_bush_0 to 3.
+func _plant_bush(piece: StringName, cell: Vector2i) -> void:
+	var flowers: bool = String(piece).begins_with("flower_bush")
+	var kinds: int = 4 if flowers else 3
+	var bush: Obstacle = (_biome as Island).grow(Obstacle.Kind.FLOWER_BUSH if flowers else Obstacle.Kind.BUSH, (String(piece).to_int() + 0.5) / kinds, cell)
+	bush.add_to_group(&"town_green")
+	bush.set_meta(&"piece", piece)
+	if flowers:
+		flower_cells.append(cell)
 
 
 ## Stand a picture on a cell (or `wide` cells from it), which can then not be

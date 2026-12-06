@@ -109,6 +109,13 @@ const TRAILS: Array[Array] = [
 ## The streets of Morgan Town as they stand today.
 const TOWN_STREETS: Rect2i = Rect2i(254, 76, 30, 25)
 ## The town square: the middle lot, cobbled over.
+## What grows on the town's grass round the streets, as GROWTH: within
+## TOWN_BELT cells of the streets, and further out.
+const TOWN_BELT: int = 4
+const TOWN_GROWTH: Array[Array] = [
+	[0.24, [[Obstacle.Kind.TREE, 45], [Obstacle.Kind.BUSH, 38], [Obstacle.Kind.FLOWER_BUSH, 17]]],
+	[0.08, [[Obstacle.Kind.BUSH, 50], [Obstacle.Kind.TREE, 30], [Obstacle.Kind.FLOWER_BUSH, 20]]],
+]
 const TOWN_SQUARE: Rect2i = Rect2i(267, 85, 4, 6)
 ## Places with their own character: zone, then centre (x, y) and radius in
 ## cells. The first one a cell falls in wins; outside them all, a cell takes
@@ -335,6 +342,7 @@ func _build(rng: RandomNumberGenerator) -> void:
 	add_child(_ground_marks)
 	move_child(_ground_marks, tap_marker.get_index())
 	_grow_meadow(rng)
+	_grow_town_green(rng)
 	# Hiding places and berries are different each morning.
 	var today: RandomNumberGenerator = RandomNumberGenerator.new()
 	today.seed = layout_seed + GameState.day * 7919
@@ -885,24 +893,62 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 		# Rocks in Kind Woods and Duck Pond are mossy.
 		if (in_kind_woods or in_duck_pond) and kind == Obstacle.Kind.ROCK:
 			kind = Obstacle.Kind.MOSS_ROCK
-		grid.set_point_solid(cell, true)
-		var obstacle: Obstacle = obstacle_scene.instantiate()
-		obstacle.kind = kind
-		obstacle.variation = variation
-		obstacle.cell = cell
-		obstacle.position = cell_to_world(cell) + Vector2(0, CELL * 0.3)
-		# Hidden until its piece of ground comes near the screen.
-		obstacle.visible = false
-		var piece: Vector2i = cell / GROUND_PIECE
-		if not _ground_things.has(piece):
-			_ground_things[piece] = []
-		_ground_things[piece].append(obstacle)
-		entities.add_child(obstacle)
-		if obstacle.is_hiding_place():
-			bushes.append(obstacle)
-		elif obstacle.is_tree():
-			_tree_spots.append(obstacle.position)
+		grow(kind, variation, cell)
 	_stand_landmarks()
+
+
+## Stand a tree, bush, rock or the like on a cell, which can then not be
+## walked on. A bush is somewhere to hide; birds sit in a tree.
+func grow(kind: Obstacle.Kind, variation: float, cell: Vector2i) -> Obstacle:
+	grid.set_point_solid(cell, true)
+	var obstacle: Obstacle = obstacle_scene.instantiate()
+	obstacle.kind = kind
+	obstacle.variation = variation
+	obstacle.cell = cell
+	obstacle.position = cell_to_world(cell) + Vector2(0, CELL * 0.3)
+	# Hidden until its piece of ground comes near the screen.
+	obstacle.visible = false
+	var piece: Vector2i = cell / GROUND_PIECE
+	if not _ground_things.has(piece):
+		_ground_things[piece] = []
+	_ground_things[piece].append(obstacle)
+	entities.add_child(obstacle)
+	if obstacle.is_hiding_place():
+		bushes.append(obstacle)
+	elif obstacle.is_tree():
+		_tree_spots.append(obstacle.position)
+	return obstacle
+
+
+## Trees and bushes on Morgan Town's grass, round the streets: a belt close
+## in and a scattering out towards the shore. Roads and the ways in stay
+## clear. The same every day.
+func _grow_town_green(rng: RandomNumberGenerator) -> void:
+	if obstacle_scene == null:
+		return
+	var belt: Rect2i = TOWN_STREETS.grow(TOWN_BELT)
+	for y: int in size_cells.y:
+		for x: int in size_cells.x:
+			var cell: Vector2i = Vector2i(x, y)
+			if section_at(cell) != Section.MORGAN_TOWN or TOWN_STREETS.has_point(cell) or terrain_at(cell) != Terrain.PAVED:
+				continue
+			if grid.is_point_solid(cell) or _beside_a_way(cell) or _beside(cell, [Terrain.SAND, Terrain.SEA]) or cell == meadow_sign_cell:
+				continue
+			rng.seed = layout_seed * 1000003 + cell.y * 4099 + cell.x + 577
+			var growth: Array = TOWN_GROWTH[0 if belt.has_point(cell) else 1]
+			if rng.randf() < growth[0]:
+				grow(_pick(growth[1], rng), rng.randf(), cell)
+
+
+## Is somewhere in Morgan Town: its streets or the grass round them?
+func in_morgan_town(world_pos: Vector2) -> bool:
+	var cell: Vector2i = world_to_cell(world_pos)
+	return section_at(cell) == Section.MORGAN_TOWN or TOWN_STREETS.has_point(cell)
+
+
+## An animal that bolts in Morgan Town hides in a bush in Morgan Town.
+func _may_hide(from_world: Vector2, bush: Obstacle) -> bool:
+	return not in_morgan_town(from_world) or in_morgan_town(bush.position)
 
 
 ## Put each landmark in its place. The cells it stands on cannot be walked.

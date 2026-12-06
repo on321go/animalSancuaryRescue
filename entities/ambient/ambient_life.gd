@@ -171,10 +171,14 @@ func _draw() -> void:
 		var heading: float = signf((bird.velocity as Vector2).x)
 		draw_circle(at, 6.0, body)
 		draw_circle(at + Vector2(6 * heading, -3), 4.0, body)
+		# The beak, drawn from the bird's own place: so small a shape cannot
+		# be made out of numbers as large as the east of the island's.
+		draw_set_transform(at)
 		draw_colored_polygon(
-			PackedVector2Array([at + Vector2(9 * heading, -3), at + Vector2(14 * heading, -2), at + Vector2(9 * heading, -1)]),
+			PackedVector2Array([Vector2(9 * heading, -3), Vector2(14 * heading, -2), Vector2(9 * heading, -1)]),
 			Color(0.95, 0.7, 0.2, fade)
 		)
+		draw_set_transform(Vector2.ZERO)
 		draw_line(at, at + Vector2(-10, -flap - 4), body.darkened(0.15), 4.0, true)
 		draw_line(at, at + Vector2(10, -flap - 4), body.darkened(0.15), 4.0, true)
 	if DayClock.is_dusk():

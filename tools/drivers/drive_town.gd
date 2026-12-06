@@ -181,6 +181,39 @@ func _run() -> void:
 		hidden_ok = hidden_ok and corners.has(at) and streets.has_point(at) and (island.call(&"find_path", island.call(&"cell_to_world", island.call(&"nearest_walkable", at + Vector2i(0, 1))), island.call(&"cell_to_world", Vector2i(260, 100))) as PackedVector2Array).size() > 0
 	check(hidden_ok and island.get_tree().get_nodes_in_group(&"hiding_place").size() == 4, "one or two of the morning's four animals hide in town, in a yard corner that can be walked to (%d)" % hiding.size())
 	check(island.call(&"actions_allowed_at", island.call(&"cell_to_world", Vector2i(260, 92))) and not island.call(&"actions_allowed_at", (island.get(&"sanctuary") as Node2D).position + Vector2(300, 300)), "wild animals can be befriended in town, and still not at the sanctuary")
+	# Green round the town, and animals that bolt in town hiding in town.
+	var town_bushes: int = 0
+	var yard_bushes: int = 0
+	var round_town: int = 0
+	var on_way: int = 0
+	for n: Node in (island.get(&"entities") as Node).get_children():
+		if named(n) != "Obstacle" or not island.call(&"in_morgan_town", (n as Node2D).position):
+			continue
+		var at: Vector2i = n.get(&"cell")
+		if streets.has_point(at):
+			if n.call(&"is_hiding_place"): yard_bushes += 1
+		else:
+			round_town += 1
+			if island.call(&"_beside_a_way", at): on_way += 1
+		if n.call(&"is_hiding_place"): town_bushes += 1
+	check(round_town >= 120 and on_way == 0 and yard_bushes >= 8 and town_bushes >= 60, "%d trees and bushes grow on the town's grass round the streets, none against a road; %d bushes to hide in in town, %d of them in the yards and the square" % [round_town, town_bushes, yard_bushes])
+	var stays: bool = true
+	var tried: int = 0
+	var far: float = 0.0
+	for edge: Vector2i in [Vector2i(254, 80), Vector2i(254, 96), Vector2i(283, 80), Vector2i(283, 96), Vector2i(260, 76), Vector2i(278, 76), Vector2i(262, 100), Vector2i(276, 100), Vector2i(268, 88)]:
+		for from_inside: Vector2i in [Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3)]:
+			var from: Vector2 = island.call(&"cell_to_world", edge)
+			var bush: Node2D = island.call(&"hiding_bush", from, island.call(&"cell_to_world", edge + from_inside))
+			tried += 1
+			stays = stays and bush != null and island.call(&"in_morgan_town", bush.position)
+			if bush: far = maxf(far, bush.position.distance_to(from) / 64.0)
+	check(stays and far <= 12.0, "an animal bolting from any edge of town, or the square, whichever way the player comes, hides in a bush in town (%d tries, the furthest %.1f squares off)" % [tried, far])
+	var wild_bush: Node2D = island.call(&"hiding_bush", island.call(&"cell_to_world", Vector2i(200, 80)), island.call(&"cell_to_world", Vector2i(203, 80)))
+	check(wild_bush != null and not island.call(&"in_morgan_town", wild_bush.position), "out of town an animal still hides in the wild")
+	var reach_ok: bool = true
+	for way_in: Vector2i in [Vector2i(240, 91), Vector2i(260, 110), Vector2i(290, 91), Vector2i(266, 72)]:
+		reach_ok = reach_ok and (island.call(&"find_path", island.call(&"cell_to_world", island.call(&"nearest_walkable", way_in)), island.call(&"cell_to_world", Vector2i(260, 100))) as PackedVector2Array).size() > 0
+	check(reach_ok, "the roads into town from the west, south, east and north are still open")
 	# At night a home's windows are lit: bright on the screen, though the night dims all else.
 	var clock: Node = root.get_node("DayClock")
 	var was: float = clock.get(&"day_seconds")

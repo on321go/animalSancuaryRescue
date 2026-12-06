@@ -202,7 +202,7 @@ func hiding_bush(from_world: Vector2, avoid_world: Vector2, min_avoid_cells: flo
 	var best_score: float = INF
 	var avoid_direction: Vector2 = (avoid_world - from_world).normalized()
 	for bush: Obstacle in bushes:
-		if bush.rustling:
+		if bush.rustling or not _may_hide(from_world, bush):
 			continue
 		if bush.position.distance_to(avoid_world) < min_avoid_cells * CELL:
 			continue
@@ -215,6 +215,11 @@ func hiding_bush(from_world: Vector2, avoid_world: Vector2, min_avoid_cells: flo
 			best_score = score
 			best = bush
 	return best
+
+
+## Whether an animal at `from_world` may hide in this bush: any bush, here.
+func _may_hide(_from_world: Vector2, _bush: Obstacle) -> bool:
+	return true
 
 
 func _place_clue(rng: RandomNumberGenerator) -> void:
