@@ -160,6 +160,50 @@ func _run() -> void:
 			kinds[looks.get(cell)] = true
 	check(pictured and kinds.size() >= 8, "every home has a picture in the sheet, in %d different looks" % kinds.size())
 	check((pieces[&"cottage_0"] as Rect2).end.y < 4096.0 and (load("res://art/world/pixel/things.png") as Texture2D).get_height() <= 4096, "the sheet of pictures is no taller than 4096")
+	# Life in the town: greenery and odds and ends, lamps, lit windows, and an animal hiding.
+	var green: Array[Node] = island.get_tree().get_nodes_in_group(&"town_green")
+	var trees: int = 0
+	var all_blocked: bool = true
+	for n: Node in green:
+		if String(n.get_meta(&"piece")).begins_with("tree_") or String(n.get_meta(&"piece")).begins_with("apple_tree"): trees += 1
+		all_blocked = all_blocked and not island.call(&"is_walkable", island.call(&"world_to_cell", (n as Node2D).position - Vector2(0, 19)))
+	check(green.size() >= 34 and trees == 14 and all_blocked and (town.get(&"tree_spots") as Array).size() == trees and (town.get(&"flower_cells") as Array).size() >= 5, "%d trees, bushes and odds and ends stand in the yards, the square and by the shop (%d of them trees), each on a square of its own" % [green.size(), trees])
+	var lamps: Array = town.get_script().get_script_constant_map().LAMP_CELLS
+	var lamps_ok: bool = lamps.size() == 8
+	for cell: Vector2i in lamps:
+		lamps_ok = lamps_ok and not island.call(&"is_walkable", cell) and island.call(&"is_walkable", cell + Vector2i(1, 1))
+	check(lamps_ok and island.get_tree().get_nodes_in_group(&"glow").size() <= 11, "eight street lamps stand at the crossings, each leaving the crossing open, and the town has no more lamps that count as lights than before")
+	var hiding: Array[Node] = island.get_tree().get_nodes_in_group(&"town_hiding")
+	var corners: Array = town.get(&"hiding_cells")
+	var hidden_ok: bool = hiding.size() >= 1 and hiding.size() <= 2
+	for n: Node in hiding:
+		var at: Vector2i = island.call(&"world_to_cell", (n as Node2D).position - Vector2(0, 19))
+		hidden_ok = hidden_ok and corners.has(at) and streets.has_point(at) and (island.call(&"find_path", island.call(&"cell_to_world", island.call(&"nearest_walkable", at + Vector2i(0, 1))), island.call(&"cell_to_world", Vector2i(260, 100))) as PackedVector2Array).size() > 0
+	check(hidden_ok and island.get_tree().get_nodes_in_group(&"hiding_place").size() == 4, "one or two of the morning's four animals hide in town, in a yard corner that can be walked to (%d)" % hiding.size())
+	check(island.call(&"actions_allowed_at", island.call(&"cell_to_world", Vector2i(260, 92))) and not island.call(&"actions_allowed_at", (island.get(&"sanctuary") as Node2D).position + Vector2(300, 300)), "wild animals can be befriended in town, and still not at the sanctuary")
+	# At night a home's windows are lit: bright on the screen, though the night dims all else.
+	var clock: Node = root.get_node("DayClock")
+	var was: float = clock.get(&"day_seconds")
+	var baker_home: Vector2i = (town.get(&"house_cells") as Array)[0]
+	player.position = island.call(&"cell_to_world", baker_home + Vector2i(2, 7))
+	player.get("camera").call(&"reset_smoothing")
+	clock.set(&"day_seconds", 960.0)
+	await wait(1.0)
+	await RenderingServer.frame_post_draw
+	var picture: Image = root.get_texture().get_image()
+	var home_foot: Vector2 = island.get_canvas_transform() * Vector2((baker_home.x + 2) * 64.0, (baker_home.y + 4) * 64.0)
+	var brightest: float = 0.0
+	var dimmest: float = 1.0
+	for y: int in range(int(home_foot.y) - 250, int(home_foot.y), 2):
+		for x: int in range(int(home_foot.x) - 128, int(home_foot.x) + 128, 2):
+			if x >= 0 and y >= 0 and x < picture.get_width() and y < picture.get_height():
+				var seen: Color = picture.get_pixel(x, y)
+				brightest = maxf(brightest, minf(seen.r, seen.g))
+				dimmest = minf(dimmest, seen.r)
+	check(brightest > 0.85 and dimmest < 0.3, "at night the baker's windows shine (%.2f) on a dark house (%.2f)" % [brightest, dimmest])
+	await shot("w4_town_night")
+	clock.set(&"day_seconds", was)
+	await wait(0.4)
 	# The townsfolk are pictures now: one each, a little taller than the girl.
 	var adopter_script: Script = load("res://entities/town/adopter.gd")
 	var drawn: int = 0

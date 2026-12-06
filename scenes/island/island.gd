@@ -344,7 +344,9 @@ func _build(rng: RandomNumberGenerator) -> void:
 	_lay_found_plans()
 	var life: AmbientLife = AmbientLife.new()
 	add_child(life)
-	life.setup(self, _habitats.get(&"flowers", []), _pond_cells, _tree_spots)
+	# The town's trees have birds and its flowers butterflies, as anywhere.
+	_tree_spots.append_array(town.tree_spots)
+	life.setup(self, (_habitats.get(&"flowers", []) as Array) + town.flower_cells, _pond_cells, _tree_spots)
 	var night: NightLife = NightLife.new()
 	add_child(night)
 	night.setup(self)
@@ -413,8 +415,10 @@ func section_at(cell: Vector2i) -> Section:
 	return _sections[cell.y * size_cells.x + cell.x] as Section
 
 
+## Wild animals can be befriended anywhere out of doors but at the
+## sanctuary: in town too, where one or two hide each morning.
 func actions_allowed_at(world_pos: Vector2) -> bool:
-	return not sanctuary.contains(world_pos) and not town.contains(world_pos) and not home_room.contains(world_pos)
+	return not sanctuary.contains(world_pos) and not home_room.contains(world_pos)
 
 
 func _wake_in_home() -> void:
@@ -1018,10 +1022,31 @@ func _hide_animals(rng: RandomNumberGenerator) -> void:
 	var start_cell: Vector2i = world_to_cell(player.position)
 	var placed: Array[Vector2i] = []
 	var out: Array[StringName] = []
+	# One of them hides in Morgan Town, and now and then a second.
+	var in_town: int = 2 if rng.randf() < 0.35 else 1
 	for i: int in animals_per_trip:
 		var species: SpeciesData = GameState.next_species(species_pool, out)
-		if _hide_one(species, start_cell, placed, rng):
+		if (i < in_town and _hide_in_town(species, start_cell, placed)) or _hide_one(species, start_cell, placed, rng):
 			out.append(species.id)
+
+
+## Hide one animal in a bush in a corner of a yard in Morgan Town, or of the
+## square: wherever is free, can be walked to and is apart from the others.
+## Which corner depends on the day. Returns false if none was found.
+func _hide_in_town(species: SpeciesData, start_cell: Vector2i, placed: Array[Vector2i]) -> bool:
+	var corners: Array[Vector2i] = town.hiding_cells
+	for attempt: int in corners.size():
+		var cell: Vector2i = corners[(GameState.day * 5 + placed.size() * 7 + attempt) % corners.size()]
+		if grid.is_point_solid(cell) or placed.has(cell) or grid.get_id_path(start_cell, cell).is_empty():
+			continue
+		grid.set_point_solid(cell, true)
+		var bush: RustlingBush = clue_scene.instantiate()
+		entities.add_child(bush)
+		bush.setup(self, cell, species)
+		bush.add_to_group(&"town_hiding")
+		placed.append(cell)
+		return true
+	return false
 
 
 ## When night falls, the daytime animals still hiding slip away and the

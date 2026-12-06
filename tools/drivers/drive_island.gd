@@ -203,7 +203,7 @@ func _run() -> void:
 	for node: Node in main.get_tree().get_nodes_in_group(&"hiding_place"):
 		var at: Vector2i = island.call(&"world_to_cell", (node as Node2D).position)
 		print("  ", (node.get(&"species") as Resource).get(&"id"), " hides at ", at, " in section ", section(at))
-		check(section(at) >= 1 and section(at) <= 3, "it hides in a wild section")
+		check((section(at) == 4) == node.is_in_group(&"town_hiding") and section(at) >= 1 and section(at) <= 4, "it hides in a wild section, or in Morgan Town if it is one of the town's")
 
 	# The signs.
 	for trip: Array in [[&"meadow", Vector2i(84, 81), 0], [&"town", Vector2i(255, 92), 4], [&"home", HOME_CELL, 0]]:

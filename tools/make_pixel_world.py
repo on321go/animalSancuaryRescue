@@ -201,6 +201,42 @@ RECOLOURS = {
 }
 
 
+# Life in Morgan Town (5 Dec 2026): apple trees and odds and ends to stand about the streets,
+# from the home pack's exterior, the tavern's and the lodge's.
+OUT2 = HOME2 + "exterior"
+THINGS["apple_tree_0"] = (OUT2, (0, 322, 62, 400))
+THINGS["apple_tree_1"] = (OUT2, (134, 327, 186, 400))
+THINGS["apple_bush"] = (OUT2, (209, 132, 233, 168))
+THINGS["crates"] = (OUT2, (120, 465, 143, 500))
+THINGS["scarecrow"] = (OUT2, (5, 547, 53, 598))
+THINGS["sacks"] = (TAVERN2 + "Exterior", (11, 342, 46, 393))
+THINGS["cafe_table"] = (TAVERN2 + "Exterior", (194, 72, 240, 98))
+THINGS["street_barrel"] = (TAVERN2 + "Exterior", (327, 387, 344, 410))
+THINGS["carrot_crate"] = (LODGE2 + "Exterior_objects", (102, 465, 120, 488))
+THINGS["park_bench"] = (TAVERN2 + "Interior_1st_floor", (278, 117, 330, 141))
+# Homes whose windows show a light at night: a second picture, <name>_lit, of the panes only.
+# The farmhouse is blue all over, so its panes are given as boxes in the piece's own pixels.
+LIT = {
+    "cottage_0": None, "cabin": None, "hall": None,
+    "farmhouse_0": [(106, 113, 129, 139), (20, 174, 43, 201), (70, 166, 93, 193), (144, 166, 167, 193), (192, 177, 215, 204)],
+}
+
+
+def lit_windows(im, boxes=None):
+    """The window panes of a home (its light blue pixels), turned to lamplight; all else clear."""
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    src, px = im.load(), out.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = src[x, y]
+            if a == 0 or (boxes is not None and not any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in boxes)):
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            if 0.55 < h < 0.72 and s > 0.25 and v > 0.55:
+                px[x, y] = (255, round(200 + 40 * v), round(110 + 60 * v), 255)
+    return out
+
+
 def recoloured(im, which, turn, strength, brightness):
     out = im.copy()
     px = out.load()
@@ -267,6 +303,9 @@ def things(root, out):
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
     for name, (source, which, turn, strength, brightness) in RECOLOURS.items():
         pieces[name] = recoloured(pieces[source], which, turn, strength, brightness)
+    # A home's windows alone, in lamplight: drawn over the home at night.
+    for name, boxes in LIT.items():
+        pieces[name + "_lit"] = lit_windows(pieces[name], boxes)
     # Shelves, tallest first, with a clear pixel round each piece.
     order = sorted(pieces, key=lambda n: -pieces[n].height)
     width, x, y, shelf, regions = 1024, 1, 1, 0, {}

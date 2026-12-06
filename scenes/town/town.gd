@@ -44,7 +44,27 @@ const HOME_LOOK: Dictionary[Vector2i, StringName] = {
 	Vector2i(273, 93): &"farmhouse_0", Vector2i(279, 93): &"cottage_4",
 }
 
+## Homes with a light in the window at night, drawn on the picture itself
+## (not a lamp: the island can only show so many lamps at once): everyone's
+## but the lighthouse, the shop, and the player's home once it is theirs.
+const LIT_PICTURE: Dictionary[String, StringName] = {
+	"cottage": &"cottage_0_lit", "farmhouse": &"farmhouse_0_lit", "cabin": &"cabin_lit", "hall": &"hall_lit",
+}
+## Street lamps: on the north-west corner of each crossing.
+const LAMP_CELLS: Array[Vector2i] = [
+	Vector2i(259, 83), Vector2i(265, 83), Vector2i(271, 83), Vector2i(277, 83),
+	Vector2i(259, 91), Vector2i(265, 91), Vector2i(271, 91), Vector2i(277, 91),
+]
+
 var _biome: Biome
+## Things that show a light after dark, redrawn as the light changes.
+var _glowing: Array[Node2D] = []
+var _dark_drawn: float = -1.0
+## Where the town's trees stand (birds sit in them) and its flowers grow
+## (butterflies come to them); and the yard corners an animal may hide in.
+var tree_spots: Array[Vector2] = []
+var flower_cells: Array[Vector2i] = []
+var hiding_cells: Array[Vector2i] = []
 var _adopters: Dictionary[String, AdopterData] = {}
 
 
@@ -67,8 +87,8 @@ func setup(biome: Biome) -> void:
 		if adopter.id == &"keeper":
 			add_child(Glow.make(house + Vector2(house_size.x * Biome.CELL / 2.0, -63), 520.0, 1.2))
 		else:
-			_stand_home(house_cells[i], adopter)
-			# Only the first homes have a light, to keep the number of lights
+			_stand_home(house_cells[i], adopter, true)
+			# Only the first homes have a lamp as well, to keep the number of lamps
 			# on the island down: too many at once and some stop showing.
 			if LIT_HOMES.has(ids[i]):
 				add_child(Glow.make(house + Vector2(70, 190), 210.0))
@@ -76,7 +96,7 @@ func setup(biome: Biome) -> void:
 		_block_house(lot)
 		_stand_home(lot, null)
 	_block_house(for_sale_lot)
-	_stand_home(for_sale_lot, null)
+	_stand_home(for_sale_lot, null, true)
 	# Its sign in the yard, and its front door: both are tapped to buy it,
 	# and once it is the player's the door leads inside.
 	var island: Island = _biome as Island
@@ -85,7 +105,9 @@ func setup(biome: Biome) -> void:
 	door.position = Vector2((home_door_cell.x + 0.5) * Biome.CELL + 14.0, home_door_cell.y * Biome.CELL + 2.0)
 	_biome.entities.add_child(door)
 	_block_house(shop_lot)
-	_stand_picture(&"hall", Vector2((shop_lot.x + house_size.x / 2.0) * Biome.CELL, (shop_lot.y + house_size.y) * Biome.CELL))
+	var hall: Node2D = _stand_picture(&"hall", Vector2((shop_lot.x + house_size.x / 2.0) * Biome.CELL, (shop_lot.y + house_size.y) * Biome.CELL))
+	hall.draw.connect(_draw_lit_windows.bind(hall, &"hall", shop_lot))
+	_glowing.append(hall)
 	_stand_picture(&"well", _biome.cell_to_world(well_cell) + Vector2(0, Biome.CELL * 0.4))
 	_biome.grid.set_point_solid(well_cell, true)
 	_stand(NoticeBoard.new(), board_cell)
@@ -100,6 +122,7 @@ func setup(biome: Biome) -> void:
 	for who: StringName in strollers:
 		_stand(Townsperson.make(who), strollers[who])
 	add_child(Glow.make(Vector2(shop_cell * Biome.CELL) + Vector2(32, -60), 200.0))
+	_green()
 	for record: Dictionary in GameState.animals_with_status(&"adopted"):
 		_add_yard_pet(record)
 	Events.adoption_completed.connect(_on_adoption_completed)
@@ -129,10 +152,15 @@ func _stand_picture(piece: StringName, foot: Vector2) -> Node2D:
 	return picture
 
 
-## A lot's home, with its family's emblem by the door if someone lives there.
-func _stand_home(cell: Vector2i, adopter: AdopterData) -> void:
+## A lot's home, with its family's emblem by the door if someone lives
+## there, and a light in its windows at night if `lit`.
+func _stand_home(cell: Vector2i, adopter: AdopterData, lit: bool = false) -> void:
 	var foot: Vector2 = Vector2((cell.x + house_size.x / 2.0) * Biome.CELL, (cell.y + house_size.y) * Biome.CELL)
-	var home: Node2D = _stand_picture(HOME_LOOK.get(cell, &"cottage_0"), foot)
+	var look: StringName = HOME_LOOK.get(cell, &"cottage_0")
+	var home: Node2D = _stand_picture(look, foot)
+	if lit:
+		home.draw.connect(_draw_lit_windows.bind(home, look, cell))
+		_glowing.append(home)
 	if adopter:
 		# On a post in the yard, left of the gate.
 		home.draw.connect(_draw_emblem.bind(home, Vector2(-92, 56), adopter))
@@ -268,3 +296,124 @@ func _draw_lighthouse(house: Rect2, adopter: AdopterData) -> void:
 		adopter.roof_color
 	)
 	draw_rect(Rect2(mid - 16, tower.end.y - 50, 32, 50), Color("8a5a34"))
+
+
+# --- Life in the town ---------------------------------------------------------
+
+
+## Trees and bushes in the yards and the square, odds and ends about the
+## shop, a bench, and lamps at the crossings. The same every day.
+func _green() -> void:
+	var lots: Array[Vector2i] = []
+	lots.append_array(house_cells)
+	lots.append_array(empty_lots)
+	lots.append(for_sale_lot)
+	var keeper: Vector2i = house_cells[GameState.ADOPTER_IDS.find("keeper")]
+	for i: int in lots.size():
+		var lot: Vector2i = lots[i]
+		if lot == keeper:
+			continue
+		var back: int = lot.y + house_size.y
+		# One front corner of each yard is where an animal may hide.
+		hiding_cells.append(Vector2i(lot.x + 1, back + 1))
+		if lot == for_sale_lot:
+			# The sign and the door take the back corners here.
+			_plant(&"flower_bush_%d" % (i % 4), Vector2i(lot.x + 3, back + 1), true)
+			continue
+		# A tree in one back corner, an apple tree at every other home.
+		var tree: StringName = &"apple_tree_%d" % (i % 2) if i % 2 == 0 else StringName("tree_%d" % (i % 3))
+		_plant(tree, Vector2i(lot.x, back))
+		tree_spots.append(_biome.cell_to_world(Vector2i(lot.x, back)) + Vector2(0, Biome.CELL * 0.3))
+		# Something in the other: flowers, a bush, an apple bush.
+		var other: StringName = [StringName("flower_bush_%d" % (i % 4)), StringName("bush_%d" % (i % 3)), &"apple_bush"][i % 3]
+		_plant(other, Vector2i(lot.x + 3, back), i % 3 == 0)
+	# The gardener keeps a scarecrow.
+	var garden: Vector2i = house_cells[GameState.ADOPTER_IDS.find("gardener")]
+	_plant(&"scarecrow", Vector2i(garden.x + 3, garden.y + house_size.y + 1))
+	_plant(&"carrot_crate", Vector2i(garden.x + 2, garden.y + house_size.y))
+	# The square: trees in two corners, flowers, and a bench to sit on.
+	var square: Rect2i = Island.TOWN_SQUARE
+	for corner: Vector2i in [square.position, Vector2i(square.end.x - 1, square.position.y)]:
+		_plant(&"apple_tree_0" if corner == square.position else &"tree_1", corner)
+		tree_spots.append(_biome.cell_to_world(corner) + Vector2(0, Biome.CELL * 0.3))
+	_plant(&"flower_bush_1", square.end - Vector2i.ONE, true)
+	_plant(&"flower_bush_2", Vector2i(square.position.x, square.end.y - 1), true)
+	_plant(&"park_bench", Vector2i(square.position.x + 1, square.end.y - 1), false, Vector2(Biome.CELL / 2.0, 0), 2)
+	hiding_cells.append(Vector2i(square.position.x + 1, square.position.y + 3))
+	# Outside the shop: what has just been delivered, and a table to rest at.
+	var front: int = shop_lot.y + house_size.y
+	_plant(&"crates", Vector2i(shop_lot.x, front))
+	_plant(&"sacks", Vector2i(shop_lot.x + 3, front))
+	_plant(&"street_barrel", Vector2i(shop_lot.x + 3, front + 1))
+	_plant(&"cafe_table", Vector2i(shop_lot.x, front + 1))
+	for cell: Vector2i in LAMP_CELLS:
+		var lamp: Node2D = Node2D.new()
+		lamp.draw.connect(_draw_lamp.bind(lamp))
+		_stand(lamp, cell)
+		_glowing.append(lamp)
+
+
+## Stand a picture on a cell (or `wide` cells from it), which can then not be
+## walked on. `flowers` marks it as somewhere butterflies come.
+func _plant(piece: StringName, cell: Vector2i, flowers: bool = false, shift: Vector2 = Vector2.ZERO, wide: int = 1) -> void:
+	var picture: Node2D = _stand_picture(piece, _biome.cell_to_world(cell) + Vector2(0, Biome.CELL * 0.3) + shift)
+	picture.add_to_group(&"town_green")
+	picture.set_meta(&"piece", piece)
+	for dx: int in wide:
+		_biome.grid.set_point_solid(cell + Vector2i(dx, 0), true)
+	if flowers:
+		flower_cells.append(cell)
+
+
+## How much brighter than daylight a thing must be drawn to show as lit
+## under tonight's darkness: the night dims everything by DayClock.light().
+func _lit_colour(warm: Color, strength: float) -> Color:
+	var night: Color = DayClock.light()
+	var dark: float = clampf(DayClock.darkness() * 1.6, 0.0, 1.0)
+	return Color(warm.r / maxf(night.r, 0.2), warm.g / maxf(night.g, 0.2), warm.b / maxf(night.b, 0.2), dark * strength)
+
+
+## Is anyone home here tonight? Everyone's home but an empty one; the
+## cottage for sale only once it is the player's.
+func _someone_home(cell: Vector2i) -> bool:
+	return cell != for_sale_lot or GameState.home_owned
+
+
+func _draw_lit_windows(home: Node2D, look: StringName, cell: Vector2i) -> void:
+	if DayClock.darkness() <= 0.0 or not _someone_home(cell):
+		return
+	var lit: StringName = LIT_PICTURE.get(String(look).split("_")[0], &"")
+	if lit == &"":
+		return
+	var region: Rect2 = PixelThings.REGIONS[lit]
+	home.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	home.draw_texture_rect_region(PixelLook.sheet(), Rect2(Vector2(-region.size.x / 2.0, -region.size.y).round(), region.size), region, _lit_colour(Color(1.0, 0.92, 0.7), 1.0))
+
+
+## A street lamp: a post with a lantern. After dark the lantern shines and
+## there is a pool of light on the ground under it.
+func _draw_lamp(lamp: Node2D) -> void:
+	var iron: Color = Color("3a3230")
+	if DayClock.darkness() > 0.0:
+		lamp.draw_set_transform(Vector2(0, -6), 0.0, Vector2(1.0, 0.5))
+		for ring: int in 8:
+			lamp.draw_circle(Vector2.ZERO, 126.0 - ring * 14.0, _lit_colour(Color(1.0, 0.86, 0.55), 0.045))
+		lamp.draw_set_transform(Vector2.ZERO)
+	lamp.draw_rect(Rect2(-8, -8, 16, 8), iron)
+	lamp.draw_rect(Rect2(-3, -92, 6, 86), iron)
+	lamp.draw_rect(Rect2(-12, -118, 24, 6), iron)
+	lamp.draw_rect(Rect2(-9, -112, 18, 20), Color("f4e3c1"))
+	lamp.draw_rect(Rect2(-9, -112, 18, 20), iron, false, 3.0)
+	lamp.draw_rect(Rect2(-6, -124, 12, 6), iron)
+	if DayClock.darkness() > 0.0:
+		lamp.draw_rect(Rect2(-7, -110, 14, 16), _lit_colour(Color(1.0, 0.9, 0.55), 1.0))
+		lamp.draw_circle(Vector2(0, -102), 26.0, _lit_colour(Color(1.0, 0.86, 0.5), 0.22))
+
+
+func _process(_delta: float) -> void:
+	var dark: float = DayClock.darkness()
+	if absf(dark - _dark_drawn) < 0.01:
+		return
+	_dark_drawn = dark
+	for thing: Node2D in _glowing:
+		thing.queue_redraw()
