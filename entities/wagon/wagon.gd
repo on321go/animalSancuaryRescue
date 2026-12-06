@@ -1,6 +1,6 @@
 class_name Wagon
 extends Interactable
-## The rescue wagon: a small solar-electric buggy. The player taps it to get
+## The rescue wagon: a small solar-electric buggy, drawn from pixel pictures. The player taps it to get
 ## in, drives it like walking but faster, and taps it again to park and get
 ## out. Befriended animals hop in when it is parked nearby.
 ##
@@ -15,8 +15,19 @@ extends Interactable
 @export var capacity: int = 3
 ## The cart's box, from the wagon's middle: how far back it starts, and how
 ## long it is with none, the small cart and the big cart (pixels).
-const CART_HITCH: float = 54.0
-const CART_LENGTHS: Array[float] = [0.0, 64.0, 104.0]
+const CART_HITCH: float = 86.0
+const CART_LENGTHS: Array[float] = [0.0, 138.0, 174.0]
+## The pictures (tools/make_pixel_wagon.py): each whole, and the part of it
+## that stands in front of whoever rides. They face right.
+const PICTURES: String = "res://art/wagon/pixel/%s.png"
+const CART_NAMES: Array[StringName] = [&"", &"cart_small", &"cart_big"]
+## How far the wheels sit below the wagon's place on the ground.
+const SINK: float = 4.0
+## The driver sits on the front seat: where the top of the head-and-shoulders
+## picture goes, and how much of the standing picture shows above the seat.
+const DRIVER_AT: Vector2 = Vector2(-9, -103)
+const DRIVER_SHOWS: float = 54.0
+static var _pictures: Dictionary[StringName, Texture2D] = {}
 @export var drive_speed: float = 430.0
 ## Speed with a flat battery.
 @export var limp_speed: float = 120.0
@@ -51,8 +62,8 @@ var _against: float = 0.0
 
 
 func _init() -> void:
-	pick_offset = Vector2(0, -30)
-	pick_radius = 58.0
+	pick_offset = Vector2(0, -52)
+	pick_radius = 84.0
 
 
 func _ready() -> void:
@@ -93,17 +104,17 @@ func cart_box() -> Rect2:
 ## The cart's box as drawn, with the wagon facing right.
 func _cart_box_right() -> Rect2:
 	var length: float = CART_LENGTHS[GameState.cart]
-	return Rect2(-CART_HITCH - length, -26.0, length, 18.0)
+	return Rect2(-CART_HITCH - length, -62.0, length, 20.0)
 
 
-## Where a seat is: the first ones along the cab, front to back, the rest
-## along the cart.
+## Where a seat is: the first ones in the cab, front to back (beside the
+## driver, then the back seat), the rest along the cart.
 func _seat_place(index: int) -> Vector2:
 	if index < capacity:
-		return Vector2(facing * lerpf(22.0, -22.0, index / maxf(1.0, capacity - 1.0)), -24)
+		return Vector2(facing * lerpf(-24.0, -66.0, index / maxf(1.0, capacity - 1.0)), -42)
 	var box: Rect2 = _cart_box_right()
 	var along: float = (index - capacity) / maxf(1.0, seats() - capacity - 1.0)
-	return Vector2(facing * lerpf(box.end.x - 14.0, box.position.x + 14.0, along), -21)
+	return Vector2(facing * lerpf(box.end.x - 62.0, box.position.x + 24.0, along), -40)
 
 
 ## Turn to face left (-1) or right (1). Everyone seated moves to the same
@@ -213,66 +224,50 @@ func is_charging() -> bool:
 	return not _moved and battery < 1.0
 
 
+static func _picture(named: StringName) -> Texture2D:
+	if not _pictures.has(named):
+		_pictures[named] = load(PICTURES % named)
+	return _pictures[named]
+
+
+## A picture with its wheels on the ground and its right-hand end at `right`.
+func _stand(canvas: CanvasItem, named: StringName, right: float) -> void:
+	var picture: Texture2D = _picture(named)
+	canvas.draw_texture(picture, Vector2(right - picture.get_width(), SINK - picture.get_height()))
+
+
 func _draw() -> void:
 	super._draw()
-	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.35))
-	draw_circle(Vector2.ZERO, 40.0, Color(0, 0, 0, 0.16))
-	draw_set_transform(Vector2.ZERO)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.16))
+	draw_circle(Vector2.ZERO, 88.0, Color(0, 0, 0, 0.16))
 	if GameState.cart > 0:
-		# The cart's shadow and the inside of its box, behind whoever rides.
 		var box: Rect2 = _cart_box_right()
-		draw_set_transform(Vector2(box.get_center().x * facing, 4), 0.0, Vector2(1.0, 0.35))
-		draw_circle(Vector2.ZERO, box.size.x * 0.55, Color(0, 0, 0, 0.16))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0))
-		draw_rect(Rect2(box.position.x, -38, box.size.x, 22), Color("8a6238"))
+		draw_set_transform(Vector2((box.get_center().x - 10.0) * facing, 2), 0.0, Vector2(1.0, 0.16))
+		draw_circle(Vector2.ZERO, box.size.x * 0.44, Color(0, 0, 0, 0.16))
 	# From here on everything is drawn facing right and mirrored when it faces left.
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0))
-	# Inside of the cab, behind driver and riders.
-	draw_rect(Rect2(-34, -44, 68, 30), Color("3f8a9a"))
+	if GameState.cart > 0:
+		_stand(self, CART_NAMES[GameState.cart], -CART_HITCH)
+	var body: Texture2D = _picture(&"wagon")
+	_stand(self, &"wagon", body.get_width() / 2.0)
 	if driver:
-		draw_circle(Vector2(-12, -42), 13.0, Color("f6d2b0"))
-		draw_circle(Vector2(-8, -43), 2.0, Color("3a2e2a"))
-		draw_circle(Vector2(-16, -43), 2.0, Color("3a2e2a"))
+		# The player, from the hips up, on the front seat behind the wheel.
+		var who: Texture2D = PlayerVisual._pixel_picture(&"right")
+		draw_texture_rect_region(who, Rect2(DRIVER_AT.x, DRIVER_AT.y, who.get_width(), DRIVER_SHOWS), Rect2(0, 0, who.get_width(), DRIVER_SHOWS))
 
 
 func _draw_front() -> void:
 	var canvas: Node2D = _front
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Drawn facing right, and mirrored when the wagon faces left.
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0))
 	if GameState.cart > 0:
-		# The cart: a wooden box on two wheels, on a bar behind the wagon.
-		var box: Rect2 = _cart_box_right()
-		canvas.draw_line(Vector2(-38, -14), Vector2(box.end.x, -14), Color("47606a"), 4.0)
-		canvas.draw_rect(box, Color("b9895a"))
-		canvas.draw_rect(Rect2(box.position, Vector2(box.size.x, 4)), Color("d3a676"))
-		var plank: float = box.position.x + 20.0
-		while plank < box.end.x - 4.0:
-			canvas.draw_line(Vector2(plank, box.position.y + 4), Vector2(plank, box.end.y), Color("9a6b3f"), 1.5)
-			plank += 20.0
-		for x: float in [box.position.x + 15.0, box.end.x - 15.0]:
-			canvas.draw_circle(Vector2(x, -5), 10.0, Color("3d3a3a"))
-			canvas.draw_circle(Vector2(x, -5), 4.5, Color("d5d0c8"))
-			var turn: Vector2 = Vector2.RIGHT.rotated(_roll) * 8.0
-			canvas.draw_line(Vector2(x, -5) - turn, Vector2(x, -5) + turn, Color("3d3a3a"), 2.0)
-	# Body.
-	canvas.draw_rect(Rect2(-38, -30, 76, 22), Color("5fb7c9"))
-	canvas.draw_rect(Rect2(-38, -30, 76, 5), Color("8fd3e0"))
-	canvas.draw_circle(Vector2(33, -19), 4.0, Color("ffe27a"))
-	for x: float in [-24.0, 24.0]:
-		canvas.draw_circle(Vector2(x, -5), 11.0, Color("3d3a3a"))
-		canvas.draw_circle(Vector2(x, -5), 5.0, Color("d5d0c8"))
-		var spoke: Vector2 = Vector2.RIGHT.rotated(_roll) * 9.0
-		canvas.draw_line(Vector2(x, -5) - spoke, Vector2(x, -5) + spoke, Color("3d3a3a"), 2.0)
-	# Roof posts and the solar panel.
-	for x: float in [-34.0, 34.0]:
-		canvas.draw_line(Vector2(x, -30), Vector2(x, -66), Color("47606a"), 4.0)
-	canvas.draw_rect(Rect2(-42, -74, 84, 10), Color("243b6b"))
-	for i: int in range(1, 6):
-		canvas.draw_line(Vector2(-42 + i * 14, -74), Vector2(-42 + i * 14, -64), Color("5b7fc4"), 1.5)
-	canvas.draw_rect(Rect2(-42, -74, 84, 10), Color("5b7fc4"), false, 1.5)
+		_stand(canvas, StringName(String(CART_NAMES[GameState.cart]) + "_front"), -CART_HITCH)
+	_stand(canvas, &"wagon_front", _picture(&"wagon").get_width() / 2.0)
 	# Battery gauge above the roof: it reads the same way round either way.
 	canvas.draw_set_transform(Vector2.ZERO)
-	var gauge: Rect2 = Rect2(-24, -94, 48, 13)
+	var gauge: Rect2 = Rect2(-24, -152, 48, 13)
 	canvas.draw_rect(gauge.grow(2.0), Color(1, 1, 1, 0.9))
 	canvas.draw_rect(Rect2(gauge.end.x + 2.0, gauge.position.y + 3.0, 3.0, 7.0), Color(1, 1, 1, 0.9))
 	canvas.draw_rect(gauge, Color("39424a"))
@@ -284,7 +279,7 @@ func _draw_front() -> void:
 	canvas.draw_rect(Rect2(gauge.position, Vector2(gauge.size.x * battery, gauge.size.y)), level)
 	if is_charging():
 		# A little sun, pulsing, while the panel is charging.
-		var sun: Vector2 = Vector2(-40, -88)
+		var sun: Vector2 = Vector2(-40, -146)
 		var pulse: float = 1.0 + 0.15 * sin(_time * 5.0)
 		for i: int in 8:
 			var ray: Vector2 = Vector2.RIGHT.rotated(TAU * i / 8.0 + _time)

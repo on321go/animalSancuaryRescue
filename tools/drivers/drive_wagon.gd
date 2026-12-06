@@ -42,7 +42,7 @@ func _run() -> void:
 	var places: Array[float] = []
 	for i: int in 3:
 		places.append(riders[i].position.x)
-		check(riders[i].get_parent() == wagon and absf(riders[i].position.x) <= 26.0, "rider %d sits inside the cab (x %d)" % [i + 1, int(riders[i].position.x)])
+		check(riders[i].get_parent() == wagon and riders[i].position.x <= -20.0 and riders[i].position.x >= -70.0, "rider %d sits inside the cab (x %d)" % [i + 1, int(riders[i].position.x)])
 	check(places[0] - places[1] >= 18.0 and places[1] - places[2] >= 18.0, "the three sit apart from each other, front to back")
 	await wait(0.3)
 	await shot("w_three")

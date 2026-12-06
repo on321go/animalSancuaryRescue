@@ -86,6 +86,13 @@ a pack pixel is two of the animals' pixels. The girl is shrunk like the animals 
 picture's shadow and the patch between her legs are removed by rule, and all four are brought to 90 tall.
 Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.
 
+## make_pixel_wagon.py
+
+Makes the wagon's pictures in `art/wagon/pixel` from Joey's two side views in `art_assets/wagon` (`cart_side.png`, `trailer_side.png`): each read at its own grid
+(6.2 source pixels to one), the paper and the drawn shadow rubbed out, turned to face right. Every picture comes whole and as `_front`, the parts that stand in front of
+whoever rides (boxes at the top of the script, picked by eye). The small cart is the trailer with the stretch between its wheels cut out.
+Run it from the project folder: `python3 tools/make_pixel_wagon.py art_assets`, then Godot `--import`. `tools/run/looks/wagon.gd` takes pictures of the wagon empty, driven, with each cart, facing left and at night.
+
 ## make_pixel_coats.py
 
 Makes coats 2 to 5 of each pixel animal (`<species>_1.png` to `_4.png`) from the picture as drawn, by recolouring

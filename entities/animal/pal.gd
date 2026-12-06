@@ -17,10 +17,10 @@ enum Mode { HOME, ALONG, GOING_HOME }
 ## pile up on one spot.
 const PLACES: Array[Vector2] = [Vector2(-1.2, 0.7), Vector2(1.2, 0.8), Vector2(0.0, 1.5)]
 ## The same beside the wagon: wider, so nobody runs under the wheels.
-const WAGON_PLACES: Array[Vector2] = [Vector2(-1.7, 0.5), Vector2(1.7, 0.6), Vector2(0.0, 1.7)]
+const WAGON_PLACES: Array[Vector2] = [Vector2(-2.1, 0.6), Vector2(2.1, 0.7), Vector2(0.0, 1.7)]
 ## And with a cart hitched on behind: the one on that side drops below it.
 ## Both lists are for a wagon facing right, and mirror when it faces left.
-const CART_PLACES: Array[Vector2] = [Vector2(-1.6, 1.5), Vector2(1.7, 0.6), Vector2(0.2, 1.8)]
+const CART_PLACES: Array[Vector2] = [Vector2(-1.9, 1.6), Vector2(2.1, 0.7), Vector2(0.3, 1.8)]
 ## Beside the wagon it heads for where the wagon will be this many seconds
 ## on, so it runs alongside and not behind.
 const LEAD_SECONDS: float = 0.35

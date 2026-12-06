@@ -246,7 +246,7 @@ func phase_one() -> void:
 		if r.call(&"is_riding") and r.get_parent() == wagon:
 			riding += 1
 			xs.append(r.position.x)
-			if absf(r.position.x) <= 26.0:
+			if absf(r.position.x) >= 20.0 and absf(r.position.x) <= 70.0:
 				in_cab += 1
 			elif r.position.x >= box.position.x + 8.0 and r.position.x <= box.end.x - 8.0:
 				in_cart += 1
@@ -258,7 +258,7 @@ func phase_one() -> void:
 	check(in_cab == 3 and in_cart == 5 and spaced, "three sit in the wagon and five along the cart, each in its own seat (%d and %d)" % [in_cab, in_cart])
 	check(not wagon.call(&"has_free_seat"), "and then it is full")
 	var seated: Array = wagon.get(&"_seats")
-	check(wagon.get(&"facing") == -1.0 and (seated[0] as Node2D).position.x < -15.0 and (seated[7] as Node2D).position.x > box.get_center().x, "facing left, the first seat is at the front and the last at the back of the cart")
+	check(wagon.get(&"facing") == -1.0 and (seated[0] as Node2D).position.x < (seated[2] as Node2D).position.x - 30.0 and (seated[7] as Node2D).position.x > box.get_center().x, "facing left, the first seat is at the front and the last at the back of the cart")
 	await shot("k7_eight_riding")
 	# One gets out at home and its seat can be taken again.
 	residents[5].call(&"toggle_ride")
@@ -274,7 +274,7 @@ func phase_one() -> void:
 	player.call(&"move_to", wagon.position + Vector2(64 * 10, 0))
 	await wait(3.0)
 	check(residents[7].get_parent() == wagon and residents[7].position.is_equal_approx(Vector2(-seat_was.x, seat_was.y)) and wagon.position.distance_to(from) > 200.0, "the cart's riders ride along when the wagon drives, in the same seats mirrored once it turns right")
-	check(wagon.get(&"facing") == 1.0 and (seated[0] as Node2D).position.x > 15.0 and (seated[7] as Node2D).position.x < -100.0 and (wagon.call(&"cart_box") as Rect2).end.x < 0.0, "and the wagon faces right again with the cart behind")
+	check(wagon.get(&"facing") == 1.0 and (seated[0] as Node2D).position.x > (seated[2] as Node2D).position.x + 30.0 and (seated[7] as Node2D).position.x < -100.0 and (wagon.call(&"cart_box") as Rect2).end.x < 0.0, "and the wagon faces right again with the cart behind")
 	await shot("k8_driving")
 	# Straight up or down it keeps the way it last faced.
 	var before_up: Vector2 = wagon.position
