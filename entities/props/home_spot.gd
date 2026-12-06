@@ -17,7 +17,7 @@ const NEAR: float = 170.0
 ## Where each door's picture is, from this spot's origin.
 const DOOR_BOX: Rect2 = Rect2(-68, -57, 42, 56)
 const EXIT_BOX: Rect2 = Rect2(-33, -87, 66, 87)
-const SHOP_DOOR_BOX: Rect2 = Rect2(-40, -108, 52, 66)
+const SHOP_DOOR_BOX: Rect2 = Rect2(-58, -104, 48, 60)
 ## The doors between the home's rooms, seen edge on in a side wall: this
 ## spot stands in the wall, at the floor's edge.
 const EAST_BOX: Rect2 = Rect2(-4, -86, 22, 86)

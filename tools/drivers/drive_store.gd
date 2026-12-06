@@ -110,7 +110,7 @@ func _run() -> void:
 		var cost: int = furniture_script.call(&"price", entry.id)
 		dearest = maxi(dearest, cost)
 		total += cost
-	check(dearest == 40 and total == 379 and furniture_script.call(&"price", &"room_2") == 60 and furniture_script.call(&"price", &"sofa", &"nowhere") == -1, "prices are kept by town: 379 mushrooms for all twenty-five in Morgan Town, none dearer than 40, a room for 60, and no price in a town without a shop")
+	check(dearest == 15 and total == 180 and furniture_script.call(&"price", &"room_2") == 15 and furniture_script.call(&"price", &"sofa", &"nowhere") == -1, "prices are kept by town: 180 mushrooms for all twenty-five in Morgan Town, none dearer than 15, a room for 15, and no price in a town without a shop")
 	# A picked mushroom goes into the purse.
 	state.call(&"add_item", &"mushroom")
 	check(state.get(&"purse") == 1 and (state.call(&"bag_stacks") as Array).is_empty(), "a picked mushroom goes into the purse, not the bag")
@@ -181,11 +181,11 @@ func _run() -> void:
 	await wait(0.3)
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.4)
-	check(state.call(&"owns_furniture", &"chair") and state.get(&"purse") == 62 and (tiles[&"chair"] as BaseButton).disabled and card.visible, "a tap on the chair buys it for 8 and the store stays open, the chair ticked")
+	check(state.call(&"owns_furniture", &"chair") and state.get(&"purse") == 66 and (tiles[&"chair"] as BaseButton).disabled and card.visible, "a tap on the chair buys it for 4 and the store stays open, the chair ticked")
 	check((state.get(&"home_stored") as Array) == [&"chair"] and not (state.call(&"home_pieces") as Array).has(&"chair"), "the chair waits at home to be placed: it is not out in the room yet")
 	await click((tiles[&"chair"] as Control).get_global_rect().get_center())
 	await wait(0.3)
-	check(state.get(&"purse") == 62 and not state.call(&"buy_furniture", &"chair"), "it cannot be bought twice")
+	check(state.get(&"purse") == 66 and not state.call(&"buy_furniture", &"chair"), "it cannot be bought twice")
 	state.set(&"purse", 9)
 	await wait(0.3)
 	check((tiles[&"sofa"] as BaseButton).disabled and not (tiles[&"herbs"] as BaseButton).disabled and not state.call(&"buy_furniture", &"sofa") and state.get(&"purse") == 9, "with 9 mushrooms the sofa cannot be bought and the herbs can")
@@ -194,11 +194,11 @@ func _run() -> void:
 	await wait(0.3)
 	check((counter.get(&"_mushrooms") as int) == 9, "the purse on the screen shows 9")
 	# Everything else, then home to see it.
-	state.set(&"purse", 375)
+	state.set(&"purse", 180)
 	for entry: Dictionary in items:
 		if entry.id != &"chair":
 			state.call(&"buy_furniture", entry.id)
-	check((state.get(&"furniture") as Array).size() == 25 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 25, "all twenty-five bought for 379 in all (4 left of 375 and the 8 already spent), all waiting to be placed")
+	check((state.get(&"furniture") as Array).size() == 25 and state.get(&"purse") == 4 and (state.get(&"home_stored") as Array).size() == 25, "all twenty-five bought for 180 in all (4 left of 180 and the 4 already spent), all waiting to be placed")
 	# Put each out in its first place, as a player might.
 	for entry: Dictionary in items:
 		if entry.has("cell"):

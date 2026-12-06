@@ -8,6 +8,10 @@ skin tone, shrinks it so that it stands a little taller than the girl (SHRINK so
 one picture pixel), cuts the colours down and darkens its outside edge as the girl's is.
 Each also gets <name>_bust.png, from the waist up and about twice as fine, for cards.
 
+Since 5 Dec 2026 (night) every figure keeps the skin it was drawn with (tone="light" for all):
+Joey found the recoloured ones looked off and will make standard figures and clothing to
+assemble instead. The recolouring below is kept, unused, for reference.
+
 Skin: every source figure is light-skinned. The skin is found by colour (the face first, then
 whatever on the head and the bare arms has the face's hue and is as strongly coloured) and is
 multiplied from the face's colour to the tone wanted, so the shading stays. Hats, sleeves,
@@ -31,15 +35,15 @@ TONES = {"light": None, "tan": (200, 144, 102), "brown": (160, 104, 72), "deep":
 # figure, drop = boxes (x0, y0, x1, y1) of things that are skin-coloured but not skin.
 PEOPLE = {
     "baker":       dict(src="10_49_47 AM-1", tone="light", hands=(0.47, 0.66, 0.2)),
-    "gardener":    dict(src="10_49_48 AM-2", tone="brown", hands=(0.455, 0.66, 0.2), drop=[(0.72, 0.15, 1, 0.3)]),
-    "keeper":      dict(src="10_43_01 AM-4", tone="deep", hands=(0.50, 0.62, 0.3), drop=[(0, 0.27, 0.33, 0.47), (0.33, 0.30, 0.7, 0.47)]),
-    "librarian":   dict(src="10_43_02 AM-5", tone="brown", hands=(0.50, 0.66, 0.2), drop=[(0.6, 0.5, 1, 0.6)]),
-    "fisher":      dict(src="10_43_02 AM-6", tone="tan", hands=(0.50, 0.62, 0.25)),
-    "teacher":     dict(src="10_43_00 AM-2", tone="tan", hands=(0.455, 0.66, 0.2)),
+    "gardener":    dict(src="10_49_48 AM-2", tone="light", hands=(0.455, 0.66, 0.2), drop=[(0.72, 0.15, 1, 0.3)]),
+    "keeper":      dict(src="10_43_01 AM-4", tone="light", hands=(0.50, 0.62, 0.3), drop=[(0, 0.27, 0.33, 0.47), (0.33, 0.30, 0.7, 0.47)]),
+    "librarian":   dict(src="10_43_02 AM-5", tone="light", hands=(0.50, 0.66, 0.2), drop=[(0.6, 0.5, 1, 0.6)]),
+    "fisher":      dict(src="10_43_02 AM-6", tone="light", hands=(0.50, 0.62, 0.25)),
+    "teacher":     dict(src="10_43_00 AM-2", tone="light", hands=(0.455, 0.66, 0.2)),
     "carpenter":   dict(src="10_43_03 AM-7", tone="light", hands=(0.47, 0.66, 0.2)),
-    "mailcarrier": dict(src="10_43_04 AM-8", tone="deep", hands=(0.47, 0.66, 0.2)),
+    "mailcarrier": dict(src="10_43_04 AM-8", tone="light", hands=(0.47, 0.66, 0.2)),
     # Two with no home and no request yet: they stand in the square.
-    "elder":       dict(src="10_43_00 AM-1", tone="tan", hands=(0.50, 0.66, 0.25)),
+    "elder":       dict(src="10_43_00 AM-1", tone="light", hands=(0.50, 0.66, 0.25)),
     "cook":        dict(src="10_43_01 AM-3", tone="light", hands=(0.50, 0.64, 0.3), drop=[(0, 0, 1, 0.125)]),
 }
 

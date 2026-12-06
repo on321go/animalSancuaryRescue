@@ -77,13 +77,14 @@ const KIND_OF: Dictionary[StringName, StringName] = {
 ## everywhere. Only Morgan Town has a shop so far.
 const PRICES: Dictionary[StringName, Dictionary] = {
 	&"morgan_town": {
-		&"flower_pot": 5, &"leaf_plant": 6, &"herbs": 6, &"chair": 8, &"nightstand": 10,
-		&"runner": 10, &"low_shelf": 15, &"pantry": 20, &"sofa": 25, &"rug_blue": 25,
-		&"stool": 5, &"vase": 5, &"side_chair": 8, &"plant_bowl": 8, &"tall_plant": 10, &"chest": 12,
-		&"cloth_table": 14, &"bench": 14, &"oval_table": 15, &"dish_shelf": 18, &"rug_square": 20,
-		&"long_table": 20, &"red_bed": 25, &"big_bed": 35, &"fireplace": 40,
-		# Rooms added to the home, bought at their doors there.
-		&"room_2": 60, &"room_3": 60, &"room_4": 90,
+		&"flower_pot": 2, &"leaf_plant": 3, &"herbs": 3, &"chair": 4, &"nightstand": 5,
+		&"runner": 5, &"low_shelf": 8, &"pantry": 10, &"sofa": 12, &"rug_blue": 12,
+		&"stool": 2, &"vase": 2, &"side_chair": 4, &"plant_bowl": 4, &"tall_plant": 5, &"chest": 6,
+		&"cloth_table": 7, &"bench": 7, &"oval_table": 8, &"dish_shelf": 9, &"rug_square": 10,
+		&"long_table": 10, &"red_bed": 12, &"big_bed": 15, &"fireplace": 15,
+		# Rooms added to the home, bought at their doors there. The home
+		# itself (GameState.HOME_PRICE, 30) is the dearest thing there is.
+		&"room_2": 15, &"room_3": 15, &"room_4": 15,
 	},
 }
 
