@@ -116,6 +116,9 @@ func _run() -> void:
 	check(state.get(&"home_owned") and not card.visible, "pressing it buys the home and closes the card")
 	check(state.get(&"purse") == 7, "the 30 came out of the purse (7 left)")
 	check(not state.call(&"buy_home"), "it cannot be bought twice")
+	# The celebration's banner comes up; put it away (drive_celebrate checks it).
+	await wait(2.2)
+	hud_card("BuyCelebration").call(&"close_banner")
 	# In through the door.
 	var before: Vector2 = player.position
 	var door: Node2D = spot(1)

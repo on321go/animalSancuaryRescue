@@ -105,6 +105,12 @@ func _on_buy(id: StringName) -> void:
 	if GameState.buy_furniture(id):
 		_bumped = id
 		_bump = 1.0
+		Events.bought_at_card.emit(&"furniture", id)
+
+
+## Where a piece's tile is on the screen.
+func tile_rect(id: StringName) -> Rect2:
+	return _tiles[id].get_global_rect()
 
 
 func _process(delta: float) -> void:

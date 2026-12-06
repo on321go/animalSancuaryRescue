@@ -67,6 +67,7 @@ func close() -> void:
 func _on_buy() -> void:
 	if GameState.buy_room(room):
 		close()
+		Events.bought_at_card.emit(&"room", &"")
 
 
 func _process(_delta: float) -> void:

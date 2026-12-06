@@ -206,6 +206,18 @@ func _celebrate(big: bool) -> void:
 	)
 
 
+## A happy hop and a heart with the player, for something they are glad of.
+func cheer() -> void:
+	if _caring:
+		return
+	visual.call(&"play", &"happy")
+	_emote(Emote.Kind.HEART)
+	get_tree().create_timer(1.3).timeout.connect(func() -> void:
+		if not _caring:
+			_set_moving(_moving, true)
+	)
+
+
 ## Happy today or not, as it shows: a springier hop, and a heart to come.
 func _show_mood() -> void:
 	if visual.has_method(&"set_bounce"):

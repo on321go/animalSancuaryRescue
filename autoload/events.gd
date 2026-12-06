@@ -54,6 +54,9 @@ signal furniture_bought(id: StringName)
 ## A closed door to a room not yet added was tapped; and a room was added.
 signal room_door_opened(room: int)
 signal room_bought
+## Something was bought with mushrooms at its card, so it is time to
+## celebrate: what is "home", "room" or "furniture", and id is the piece.
+signal bought_at_card(what: StringName, id: StringName)
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)
 ## The player wants to choose a bed for an animal.
