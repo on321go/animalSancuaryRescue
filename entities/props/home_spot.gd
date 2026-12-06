@@ -8,6 +8,9 @@ enum Kind { SIGN, DOOR, EXIT, BED, SHOP_DOOR, SHOP_EXIT, ROOM_EAST, ROOM_WEST }
 
 var kind: Kind = Kind.SIGN
 var island: Island
+## For a door in a room's side wall: the room it is in and the room beyond.
+var room_from: int = 0
+var room_to: int = 1
 
 ## How close the player has to be for a door to light up, in pixels.
 const NEAR: float = 170.0
@@ -67,7 +70,9 @@ func _process(delta: float) -> void:
 	if kind == Kind.EXIT or kind == Kind.SHOP_DOOR or kind == Kind.SHOP_EXIT or kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST or (kind == Kind.DOOR and GameState.home_owned):
 		var player: Node2D = get_tree().get_first_node_in_group(&"player") as Node2D
 		var foot: Vector2 = global_position + Vector2(_box().get_center().x, 0)
-		var here: bool = island.in_home() if (kind == Kind.EXIT or kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST) else (island.in_shop() if kind == Kind.SHOP_EXIT else not island.indoors())
+		var here: bool = island.in_home() if kind == Kind.EXIT else (island.in_shop() if kind == Kind.SHOP_EXIT else not island.indoors())
+		if kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST:
+			here = island.in_home() and island.home_room.current_room() == room_from
 		if player and player.global_position.distance_to(foot) <= NEAR and here:
 			wanted = 1.0
 	_near = move_toward(_near, wanted, delta * 5.0)
@@ -112,10 +117,12 @@ func _on_interact(by: Player) -> void:
 			island.enter_shop()
 		Kind.SHOP_EXIT:
 			island.leave_shop()
-		Kind.ROOM_EAST:
-			island.go_home_room(1)
-		Kind.ROOM_WEST:
-			island.go_home_room(0)
+		Kind.ROOM_EAST, Kind.ROOM_WEST:
+			if GameState.owns_room(room_to):
+				# Through an east door into the next room's west side, and back.
+				island.go_home_room(room_to, HomeRoom.Side.WEST if kind == Kind.ROOM_EAST else HomeRoom.Side.EAST)
+			else:
+				Events.room_door_opened.emit(room_to)
 
 
 func _draw() -> void:
@@ -143,8 +150,10 @@ func _draw() -> void:
 		Kind.SHOP_DOOR:
 			_draw_lit_door(SHOP_DOOR_BOX)
 		Kind.ROOM_EAST:
+			_draw_price_tag(EAST_BOX, -1.0)
 			_draw_lit_side(EAST_BOX, 1.0)
 		Kind.ROOM_WEST:
+			_draw_price_tag(WEST_BOX, 1.0)
 			_draw_lit_side(WEST_BOX, -1.0)
 		Kind.BED:
 			# A moon above the bed, as above the sanctuary cottage's door.
@@ -190,3 +199,20 @@ func _draw_lit_side(box: Rect2, way: float) -> void:
 	draw_colored_polygon(arrow, Color(1, 1, 1, 0.95 * _near))
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color("8a5a34", 0.9 * _near), 2.5, true)
+
+
+## On a shut door to a room not yet added: a tag with its price in
+## mushrooms, hung on the room's side of it (`inward` is 1 or -1).
+func _draw_price_tag(box: Rect2, inward: float) -> void:
+	if GameState.owns_room(room_to):
+		return
+	var at: Vector2 = Vector2(box.get_center().x + inward * 44.0, box.position.y - 6.0 + sin(_time * 2.0) * 2.0)
+	var tag: Rect2 = Rect2(at - Vector2(34, 17), Vector2(68, 34))
+	var paper: StyleBoxFlat = StyleBoxFlat.new()
+	paper.bg_color = Color("f4e3c1")
+	paper.border_color = Color("8a5a34")
+	paper.set_border_width_all(3)
+	paper.set_corner_radius_all(10)
+	draw_style_box(paper, tag)
+	ItemIcons.draw(self, &"mushroom", at + Vector2(-16, 0), 0.42)
+	draw_string(ThemeDB.fallback_font, at + Vector2(-2, 7), str(GameState.room_price(room_to)), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("5a4a42"))

@@ -1,15 +1,19 @@
 class_name HomeRoom
 extends Node2D
-## The inside of the player's home: a room on a screen of its own, and a
-## second room beside it once that is bought at the shop. They stand far out
+## The inside of the player's home: a room on a screen of its own, and up to
+## three more in a row with it, each bought at its closed door in the home. They stand far out
 ## at sea in a corner of the island's map, with black all round, so the
 ## player, pals, taps and paths work in them as they do anywhere; going in,
 ## out and between them moves the player there and back.
 
 ## The first room's floor, in cells.
 const FLOOR: Rect2i = Rect2i(316, 12, 12, 6)
-## Every room's floor: the first, then the room through its east wall.
-const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6)]
+## Every room's floor. In the home they stand in a row: room 2, the first
+## room (0), room 1, room 3. On the map they are apart, inside DARK.
+const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6), Rect2i(300, 12, 12, 6), Rect2i(330, 26, 12, 6)]
+## The room through each room's west and east walls; -1 for none.
+const NEIGHBOURS: Array[Array] = [[2, 1], [0, 3], [-1, 0], [1, -1]]
+enum Side { WEST, EAST }
 ## Black for this far round the floors, so no sea shows on any screen.
 const DARK: Rect2i = Rect2i(286, -8, 68, 48)
 ## Where the front door is along the first room's back wall, in cells from
@@ -31,12 +35,14 @@ var _bed: HomeSpot
 var _marks: Node2D
 ## Each standing piece's picture, by id.
 var _pieces: Dictionary[StringName, Node2D] = {}
-## The doors between the rooms, and the second room's lamp, once it is bought.
-var _second: Array[Node] = []
+## The doors in the side walls: open ones between rooms, closed ones for sale.
+var _doors: Array[HomeSpot] = []
+var _lamp: Node2D
 var _time: float = 0.0
 ## Whether the view is being held on a room, and how it moved before.
 var _held: bool = false
 var _smooth: bool = true
+var _limits: Array[int] = [0, 0, 0, 0]
 ## Whether the furniture is being moved about, and the piece picked up.
 var arranging: bool = false
 var picked: StringName = &""
@@ -51,7 +57,8 @@ func setup(island: Island) -> void:
 	var out: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out.position = island.cell_to_world(FLOOR.position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out)
-	_open_second()
+	_clear_doorways()
+	_hang_doors()
 	Events.room_bought.connect(_on_room_bought)
 	# The furniture, each piece where the player last put it.
 	_refurnish()
@@ -68,39 +75,80 @@ func setup(island: Island) -> void:
 	_curtain.z_index = 100
 	_curtain.draw.connect(_draw_curtain)
 	add_child(_curtain)
-	# A lamp, so the room is light at night.
-	add_child(Glow.make(Vector2(FLOOR.get_center() * Biome.CELL), 900.0, 1.1))
+	# One lamp, in whichever room the player is in, so that room is light at
+	# night and the island has no more lights than it had.
+	_lamp = Glow.make(Vector2(FLOOR.get_center() * Biome.CELL), 900.0, 1.1)
+	add_child(_lamp)
 
 
 ## How many rooms the home has.
 func rooms() -> int:
-	return clampi(GameState.home_rooms, 1, FLOORS.size())
+	return owned().size()
 
 
-## The second room, if it is owned and not open yet: the two doors between
-## the rooms and its lamp.
-func _open_second() -> void:
-	if rooms() < 2 or not _second.is_empty():
-		return
-	var east: HomeSpot = HomeSpot.make(HomeSpot.Kind.ROOM_EAST, _island)
-	east.position = _foot(Vector2i(FLOORS[0].size.x, SIDE_ROW), 0) - Vector2(Biome.CELL / 2.0, 0)
-	var west: HomeSpot = HomeSpot.make(HomeSpot.Kind.ROOM_WEST, _island)
-	west.position = _foot(Vector2i(-1, SIDE_ROW), 1) + Vector2(Biome.CELL / 2.0 - 1.0, 0)
-	var lamp: Node = Glow.make(Vector2(FLOORS[1].get_center() * Biome.CELL), 900.0, 1.1)
-	_island.entities.add_child(east)
-	_island.entities.add_child(west)
-	add_child(lamp)
-	_second = [east, west, lamp]
+## The rooms the home has, by number, the first first.
+func owned() -> Array[int]:
+	var list: Array[int] = [0]
+	for room: int in FLOORS.size():
+		if room > 0 and GameState.home_extra.has(room):
+			list.append(room)
+	return list
 
 
-## The second room was bought: open it, and put away anything standing in
-## the new doorway.
+## Whether a room, if added, would open off a room the home already has.
+static func joins_owned(room: int) -> bool:
+	if room <= 0 or room >= FLOORS.size():
+		return false
+	for other: int in NEIGHBOURS[room]:
+		if other >= 0 and GameState.owns_room(other):
+			return true
+	return false
+
+
+## The room a piece is out in: its own, or the first if that room is gone.
+func _room_of(id: StringName) -> int:
+	var room: int = GameState.furniture_room(id)
+	return room if room < FLOORS.size() and GameState.owns_room(room) else 0
+
+
+## The doors in the side walls of every room the home has: an open one where
+## the room beyond is there, a closed one with its price where it is not yet.
+func _hang_doors() -> void:
+	for door: HomeSpot in _doors:
+		door.get_parent().remove_child(door)
+		door.queue_free()
+	_doors.clear()
+	for room: int in owned():
+		for side: int in [Side.WEST, Side.EAST]:
+			var beyond: int = NEIGHBOURS[room][side]
+			if beyond < 0:
+				continue
+			var door: HomeSpot = HomeSpot.make(HomeSpot.Kind.ROOM_EAST if side == Side.EAST else HomeSpot.Kind.ROOM_WEST, _island)
+			door.room_from = room
+			door.room_to = beyond
+			if side == Side.EAST:
+				door.position = _foot(Vector2i(FLOORS[room].size.x, SIDE_ROW), room) - Vector2(Biome.CELL / 2.0, 0)
+			else:
+				door.position = _foot(Vector2i(-1, SIDE_ROW), room) + Vector2(Biome.CELL / 2.0 - 1.0, 0)
+			_island.entities.add_child(door)
+			_doors.append(door)
+
+
+## A room was added: its door opens, and the new room has doors of its own.
 func _on_room_bought() -> void:
-	_open_second()
-	for id: StringName in GameState.home_pieces():
-		if GameState.furniture_room(id) == 0 and Furniture.cells_of(id, GameState.furniture_cell(id)).has(Vector2i(FLOORS[0].size.x - 1, SIDE_ROW)):
-			GameState.store_furniture(id)
+	_hang_doors()
 	_refurnish()
+
+
+## Put away anything standing in a doorway: a save from before a wall had a
+## door may have a piece there.
+func _clear_doorways() -> void:
+	for id: StringName in GameState.home_pieces():
+		var ways: Array[Vector2i] = doorways(_room_of(id))
+		for filled: Vector2i in Furniture.cells_of(id, GameState.furniture_cell(id)):
+			if ways.has(filled) and id != &"bed":
+				GameState.home_stored.append(id)
+				break
 
 
 ## The cell just inside the front door.
@@ -108,28 +156,31 @@ func entry_cell() -> Vector2i:
 	return FLOOR.position + Vector2i(DOOR_COLUMN, 0)
 
 
-## The cell just inside a room's side of the door between the rooms.
-func side_cell(room: int) -> Vector2i:
-	return FLOORS[room].position + Vector2i(FLOORS[room].size.x - 1 if room == 0 else 0, SIDE_ROW)
+## The cell just inside a room's west or east door.
+func side_cell(room: int, side: int) -> Vector2i:
+	return FLOORS[room].position + Vector2i(FLOORS[room].size.x - 1 if side == Side.EAST else 0, SIDE_ROW)
 
 
-## The squares of a room that must stay clear: its doorways, the first one
-## being where its floor is walked out from.
+## The squares of a room that must stay clear: its doorways, open or still
+## closed. The first is where its floor is walked out from: the front door
+## in the first room, the door towards the first room in the others.
 func doorways(room: int) -> Array[Vector2i]:
 	var ways: Array[Vector2i] = []
 	if room == 0:
 		ways.append(Vector2i(DOOR_COLUMN, 0))
-		if rooms() > 1:
-			ways.append(Vector2i(FLOORS[0].size.x - 1, SIDE_ROW))
-	else:
-		ways.append(Vector2i(0, SIDE_ROW))
+	var sides: Array[int] = [Side.WEST, Side.EAST]
+	if room == 2:
+		sides = [Side.EAST, Side.WEST]
+	for side: int in sides:
+		if NEIGHBOURS[room][side] >= 0:
+			ways.append(Vector2i(FLOORS[room].size.x - 1 if side == Side.EAST else 0, SIDE_ROW))
 	return ways
 
 
 ## Which room a place is in.
 func room_at(world_pos: Vector2) -> int:
-	for room: int in range(rooms() - 1, 0, -1):
-		if framed(FLOORS[room]).grow(Biome.CELL * 2.0).has_point(world_pos):
+	for room: int in owned():
+		if room > 0 and Rect2(FLOORS[room].position * Biome.CELL, FLOORS[room].size * Biome.CELL).grow(Biome.CELL).has_point(world_pos):
 			return room
 	return 0
 
@@ -161,10 +212,22 @@ func _process(delta: float) -> void:
 			_held = true
 			_smooth = camera.position_smoothing_enabled
 			camera.position_smoothing_enabled = false
+			# The rooms are near the map's edge: the view must not stop there.
+			_limits = [camera.limit_left, camera.limit_top, camera.limit_right, camera.limit_bottom]
+			camera.limit_left = -10000000
+			camera.limit_top = -10000000
+			camera.limit_right = 10000000
+			camera.limit_bottom = 10000000
+		if not _island.in_shop():
+			_lamp.position = Vector2(FLOORS[current_room()].get_center() * Biome.CELL)
 		camera.offset = framed(ShopRoom.FLOOR if _island.in_shop() else FLOORS[current_room()]).get_center() + VIEW_SHIFT - camera.global_position
 	elif _held:
 		_held = false
 		camera.offset = Vector2.ZERO
+		camera.limit_left = _limits[0]
+		camera.limit_top = _limits[1]
+		camera.limit_right = _limits[2]
+		camera.limit_bottom = _limits[3]
 		camera.position_smoothing_enabled = _smooth
 		camera.reset_smoothing()
 
@@ -191,7 +254,7 @@ func _foot(cell: Vector2i, room: int = 0) -> Vector2:
 ## `cell` of `room` (its own room if none is given).
 func _piece_foot(id: StringName, cell: Vector2i, room: int = -1) -> Vector2:
 	var entry: Dictionary = Furniture.item(id)
-	var at: Vector2 = _foot(cell, GameState.furniture_room(id) if room < 0 else room) + entry.get("nudge", Vector2.ZERO)
+	var at: Vector2 = _foot(cell, _room_of(id) if room < 0 else room) + entry.get("nudge", Vector2.ZERO)
 	if entry.lies == Furniture.Lies.STANDING:
 		at += Vector2((entry.fills.x - 1) * Biome.CELL / 2.0, -4.0)
 	return at
@@ -211,7 +274,7 @@ func _refurnish() -> void:
 		node.get_parent().remove_child(node)
 		node.queue_free()
 	_pieces.clear()
-	for room: int in rooms():
+	for room: int in owned():
 		for y: int in range(FLOORS[room].position.y, FLOORS[room].end.y):
 			for x: int in range(FLOORS[room].position.x, FLOORS[room].end.x):
 				_island.grid.set_point_solid(Vector2i(x, y), false)
@@ -220,7 +283,7 @@ func _refurnish() -> void:
 		if entry.is_empty() or entry.lies != Furniture.Lies.STANDING:
 			continue   # rugs and wall pieces are drawn with the room
 		var cell: Vector2i = GameState.furniture_cell(id)
-		var room: int = mini(GameState.furniture_room(id), rooms() - 1)
+		var room: int = _room_of(id)
 		var picture: Node2D = Node2D.new()
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		picture.position = _piece_foot(id, cell, room)
@@ -230,7 +293,7 @@ func _refurnish() -> void:
 		_pieces[id] = picture
 		for filled: Vector2i in Furniture.cells_of(id, cell):
 			_island.grid.set_point_solid(FLOORS[room].position + filled, true)
-	_bed.position = _foot(GameState.furniture_cell(&"bed"), mini(GameState.furniture_room(&"bed"), rooms() - 1)) + Vector2(0, 31.0)
+	_bed.position = _foot(GameState.furniture_cell(&"bed"), _room_of(&"bed")) + Vector2(0, 31.0)
 	queue_redraw()
 	if _marks:
 		_marks.queue_redraw()
@@ -275,7 +338,7 @@ func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 	var taken: Dictionary[Vector2i, bool] = {}
 	var bed_here: bool = id == &"bed"
 	for other: StringName in GameState.home_pieces():
-		if other != id and GameState.furniture_room(other) == room:
+		if other != id and _room_of(other) == room:
 			bed_here = bed_here or other == &"bed"
 			for filled: Vector2i in Furniture.cells_of(other, GameState.furniture_cell(other)):
 				taken[filled] = true
@@ -331,7 +394,7 @@ func _stays_open(taken: Dictionary[Vector2i, bool], more: Array[Vector2i], bed: 
 func _pieces_in(room: int) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for id: StringName in GameState.home_pieces():
-		if not Furniture.item(id).is_empty() and mini(GameState.furniture_room(id), rooms() - 1) == room:
+		if not Furniture.item(id).is_empty() and _room_of(id) == room:
 			ids.append(id)
 	return ids
 
@@ -375,7 +438,7 @@ func set_arranging(on: bool) -> void:
 
 ## Whether a piece is out in the room the player is in.
 func _out_here(id: StringName) -> bool:
-	return not GameState.home_stored.has(id) and mini(GameState.furniture_room(id), rooms() - 1) == current_room()
+	return not GameState.home_stored.has(id) and _room_of(id) == current_room()
 
 
 ## A tap while the furniture is being moved about. Returns true if a piece
@@ -451,7 +514,7 @@ func _draw() -> void:
 	draw_rect(Rect2(DARK.position * cell, DARK.size * cell), Color.BLACK)
 	var wall: Vector2 = PixelLook.size(&"room_wall")
 	var tile: Vector2 = PixelLook.size(&"room_floor")
-	for room: int in rooms():
+	for room: int in owned():
 		var floor_rect: Rect2 = Rect2(FLOORS[room].position * cell, FLOORS[room].size * cell)
 		# The walls: a dark frame, and the stone back wall above the floor.
 		draw_rect(framed(FLOORS[room]), WALL_COLOUR)
@@ -470,17 +533,21 @@ func _draw() -> void:
 			PixelLook.draw(self, &"room_door", Vector2(floor_rect.position.x + (DOOR_COLUMN + 0.5) * cell, floor_rect.position.y), 0.0)
 		for column: float in ([2.5, 5.0] if room == 0 else [2.5, 6.0, 9.5]):
 			PixelLook.draw(self, &"room_window", Vector2(floor_rect.position.x + column * cell, floor_rect.position.y - 52.0), 0.0)
-		# The door between the rooms: an opening in the side wall, seen edge on.
-		if rooms() > 1:
-			var edge: float = floor_rect.end.x if room == 0 else floor_rect.position.x - 14.0
+		# The doors in the side walls, seen edge on: open where the room
+		# beyond is there, shut where it is still to be added.
+		for side: int in [Side.WEST, Side.EAST]:
+			var beyond: int = NEIGHBOURS[room][side]
+			if beyond < 0:
+				continue
+			var edge: float = floor_rect.end.x if side == Side.EAST else floor_rect.position.x - 14.0
 			var opening: Rect2 = Rect2(edge, floor_rect.position.y + SIDE_ROW * cell - 22.0, 14.0, cell + 22.0)
 			draw_rect(opening, Color("8a5a34"))
-			draw_rect(opening.grow_individual(-3.0, -5.0, -3.0, 0.0), Color("c9955c"))
+			draw_rect(opening.grow_individual(-3.0, -5.0, -3.0, 0.0), Color("c9955c") if GameState.owns_room(beyond) else Color("6e4526"))
 			draw_rect(Rect2(opening.position.x - 2.0, opening.position.y - 4.0, 18.0, 5.0), Color("5c3b22"))
 	# Rugs lie on the floor, under everyone's feet; herbs hang on the wall.
 	for id: StringName in GameState.home_pieces():
 		var entry: Dictionary = Furniture.item(id)
 		if not entry.is_empty() and entry.lies != Furniture.Lies.STANDING:
-			draw_set_transform(_piece_foot(id, GameState.furniture_cell(id), mini(GameState.furniture_room(id), rooms() - 1)), 0.0, Vector2(-1.0 if GameState.home_flipped.has(id) else 1.0, 1.0))
+			draw_set_transform(_piece_foot(id, GameState.furniture_cell(id), _room_of(id)), 0.0, Vector2(-1.0 if GameState.home_flipped.has(id) else 1.0, 1.0))
 			PixelLook.draw(self, entry.piece, Vector2.ZERO, 0.0)
 			draw_set_transform(Vector2.ZERO)

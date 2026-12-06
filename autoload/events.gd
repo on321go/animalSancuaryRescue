@@ -51,7 +51,8 @@ signal purse_changed(mushrooms: int)
 ## The shopkeeper was tapped; and a piece of furniture was bought.
 signal store_opened
 signal furniture_bought(id: StringName)
-## The home's second room was bought.
+## A closed door to a room not yet added was tapped; and a room was added.
+signal room_door_opened(room: int)
 signal room_bought
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)

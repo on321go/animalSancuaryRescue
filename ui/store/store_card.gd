@@ -2,8 +2,8 @@ class_name StoreCard
 extends Control
 ## The shop's goods for the home: a tile for each thing on sale, ten to a
 ## page (five across and two down) with arrows to turn the page, each with
-## its picture, its name and its price in mushrooms. The first is another
-## room for the home; the rest are furniture. A tap
+## its picture, its name and its price in mushrooms. (Rooms are added at
+## their doors in the home, not here.) A tap
 ## on a tile buys the piece, and it waits in the player's home to be placed
 ## (see HomeArrange); a piece already bought shows a tick. With no home yet
 ## nothing can be bought, and the card says so.
@@ -14,8 +14,6 @@ const GAP: float = 12.0
 const TOP: float = 132.0
 const ACROSS: int = 5
 const PER_PAGE: int = 10
-## The home's second room, sold like the furniture.
-const ROOM: Dictionary = {"id": &"room_2", "name": "Another room", "piece": &"room_door"}
 ## The tallest and widest a picture may be drawn on its tile.
 const PICTURE_ROOM: Vector2 = Vector2(150, 104)
 
@@ -53,7 +51,6 @@ func _ready() -> void:
 	back.position = Vector2(14, 10)
 	back.pressed.connect(close)
 	_panel.add_child(back)
-	_entries = [ROOM]
 	_entries.append_array(Furniture.ITEMS)
 	var left: float = (PANEL_SIZE.x - ACROSS * TILE.x - (ACROSS - 1) * GAP) / 2.0
 	for i: int in _entries.size():
@@ -101,11 +98,11 @@ func _turn_page(way: int) -> void:
 
 
 func _owned(id: StringName) -> bool:
-	return GameState.home_rooms >= 2 if id == ROOM.id else GameState.owns_furniture(id)
+	return GameState.owns_furniture(id)
 
 
 func _on_buy(id: StringName) -> void:
-	if GameState.buy_room() if id == ROOM.id else GameState.buy_furniture(id):
+	if GameState.buy_furniture(id):
 		_bumped = id
 		_bump = 1.0
 
@@ -144,8 +141,6 @@ func _draw_panel() -> void:
 	var says: String = "Something for your home?" if GameState.home_owned else "Buy a home first, then come and furnish it!"
 	if not GameState.home_stored.is_empty():
 		says = "It is waiting at home: press the hammer there!"
-	if _bumped == ROOM.id and GameState.home_rooms >= 2 and _bump > 0.0:
-		says = "A new door has opened in your home!"
 	_panel.draw_string(font, Vector2(226, 74), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
 	# What the player has to spend, top right.
 	var purse: String = str(GameState.purse)

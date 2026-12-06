@@ -110,7 +110,7 @@ func _run() -> void:
 		var cost: int = furniture_script.call(&"price", entry.id)
 		dearest = maxi(dearest, cost)
 		total += cost
-	check(dearest == 40 and total == 379 and furniture_script.call(&"price", &"room_2") == 60 and furniture_script.call(&"price", &"sofa", &"nowhere") == -1, "prices are kept by town: 379 mushrooms for all twenty-five in Morgan Town, none dearer than 40, a second room for 60, and no price in a town without a shop")
+	check(dearest == 40 and total == 379 and furniture_script.call(&"price", &"room_2") == 60 and furniture_script.call(&"price", &"sofa", &"nowhere") == -1, "prices are kept by town: 379 mushrooms for all twenty-five in Morgan Town, none dearer than 40, a room for 60, and no price in a town without a shop")
 	# A picked mushroom goes into the purse.
 	state.call(&"add_item", &"mushroom")
 	check(state.get(&"purse") == 1 and (state.call(&"bag_stacks") as Array).is_empty(), "a picked mushroom goes into the purse, not the bag")
@@ -159,7 +159,7 @@ func _run() -> void:
 	var showing: int = 0
 	for tile: Control in tiles.values():
 		if tile.visible: showing += 1
-	check(tiles.size() == 26 and showing == 10 and card.call(&"pages") == 3 and inside, "the store has twenty-six tiles (a room and the pieces) on three pages of ten, all inside the card, and the card fits the screen")
+	check(tiles.size() == 25 and showing == 10 and card.call(&"pages") == 3 and inside, "the store has twenty-five tiles on three pages of ten, all inside the card, and the card fits the screen")
 	state.set(&"purse", 100)
 	await wait(0.3)
 	var pressable: int = 0
@@ -172,10 +172,10 @@ func _run() -> void:
 	pressable = 0
 	for tile: BaseButton in tiles.values():
 		if not tile.disabled: pressable += 1
-	check(state.get(&"purse") == 70 and pressable == 26, "with a home and 70 mushrooms every tile can be pressed")
+	check(state.get(&"purse") == 70 and pressable == 25, "with a home and 70 mushrooms every tile can be pressed")
 	card.call(&"_turn_page", 1)
 	await wait(0.3)
-	check((tiles[&"stool"] as Control).visible and not (tiles[&"chair"] as Control).visible, "the arrow turns to the second page")
+	check((tiles[&"vase"] as Control).visible and not (tiles[&"chair"] as Control).visible, "the arrow turns to the second page")
 	await shot("t3b_page2")
 	card.call(&"_turn_page", -1)
 	await wait(0.3)

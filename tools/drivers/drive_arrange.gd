@@ -85,7 +85,7 @@ func _run() -> void:
 		for c: Node in main.get_node("HUD").get_children():
 			if named(c) == "TitleCard":
 				c.queue_free()
-		check(state.call(&"furniture_cell", &"armchair") == Vector2i(6, 3) and state.call(&"furniture_cell", &"rug") == Vector2i(2, 4) and state.call(&"furniture_cell", &"herbs") == Vector2i(4, 0) and state.call(&"furniture_cell", &"bed") == Vector2i(0, 3), "after a relaunch the armchair, the rug, the herbs and the bed are where they were put")
+		check(state.call(&"furniture_cell", &"armchair") == Vector2i(6, 3) and state.call(&"furniture_cell", &"rug") == Vector2i(2, 4) and state.call(&"furniture_cell", &"herbs") == Vector2i(4, 0) and state.call(&"furniture_cell", &"bed") == Vector2i(1, 5), "after a relaunch the armchair, the rug, the herbs and the bed are where they were put")
 		check((state.get(&"home_flipped") as Array) == [&"armchair"] and (state.get(&"home_stored") as Array) == [&"plant_b"] and state.call(&"furniture_cell", &"chair") == Vector2i(10, 5), "and the armchair is still turned, the plant still put away and the chair where it was placed")
 		check(not island.call(&"is_walkable", corner + Vector2i(6, 3)) and island.call(&"is_walkable", corner + Vector2i(9, 4)), "and the room's squares agree")
 		island.call(&"enter_home", true)
@@ -183,10 +183,10 @@ func _run() -> void:
 	# The bed, and its spot with it.
 	await click(middle.call(&"bed"))
 	await wait(0.2)
-	await click(spot_at.call(&"bed", Vector2i(0, 3)))
+	await click(spot_at.call(&"bed", Vector2i(1, 5)))
 	await wait(0.4)
 	var bed_spot: Node2D = spot(3)
-	check(state.call(&"furniture_cell", &"bed") == Vector2i(0, 3) and bed_spot.position.distance_to(island.call(&"cell_to_world", corner + Vector2i(0, 3))) < 80.0, "the bed moves and the place to sleep moves with it")
+	check(state.call(&"furniture_cell", &"bed") == Vector2i(1, 5) and bed_spot.position.distance_to(island.call(&"cell_to_world", corner + Vector2i(1, 5))) < 80.0, "the bed moves and the place to sleep moves with it")
 	# Nothing may shut part of the room off: wherever any piece may go, the room stays whole.
 	var whole: bool = true
 	for id: StringName in (state.call(&"home_pieces") as Array):

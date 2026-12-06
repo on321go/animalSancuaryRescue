@@ -459,9 +459,10 @@ func enter_home(at_once: bool = false) -> void:
 	_through_door(cell_to_world(home_room.entry_cell()), at_once)
 
 
-## Through the door between the home's rooms, into `room`.
-func go_home_room(room: int) -> void:
-	_through_door(cell_to_world(home_room.side_cell(room)), false)
+## Through a door between the home's rooms, into `room` by its west or east
+## door (HomeRoom.Side).
+func go_home_room(room: int, side: int = HomeRoom.Side.WEST) -> void:
+	_through_door(cell_to_world(home_room.side_cell(room, side)), false)
 
 
 ## Back out to the cottage's front door.

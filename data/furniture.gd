@@ -82,8 +82,8 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 		&"stool": 5, &"vase": 5, &"side_chair": 8, &"plant_bowl": 8, &"tall_plant": 10, &"chest": 12,
 		&"cloth_table": 14, &"bench": 14, &"oval_table": 15, &"dish_shelf": 18, &"rug_square": 20,
 		&"long_table": 20, &"red_bed": 25, &"big_bed": 35, &"fireplace": 40,
-		# The home's second room.
-		&"room_2": 60,
+		# Rooms added to the home, bought at their doors there.
+		&"room_2": 60, &"room_3": 60, &"room_4": 90,
 	},
 }
 
