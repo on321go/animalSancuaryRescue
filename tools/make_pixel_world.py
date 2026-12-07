@@ -214,11 +214,9 @@ THINGS["cafe_table"] = (TAVERN2 + "Exterior", (194, 72, 240, 98))
 THINGS["street_barrel"] = (TAVERN2 + "Exterior", (327, 387, 344, 410))
 THINGS["carrot_crate"] = (LODGE2 + "Exterior_objects", (102, 465, 120, 488))
 THINGS["park_bench"] = (TAVERN2 + "Interior_1st_floor", (278, 117, 330, 141))
-# The sanctuary's things (6 Dec 2026): the supply shed is the farm pack's raised hut, the
-# stone path its blue-grey stones (one cell of them), and the hedge round the land a small
-# round bush from the home pack, set in a row. The pens and the fence use fence_h and
+# The sanctuary's things (6 Dec 2026): the stone path is the farm pack's blue-grey stones
+# (one cell of them), and the hedge round the land a small round bush from the home pack, set in a row. The pens and the fence use fence_h and
 # fence_v, above; the house is cottage_0. The duck pond is made in pond(), below.
-THINGS["shed"] = (FARM_PNG + "Houses", (229, 16, 265, 76))
 THINGS["path"] = (FARM_PNG + "ground_grass_bricks", (48, 272, 80, 304))
 THINGS["hedge"] = (OUT2, (224, 225, 240, 239))
 # Homes whose windows show a light at night: a second picture, <name>_lit, of the panes only.
@@ -279,6 +277,8 @@ SANCTUARY = {
     "lantern": ("sanctuary/lantern.png", 8.2, True, 1),
     "bed": ("sanctuary/bed.png", 11.0, True, 1),
     "comfy_bed": ("sanctuary/comfy_bed.png", 10.6, True, 1),
+    # The supply shed (7 Dec 2026): every drawn pixel kept, not doubled, under two cells wide.
+    "shed": ("sanctuary/shed.png", 8.3, False, 1),
 }
 
 

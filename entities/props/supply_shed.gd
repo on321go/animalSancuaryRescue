@@ -8,7 +8,7 @@ var _time: float = 0.0
 
 
 func _init() -> void:
-	pick_offset = Vector2(0, -56)
+	pick_offset = Vector2(0, -42)
 	pick_radius = 62.0
 
 
@@ -29,8 +29,8 @@ func _on_interact(by: Player) -> void:
 func _draw() -> void:
 	super._draw()
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.35))
-	draw_circle(Vector2.ZERO, 50.0, Color(0, 0, 0, 0.15))
+	draw_circle(Vector2.ZERO, 62.0, Color(0, 0, 0, 0.15))
 	draw_set_transform(Vector2(0, 0), sin(_time * 30.0) * 0.03 * _wiggle)
-	# A hut on legs, with a ladder up to its door.
+	# Joey's picture: a timber shed with a green roof, a lantern and a flower box.
 	PixelLook.draw(self, &"shed", Vector2.ZERO, 6.0)
 	draw_set_transform(Vector2.ZERO)
