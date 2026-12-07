@@ -7,8 +7,8 @@ extends Control
 ## on a tile buys one of the piece, and it waits in the player's home to be
 ## placed (see HomeArrange). A piece can be bought again and again, up to
 ## Furniture.LIMIT; a small count on its tile says how many the player has,
-## and at the limit a tick stands where the price was. With no home yet
-## nothing can be bought, and the card says so.
+## and at the limit a tick stands where the price was. It sells to anyone:
+## the room at the sanctuary is there from the start.
 
 const PANEL_SIZE: Vector2 = Vector2(1000, 648)
 const TILE: Vector2 = Vector2(176, 206)
@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 	for i: int in _entries.size():
 		var tile: BaseButton = _tiles[_entries[i].id]
 		tile.visible = i / PER_PAGE == _page
-		tile.disabled = not (GameState.home_owned and not _full(_entries[i].id) and GameState.purse >= Furniture.price(_entries[i].id))
+		tile.disabled = not (not _full(_entries[i].id) and GameState.purse >= Furniture.price(_entries[i].id))
 		tile.queue_redraw()
 	_turn[0].disabled = _page == 0
 	_turn[1].disabled = _page == pages() - 1
@@ -147,9 +147,9 @@ func _draw_panel() -> void:
 	var font: Font = get_theme_default_font()
 	# The shopkeeper, and what he says.
 	Adopter.draw_picture(_panel, Vector2(160, 118), 1.0, Shopkeeper.WHO, 0.0, true)
-	var says: String = "Something for your home?" if GameState.home_owned else "Buy a home first, then come and furnish it!"
+	var says: String = "Something for your home?"
 	if not GameState.home_stored.is_empty():
-		says = "It is waiting at home: press the hammer there!"
+		says = "It is waiting: press the hammer indoors!"
 	_panel.draw_string(font, Vector2(226, 74), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
 	# What the player has to spend, top right.
 	var purse: String = str(GameState.purse)
@@ -174,7 +174,7 @@ func _draw_arrow(arrow: BaseButton, way: int) -> void:
 func _draw_tile(tile: BaseButton, entry: Dictionary) -> void:
 	var id: StringName = entry.id
 	var owned: bool = _full(id)
-	var count: int = GameState.furniture_count(id) if GameState.home_owned else 0
+	var count: int = GameState.furniture_count(id)
 	var cost: int = Furniture.price(id)
 	var can_pay: bool = not tile.disabled
 	var bump: float = _bump if _bumped == id else 0.0

@@ -54,6 +54,17 @@ const STARTER: Array[Dictionary] = [
 	{"id": &"rug", "name": "Red rug", "piece": &"rug", "lies": Lies.FLOOR, "cell": Vector2i(7, 4), "fills": Vector2i(1, 1), "nudge": Vector2(0, 13)},
 ]
 
+## What the room at the sanctuary has from the start: `room` is where each
+## first stands (HomeRoom.SANCTUARY). They are the home's bed, rug and house
+## plant under ids of their own.
+const SANCTUARY: Array[Dictionary] = [
+	{"id": &"bed_s", "name": "Bed", "piece": &"bed", "lies": Lies.STANDING, "cell": Vector2i(10, 1), "fills": Vector2i(1, 2), "room": 4},
+	{"id": &"plant_s", "name": "House plant", "piece": &"house_plant", "lies": Lies.STANDING, "cell": Vector2i(0, 0), "fills": Vector2i(1, 1), "room": 4},
+	{"id": &"rug_s", "name": "Red rug", "piece": &"rug", "lies": Lies.FLOOR, "cell": Vector2i(7, 4), "fills": Vector2i(1, 1), "nudge": Vector2(0, 13), "room": 4},
+]
+## The piece each of those is one of.
+const SAME_AS: Dictionary[StringName, StringName] = {&"plant_b": &"plant_a", &"bed_s": &"bed", &"plant_s": &"plant_a", &"rug_s": &"rug"}
+
 ## The kinds furniture is sorted into where it waits to be placed, in the
 ## order shown, each with the piece whose picture stands for it; and the
 ## kind of every piece.
@@ -112,16 +123,16 @@ static func base(id: StringName) -> StringName:
 ## without the number, and the home's two house plants are one piece.
 static func sold_as(id: StringName) -> StringName:
 	var piece: StringName = base(id)
-	return &"plant_a" if piece == &"plant_b" else piece
+	return SAME_AS.get(piece, piece)
 
 
 static func is_bed(id: StringName) -> bool:
-	return BEDS.has(base(id))
+	return BEDS.has(sold_as(id))
 
 
 ## The kind a piece is sorted into where it waits to be placed.
 static func kind_of(id: StringName) -> StringName:
-	return KIND_OF.get(base(id), &"")
+	return KIND_OF.get(base(id), KIND_OF.get(sold_as(id), &""))
 
 
 ## What the shop shows, in order: its own goods, then the pieces the home
@@ -137,7 +148,7 @@ static func on_sale() -> Array[Dictionary]:
 
 static func item(id: StringName) -> Dictionary:
 	var piece: StringName = base(id)
-	for entry: Dictionary in STARTER + ITEMS:
+	for entry: Dictionary in STARTER + SANCTUARY + ITEMS:
 		if entry.id == piece:
 			return entry
 	return {}

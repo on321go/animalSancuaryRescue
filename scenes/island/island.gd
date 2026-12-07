@@ -367,7 +367,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 	# Went to bed at home in town: wake up there, with the wagon at the gate.
 	if GameState.wake_in_home and GameState.home_owned:
 		_wake_in_home.call_deferred()
+	elif GameState.wake_at_sanctuary:
+		_wake_at_sanctuary.call_deferred()
 	GameState.wake_in_home = false
+	GameState.wake_at_sanctuary = false
 
 
 ## A field was bought: its grass becomes sanctuary ground. Roads through it
@@ -436,7 +439,14 @@ func _wake_in_home() -> void:
 		wagon.position = cell_to_world(nearest_walkable(town.home_door_cell + Vector2i(1, 3)))
 
 
-## Is the player inside a building: their home or the shop?
+## Went to bed in the room at the sanctuary: wake up there.
+func _wake_at_sanctuary() -> void:
+	enter_sanctuary(true)
+	_home_came_from = Vector2.ZERO
+
+
+## Is the player inside a building: their home, their room at the sanctuary
+## or the shop?
 func indoors() -> bool:
 	return home_room != null and home_room.contains(player.position)
 
@@ -471,15 +481,24 @@ func enter_home(at_once: bool = false) -> void:
 	_through_door(cell_to_world(home_room.entry_cell()), at_once)
 
 
+## Through the house door of the sanctuary's building into the player's room
+## there, with pals that are along.
+func enter_sanctuary(at_once: bool = false) -> void:
+	if not in_home():
+		_home_came_from = player.position
+	_through_door(cell_to_world(home_room.entry_cell(HomeRoom.SANCTUARY)), at_once)
+
+
 ## Through a door between the home's rooms, into `room` by its west or east
 ## door (HomeRoom.Side).
 func go_home_room(room: int, side: int = HomeRoom.Side.WEST) -> void:
 	_through_door(cell_to_world(home_room.side_cell(room, side)), false)
 
 
-## Back out to the cottage's front door.
+## Back out to the front door: the cottage's, or the sanctuary's.
 func leave_home() -> void:
-	_through_door(_home_came_from if _home_came_from != Vector2.ZERO else cell_to_world(nearest_walkable(town.home_door_cell + Vector2i(0, 1))), false)
+	var door: Vector2i = sanctuary.door_cell if home_room.current_room() == HomeRoom.SANCTUARY else town.home_door_cell + Vector2i(0, 1)
+	_through_door(_home_came_from if _home_came_from != Vector2.ZERO else cell_to_world(nearest_walkable(door)), false)
 
 
 ## The screen goes dark, the player is somewhere else, and it clears.

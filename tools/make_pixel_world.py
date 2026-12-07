@@ -275,7 +275,8 @@ GIRL_HEIGHT = 90     # every pose is brought to this height
 SANCTUARY = {
     "sanctuary": ("sanctuary/sanctuary.png", 6.1, False, 2),
     "lantern": ("sanctuary/lantern.png", 8.2, True, 1),
-    "bed": ("sanctuary/bed.png", 11.0, True, 1),
+    # Not "bed": that is the bed in the player's home.
+    "pet_bed": ("sanctuary/bed.png", 11.0, True, 1),
     "comfy_bed": ("sanctuary/comfy_bed.png", 10.6, True, 1),
     # The supply shed (7 Dec 2026): every drawn pixel kept, not doubled, under two cells wide.
     "shed": ("sanctuary/shed.png", 8.3, False, 1),

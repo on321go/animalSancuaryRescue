@@ -16,6 +16,8 @@ extends Node2D
 ## house's to the left and the barn's to the right.
 const DOOR_SHIFT: float = -89.0
 const BARN_SHIFT: float = 103.0
+## The cell in front of the house door, on the map.
+var door_cell: Vector2i
 @export var meadow_sign_cell: Vector2i = Vector2i(1, 7)
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
 @export var board_cell: Vector2i = Vector2i(10, 4)
@@ -68,16 +70,16 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	for y: int in range(cottage_rect.position.y, cottage_rect.end.y):
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
 			biome.grid.set_point_solid(origin + Vector2i(x, y), true)
-	# The way to bed: the cottage door.
 	# The building's picture stands among everyone, so its roof is in front
-	# of whoever walks behind it. The house's door leads to bed; the barn's
-	# doors are kept clear for when it has an inside.
+	# of whoever walks behind it. The house's door leads into the player's
+	# room (HomeRoom.SANCTUARY), where the bed is; the barn's doors are kept
+	# clear for when it has an inside.
 	var foot: Vector2 = position + Vector2((cottage_rect.position.x + cottage_rect.size.x / 2.0) * Biome.CELL, cottage_rect.end.y * Biome.CELL)
 	var home: Node2D = Node2D.new()
 	home.position = foot
 	home.draw.connect(func() -> void: PixelLook.draw(home, &"sanctuary", Vector2.ZERO, 0.0))
 	biome.entities.add_child(home)
-	var door: BedDoor = BedDoor.new()
+	var door: HomeSpot = HomeSpot.make(HomeSpot.Kind.SANCTUARY_DOOR, biome as Island)
 	door.position = foot + Vector2(DOOR_SHIFT, 6.0)
 	biome.entities.add_child(door)
 	var door_cell: Vector2i = Vector2i(floori((foot.x - position.x + DOOR_SHIFT) / Biome.CELL), cottage_rect.end.y)
@@ -85,6 +87,7 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	for cell: Vector2i in [door_cell + Vector2i.LEFT, door_cell, barn_cell + Vector2i.LEFT, barn_cell]:
 		_reserved[cell] = true
 	_keys.append(door_cell)
+	self.door_cell = origin + door_cell
 	# Whatever was built where the building now stands goes back to the shed.
 	for y: int in range(cottage_rect.position.y, cottage_rect.end.y):
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):

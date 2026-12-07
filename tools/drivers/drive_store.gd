@@ -1,7 +1,7 @@
 extends SceneTree
 ## The shop in Morgan Town: the hall's door leads into a room of its own
 ## where black hides all but the room; the shopkeeper behind the counter is
-## tapped across it and opens the store; with no home nothing can be bought;
+## tapped across it and opens the store; it sells with no home in town too;
 ## with a home a tap on a tile takes its price from the purse and the piece
 ## waits at home to be placed; with all ten put out in their first places
 ## every free square of the home can still be reached; the door leads back out. Mushrooms go into the purse and
@@ -165,7 +165,7 @@ func _run() -> void:
 	var pressable: int = 0
 	for tile: BaseButton in tiles.values():
 		if not tile.disabled: pressable += 1
-	check(pressable == 0 and not state.call(&"buy_furniture", &"chair") and state.get(&"purse") == 100, "with no home nothing can be bought, however many mushrooms there are")
+	check(pressable == 33 and state.get(&"purse") == 100, "with no home in town every tile can still be pressed: there is the room at the sanctuary to furnish")
 	await shot("t3_store_no_home")
 	state.call(&"buy_home")
 	await wait(0.3)

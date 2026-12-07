@@ -22,7 +22,7 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			_piece(canvas, &"lantern", base, s)
 		&"bed":
 			# A wicker basket.
-			_piece(canvas, &"bed", base + Vector2(0, 21) * s, s)
+			_piece(canvas, &"pet_bed", base + Vector2(0, 21) * s, s)
 		&"comfy_bed":
 			# A padded bed with a cushion and a blanket.
 			_piece(canvas, &"comfy_bed", base + Vector2(0, 27) * s, s)

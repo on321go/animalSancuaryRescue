@@ -263,6 +263,11 @@ func phase_one() -> void:
 	# One gets out at home and its seat can be taken again.
 	residents[5].call(&"toggle_ride")
 	await wait(3.0)
+	# It has to be back at its bed before it can be asked again.
+	var back: float = 0.0
+	while residents[5].get(&"_busy") and back < 4.0:
+		await wait(0.2)
+		back += 0.2
 	check(wagon.call(&"has_free_seat") and (state.get(&"travelling") as Array).size() == 7, "one gets out at home and frees its seat")
 	residents[5].call(&"toggle_ride")
 	await wait(4.0)

@@ -4,7 +4,7 @@ extends Interactable
 ## door outside in Morgan Town, and the way out and the bed inside. And the
 ## shop's two doors, which work as the home's do.
 
-enum Kind { SIGN, DOOR, EXIT, BED, SHOP_DOOR, SHOP_EXIT, ROOM_EAST, ROOM_WEST }
+enum Kind { SIGN, DOOR, EXIT, BED, SHOP_DOOR, SHOP_EXIT, ROOM_EAST, ROOM_WEST, SANCTUARY_DOOR }
 
 var kind: Kind = Kind.SIGN
 var island: Island
@@ -18,6 +18,8 @@ const NEAR: float = 170.0
 const DOOR_BOX: Rect2 = Rect2(-68, -57, 42, 56)
 const EXIT_BOX: Rect2 = Rect2(-33, -87, 66, 87)
 const SHOP_DOOR_BOX: Rect2 = Rect2(-58, -104, 48, 60)
+## The house door of the sanctuary's building, under its paw sign.
+const SANCTUARY_BOX: Rect2 = Rect2(-43, -88, 68, 82)
 ## The doors between the home's rooms, seen edge on in a side wall: this
 ## spot stands in the wall, at the floor's edge.
 const EAST_BOX: Rect2 = Rect2(-4, -86, 22, 86)
@@ -56,6 +58,9 @@ static func make(what: Kind, where: Island) -> HomeSpot:
 		Kind.ROOM_WEST:
 			spot.pick_offset = WEST_BOX.get_center()
 			spot.pick_radius = 56.0
+		Kind.SANCTUARY_DOOR:
+			spot.pick_offset = SANCTUARY_BOX.get_center()
+			spot.pick_radius = 62.0
 	return spot
 
 
@@ -67,7 +72,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	# A door the player can go through lights up as they come near.
 	var wanted: float = 0.0
-	if kind == Kind.EXIT or kind == Kind.SHOP_DOOR or kind == Kind.SHOP_EXIT or kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST or (kind == Kind.DOOR and GameState.home_owned):
+	if kind == Kind.EXIT or kind == Kind.SHOP_DOOR or kind == Kind.SHOP_EXIT or kind == Kind.SANCTUARY_DOOR or kind == Kind.ROOM_EAST or kind == Kind.ROOM_WEST or (kind == Kind.DOOR and GameState.home_owned):
 		var player: Node2D = get_tree().get_first_node_in_group(&"player") as Node2D
 		var foot: Vector2 = global_position + Vector2(_box().get_center().x, 0)
 		var here: bool = island.in_home() if kind == Kind.EXIT else (island.in_shop() if kind == Kind.SHOP_EXIT else not island.indoors())
@@ -85,6 +90,8 @@ func _box() -> Rect2:
 			return DOOR_BOX
 		Kind.SHOP_DOOR:
 			return SHOP_DOOR_BOX
+		Kind.SANCTUARY_DOOR:
+			return SANCTUARY_BOX
 		Kind.ROOM_EAST:
 			return EAST_BOX
 		Kind.ROOM_WEST:
@@ -111,8 +118,12 @@ func _on_interact(by: Player) -> void:
 		Kind.EXIT:
 			island.leave_home()
 		Kind.BED:
-			GameState.wake_in_home = true
+			# The next morning starts in the building this bed is in.
+			GameState.wake_at_sanctuary = island.home_room.room_at(position) == HomeRoom.SANCTUARY
+			GameState.wake_in_home = not GameState.wake_at_sanctuary
 			Events.sleep_requested.emit()
+		Kind.SANCTUARY_DOOR:
+			island.enter_sanctuary()
 		Kind.SHOP_DOOR:
 			island.enter_shop()
 		Kind.SHOP_EXIT:
@@ -149,6 +160,8 @@ func _draw() -> void:
 			_draw_lit_door(EXIT_BOX)
 		Kind.SHOP_DOOR:
 			_draw_lit_door(SHOP_DOOR_BOX)
+		Kind.SANCTUARY_DOOR:
+			_draw_lit_door(SANCTUARY_BOX)
 		Kind.ROOM_EAST:
 			_draw_price_tag(EAST_BOX, -1.0)
 			_draw_lit_side(EAST_BOX, 1.0)

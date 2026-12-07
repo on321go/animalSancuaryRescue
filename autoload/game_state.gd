@@ -96,6 +96,8 @@ var home_owned: bool = false
 ## Set when the player goes to bed there, so the next morning starts there.
 ## Not saved: a game opened again starts at the sanctuary.
 var wake_in_home: bool = false
+## The same for the bed in the room at the sanctuary.
+var wake_at_sanctuary: bool = false
 ## The cart hitched to the wagon: 0 = none, 1 = the small cart, 2 = the big.
 var cart: int = 0
 ## Things built at the sanctuary: { id, x, y }, in cells from its corner.
@@ -490,8 +492,9 @@ func owns_furniture(id: StringName) -> bool:
 func furniture_count(id: StringName) -> int:
 	var piece: StringName = Furniture.sold_as(id)
 	var count: int = 0
-	for entry: Dictionary in Furniture.STARTER:
-		if Furniture.sold_as(entry.id) == piece:
+	# The town home's own pieces count once it is the player's.
+	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY:
+		if Furniture.sold_as(entry.id) == piece and (home_owned or entry.has("room")):
 			count += 1
 	for copy: StringName in furniture:
 		if Furniture.sold_as(copy) == piece:
@@ -499,28 +502,29 @@ func furniture_count(id: StringName) -> int:
 	return count
 
 
-## How many beds stand in the home, not put away.
-func beds_out() -> int:
+## How many beds stand in the home, not put away; or in the room at the
+## sanctuary.
+func beds_out(sanctuary: bool = false) -> int:
 	var count: int = 0
 	for id: StringName in home_pieces():
-		if Furniture.is_bed(id):
+		if Furniture.is_bed(id) and (furniture_room(id) == HomeRoom.SANCTUARY) == sanctuary:
 			count += 1
 	return count
 
 
 ## Whether a piece may be put away: it is out, and it is not the last bed
-## standing, which is needed to sleep in.
+## standing in its building, which is needed to sleep in.
 func can_store(id: StringName) -> bool:
 	if home_stored.has(id) or not home_pieces().has(id):
 		return false
-	return not Furniture.is_bed(id) or beds_out() > 1
+	return not Furniture.is_bed(id) or beds_out(furniture_room(id) == HomeRoom.SANCTUARY) > 1
 
 
-## Every piece out in the home: what it started with and what has been
-## bought, less what is put away.
+## Every piece out in the home or the room at the sanctuary: what they
+## started with and what has been bought, less what is put away.
 func home_pieces() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for entry: Dictionary in Furniture.STARTER:
+	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY:
 		if not home_stored.has(entry.id):
 			ids.append(entry.id)
 	for id: StringName in furniture:
@@ -536,7 +540,7 @@ func furniture_cell(id: StringName) -> Vector2i:
 
 ## The room a piece is in: 0 is the first.
 func furniture_room(id: StringName) -> int:
-	return home_room_of.get(id, 0)
+	return home_room_of.get(id, Furniture.item(id).get("room", 0))
 
 
 ## Put a piece somewhere else in the home, or out into it if it was put
@@ -551,7 +555,7 @@ func move_furniture(id: StringName, cell: Vector2i, room: int = -1) -> void:
 
 
 func owns_room(room: int) -> bool:
-	return room == 0 or home_extra.has(room)
+	return room == 0 or room == HomeRoom.SANCTUARY or home_extra.has(room)
 
 
 ## What a room costs to add, in mushrooms; -1 if there is no such room.
@@ -592,12 +596,12 @@ func flip_furniture(id: StringName) -> void:
 
 
 ## Buy a piece of furniture for the home with mushrooms from the purse.
-## Returns false, and changes nothing, if there is no home yet, the player
+## Returns false, and changes nothing, if the player
 ## has Furniture.LIMIT of it already, the shop does not sell it or there
 ## are too few mushrooms.
 func buy_furniture(id: StringName) -> bool:
 	var cost: int = Furniture.price(id)
-	if not home_owned or cost < 0 or furniture_count(id) >= Furniture.LIMIT or purse < cost:
+	if cost < 0 or furniture_count(id) >= Furniture.LIMIT or purse < cost:
 		return false
 	purse -= cost
 	var copy: StringName = _new_copy(id)
@@ -611,7 +615,7 @@ func buy_furniture(id: StringName) -> bool:
 ## with the lowest number none has.
 func _new_copy(id: StringName) -> StringName:
 	var taken: Array[StringName] = furniture.duplicate()
-	for entry: Dictionary in Furniture.STARTER:
+	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY:
 		taken.append(entry.id)
 	if not taken.has(id):
 		return id
@@ -747,6 +751,7 @@ func load_save(data: Dictionary) -> void:
 	for id: String in layout:
 		home_layout[StringName(id)] = Vector2i(int(layout[id][0]), int(layout[id][1]))
 	wake_in_home = false
+	wake_at_sanctuary = false
 	# And one from before pens could be built gets the first pen.
 	pens.clear()
 	if not data.has("pens"):
@@ -790,6 +795,7 @@ func reset() -> void:
 	land = 0
 	home_owned = false
 	wake_in_home = false
+	wake_at_sanctuary = false
 	purse = 0
 	furniture.clear()
 	home_layout.clear()

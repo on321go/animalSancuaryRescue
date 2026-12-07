@@ -10,9 +10,12 @@ extends Node2D
 const FLOOR: Rect2i = Rect2i(316, 12, 12, 6)
 ## Every room's floor. In the home they stand in a row: room 2, the first
 ## room (0), room 1, room 3. On the map they are apart, inside DARK.
-const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6), Rect2i(300, 12, 12, 6), Rect2i(330, 26, 12, 6)]
+## The last is not the home's: it is the player's room at the sanctuary,
+## which is always there and has a front door of its own.
+const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6), Rect2i(300, 12, 12, 6), Rect2i(330, 26, 12, 6), Rect2i(332, 12, 12, 6)]
 ## The room through each room's west and east walls; -1 for none.
-const NEIGHBOURS: Array[Array] = [[2, 1], [0, 3], [-1, 0], [1, -1]]
+const NEIGHBOURS: Array[Array] = [[2, 1], [0, 3], [-1, 0], [1, -1], [-1, -1]]
+const SANCTUARY: int = 4
 enum Side { WEST, EAST }
 ## Black for this far round the floors, so no sea shows on any screen.
 const DARK: Rect2i = Rect2i(286, -8, 68, 48)
@@ -56,6 +59,9 @@ func setup(island: Island) -> void:
 	var out: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out.position = island.cell_to_world(FLOOR.position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out)
+	var out_too: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
+	out_too.position = island.cell_to_world(FLOORS[SANCTUARY].position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
+	island.entities.add_child(out_too)
 	_clear_doorways()
 	_hang_doors()
 	Events.room_bought.connect(_on_room_bought)
@@ -82,16 +88,23 @@ func setup(island: Island) -> void:
 
 ## How many rooms the home has.
 func rooms() -> int:
-	return owned().size()
+	return GameState.home_rooms
 
 
-## The rooms the home has, by number, the first first.
+## The rooms there are, by number: the home's, the first first, then the
+## room at the sanctuary.
 func owned() -> Array[int]:
 	var list: Array[int] = [0]
 	for room: int in FLOORS.size():
-		if room > 0 and GameState.home_extra.has(room):
+		if room > 0 and GameState.owns_room(room):
 			list.append(room)
 	return list
+
+
+## Whether a room has a front door in its back wall, as well as any doors
+## in its side walls.
+static func fronted(room: int) -> bool:
+	return room == 0 or room == SANCTUARY
 
 
 ## Whether a room, if added, would open off a room the home already has.
@@ -150,9 +163,9 @@ func _clear_doorways() -> void:
 				break
 
 
-## The cell just inside the front door.
-func entry_cell() -> Vector2i:
-	return FLOOR.position + Vector2i(DOOR_COLUMN, 0)
+## The cell just inside the front door: the home's, or another fronted room's.
+func entry_cell(room: int = 0) -> Vector2i:
+	return FLOORS[room].position + Vector2i(DOOR_COLUMN, 0)
 
 
 ## The cell just inside a room's west or east door.
@@ -165,7 +178,7 @@ func side_cell(room: int, side: int) -> Vector2i:
 ## in the first room, the door towards the first room in the others.
 func doorways(room: int) -> Array[Vector2i]:
 	var ways: Array[Vector2i] = []
-	if room == 0:
+	if fronted(room):
 		ways.append(Vector2i(DOOR_COLUMN, 0))
 	var sides: Array[int] = [Side.WEST, Side.EAST]
 	if room == 2:
@@ -333,7 +346,7 @@ func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 	var extent: Vector2i = FLOORS[room].size
 	if entry.lies == Furniture.Lies.WALL:
 		for x: int in extent.x:
-			if room != 0 or x != DOOR_COLUMN:
+			if not fronted(room) or x != DOOR_COLUMN:
 				spots.append(Vector2i(x, 0))
 		return spots
 	var inside: Rect2i = Rect2i(Vector2i.ZERO, extent)
@@ -541,9 +554,9 @@ func _draw() -> void:
 		while across < floor_rect.end.x:
 			PixelLook.draw(self, &"room_wall", Vector2(across + wall.x / 2.0, floor_rect.position.y), 0.0)
 			across += wall.x
-		if room == 0:
+		if fronted(room):
 			PixelLook.draw(self, &"room_door", Vector2(floor_rect.position.x + (DOOR_COLUMN + 0.5) * cell, floor_rect.position.y), 0.0)
-		for column: float in ([2.5, 5.0] if room == 0 else [2.5, 6.0, 9.5]):
+		for column: float in ([2.5, 5.0] if fronted(room) else [2.5, 6.0, 9.5]):
 			PixelLook.draw(self, &"room_window", Vector2(floor_rect.position.x + column * cell, floor_rect.position.y - 52.0), 0.0)
 		# The doors in the side walls, seen edge on: open where the room
 		# beyond is there, shut where it is still to be added.

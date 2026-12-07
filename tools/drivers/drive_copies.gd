@@ -83,7 +83,7 @@ func _run() -> void:
 		for c: Node in main.get_node("HUD").get_children():
 			if named(c) == "TitleCard":
 				c.queue_free()
-		check(state.call(&"furniture_count", &"stool") == 20 and state.call(&"furniture_count", &"plant_a") == 3 and state.call(&"furniture_count", &"bed") == 2, "after a relaunch there are still 20 stools, 3 house plants and 2 beds")
+		check(state.call(&"furniture_count", &"stool") == 20 and state.call(&"furniture_count", &"plant_a") == 4 and state.call(&"furniture_count", &"bed") == 3, "after a relaunch there are still 20 stools, 4 house plants and 3 beds, with the sanctuary's")
 		check(state.call(&"furniture_cell", &"stool#2") == Vector2i(6, 2) and (state.get(&"home_flipped") as Array).has(&"stool#2") and not (state.get(&"home_stored") as Array).has(&"stool#2") and (state.get(&"home_stored") as Array).has(&"stool#3"), "the second stool is where it was put and still turned, the third still waiting")
 		check(state.call(&"beds_out") == 1 and (state.get(&"home_stored") as Array).has(&"bed") and state.call(&"furniture_cell", &"bed#2") == Vector2i(6, 5), "the first bed is still put away and the second where it was placed")
 		island.call(&"enter_home", true)
@@ -98,7 +98,7 @@ func _run() -> void:
 		old["home_flipped"] = []
 		old["home_room_of"] = {}
 		state.call(&"load_save", old)
-		check(state.call(&"furniture_count", &"chair") == 1 and state.call(&"furniture_count", &"red_bed") == 1 and state.call(&"beds_out") == 2 and state.call(&"furniture_count", &"plant_a") == 2, "an older save loads as it was: one chair waiting, the guest bed out, two house plants")
+		check(state.call(&"furniture_count", &"chair") == 1 and state.call(&"furniture_count", &"red_bed") == 1 and state.call(&"beds_out") == 2 and state.call(&"furniture_count", &"plant_a") == 3, "an older save loads as it was: one chair waiting, the guest bed out, two house plants and the sanctuary's")
 		check(state.call(&"can_store", &"bed") and state.call(&"buy_furniture", &"chair") == (state.get(&"purse") >= 4), "and in it the bed may now be put away, since the guest bed is out")
 		print("FAILS %d" % fails)
 		quit(fails)
@@ -114,8 +114,8 @@ func _run() -> void:
 	var owned: Array = state.get(&"furniture")
 	check(owned.has(&"stool") and owned.has(&"stool#2") and owned.has(&"stool#20") and not owned.has(&"stool#21") and state.call(&"owns_furniture", &"stool"), "each copy has its own id: stool, stool#2 ... stool#20")
 	# The pieces the home starts with.
-	check(state.call(&"furniture_count", &"plant_a") == 2 and state.call(&"furniture_count", &"plant_b") == 2 and state.call(&"furniture_count", &"bed") == 1 and state.call(&"furniture_count", &"table_set") == 1, "a new home counts two house plants and one of each other starter piece")
-	check(state.call(&"buy_furniture", &"plant_a") and state.get(&"purse") == 427 and owned.has(&"plant_a#2") and state.call(&"furniture_count", &"plant_a") == 3 and not state.call(&"buy_furniture", &"plant_b"), "a third house plant costs 3; the shop sells it as one piece")
+	check(state.call(&"furniture_count", &"plant_a") == 3 and state.call(&"furniture_count", &"plant_b") == 3 and state.call(&"furniture_count", &"bed") == 2 and state.call(&"furniture_count", &"table_set") == 1, "a new home counts two house plants and one of each other starter piece, and the sanctuary's bed and plant with them")
+	check(state.call(&"buy_furniture", &"plant_a") and state.get(&"purse") == 427 and owned.has(&"plant_a#2") and state.call(&"furniture_count", &"plant_a") == 4 and not state.call(&"buy_furniture", &"plant_b"), "one more house plant costs 3; the shop sells it as one piece")
 	var cost: Dictionary = {&"armchair": 6, &"drawers": 6, &"bookshelf": 8, &"cupboard": 8, &"rug": 10, &"table_set": 12}
 	var right: bool = true
 	for id: StringName in cost:
@@ -223,6 +223,7 @@ func _run() -> void:
 func beds() -> Array[Node2D]:
 	var found: Array[Node2D] = []
 	for n: Node in (island.get(&"entities") as Node).get_children():
-		if named(n) == "HomeSpot" and n.get(&"kind") == 3 and not n.is_queued_for_deletion():
+		# The beds of the home: the room at the sanctuary has one of its own.
+		if named(n) == "HomeSpot" and n.get(&"kind") == 3 and not n.is_queued_for_deletion() and island.get(&"home_room").call(&"room_at", (n as Node2D).position) != 4:
 			found.append(n as Node2D)
 	return found
