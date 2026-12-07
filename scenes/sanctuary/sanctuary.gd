@@ -309,7 +309,7 @@ func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade:
 # --- Pals -------------------------------------------------------------------
 
 
-## Where a pal spot's cushion is, in the sanctuary's own pixels.
+## Where a pal spot's bed is, in the sanctuary's own pixels.
 func _pal_spot(spot: int) -> Vector2:
 	var along: float = (spot % GameState.PAL_SPOTS + 0.5) / GameState.PAL_SPOTS
 	return (Vector2(pal_rect.position) + Vector2(pal_rect.size.x * along, pal_rect.size.y * 0.5)) * Biome.CELL
@@ -743,7 +743,7 @@ func _draw_hedge() -> void:
 					PixelLook.draw(self, &"hedge", mid + along * step + Vector2(0, 14), 0.0)
 
 
-## The pal space: a rug with a cushion for each pal, and a little flag.
+## The pal space: a rug with a comfy bed for each pal, and a little flag.
 func _draw_pal_space() -> void:
 	var rug: Rect2 = Rect2(Vector2(pal_rect.position * Biome.CELL), Vector2(pal_rect.size * Biome.CELL)).grow(-6.0)
 	var cloth: StyleBoxFlat = StyleBoxFlat.new()
@@ -753,12 +753,7 @@ func _draw_pal_space() -> void:
 	cloth.set_corner_radius_all(26)
 	draw_style_box(cloth, rug)
 	for spot: int in GameState.PAL_SPOTS:
-		var at: Vector2 = _pal_spot(spot) + Vector2(0, 12)
-		draw_set_transform(at, 0.0, Vector2(1.0, 0.55))
-		draw_circle(Vector2(0, 5), 30.0, Color(0, 0, 0, 0.1))
-		draw_circle(Vector2.ZERO, 30.0, Color("f29bb0"))
-		draw_circle(Vector2.ZERO, 20.0, Color("f7b9c8"))
-		draw_set_transform(Vector2.ZERO)
+		BuildIcons.draw(self, &"comfy_bed", _pal_spot(spot))
 	var post: Vector2 = rug.position + Vector2(18, 20)
 	draw_line(post, post + Vector2(0, -52), Color("8a5a34"), 5.0)
 	draw_colored_polygon(
