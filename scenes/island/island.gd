@@ -261,6 +261,9 @@ var shop_room: ShopRoom
 var _shop_came_from: Vector2 = Vector2.ZERO
 ## Where the player stood before going into their home, to come back out to.
 var _home_came_from: Vector2 = Vector2.ZERO
+## The room that was gone into from outside: the home's first room, the
+## room at the sanctuary or the barn.
+var _home_came_room: int = 0
 var _door_busy: bool = false
 
 var _terrain: PackedByteArray = PackedByteArray()
@@ -456,6 +459,11 @@ func in_home() -> bool:
 	return indoors() and not in_shop()
 
 
+## Is the player in the barn at the sanctuary?
+func in_barn() -> bool:
+	return in_home() and home_room.current_room() == HomeRoom.BARN
+
+
 ## Is the player inside the shop?
 func in_shop() -> bool:
 	return shop_room != null and shop_room.contains(player.position)
@@ -478,6 +486,7 @@ func leave_shop() -> void:
 func enter_home(at_once: bool = false) -> void:
 	if not in_home():
 		_home_came_from = player.position
+		_home_came_room = 0
 	_through_door(cell_to_world(home_room.entry_cell()), at_once)
 
 
@@ -486,7 +495,16 @@ func enter_home(at_once: bool = false) -> void:
 func enter_sanctuary(at_once: bool = false) -> void:
 	if not in_home():
 		_home_came_from = player.position
+		_home_came_room = HomeRoom.SANCTUARY
 	_through_door(cell_to_world(home_room.entry_cell(HomeRoom.SANCTUARY)), at_once)
+
+
+## Through the barn's doors into the barn, with pals that are along.
+func enter_barn() -> void:
+	if not in_home():
+		_home_came_from = player.position
+		_home_came_room = HomeRoom.BARN
+	_through_door(cell_to_world(home_room.entry_cell(HomeRoom.BARN)), false)
 
 
 ## Through a door between the home's rooms, into `room` by its west or east
@@ -495,10 +513,18 @@ func go_home_room(room: int, side: int = HomeRoom.Side.WEST) -> void:
 	_through_door(cell_to_world(home_room.side_cell(room, side)), false)
 
 
-## Back out to the front door: the cottage's, or the sanctuary's.
+## Back out to the front door: the cottage's, or at the sanctuary the door
+## of the room the player is in, the house's or the barn's. Out by the door
+## that was come in by, the player is back where they stood.
 func leave_home() -> void:
-	var door: Vector2i = sanctuary.door_cell if home_room.current_room() == HomeRoom.SANCTUARY else town.home_door_cell + Vector2i(0, 1)
-	_through_door(_home_came_from if _home_came_from != Vector2.ZERO else cell_to_world(nearest_walkable(door)), false)
+	var room: int = home_room.current_room()
+	var door: Vector2i = town.home_door_cell + Vector2i(0, 1)
+	if room == HomeRoom.SANCTUARY:
+		door = sanctuary.door_cell
+	elif room == HomeRoom.BARN:
+		door = sanctuary.barn_cell
+	var same_door: bool = room < HomeRoom.SANCTUARY or room == _home_came_room
+	_through_door(_home_came_from if _home_came_from != Vector2.ZERO and same_door else cell_to_world(nearest_walkable(door)), false)
 
 
 ## The screen goes dark, the player is somewhere else, and it clears.

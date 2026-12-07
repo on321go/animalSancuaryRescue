@@ -247,7 +247,7 @@ func _set_asking(on: bool) -> void:
 	var ready: bool = at_home and String(_who.get("status", "")) == "ready"
 	_ride.visible = ready and not on
 	_pal.visible = ready and not on
-	_bed.visible = at_home and not on and not _resident.is_riding()
+	_bed.visible = at_home and not on and not _resident.is_riding() and not _resident.is_inside()
 	_along.visible = is_instance_valid(_pal_node) and not on
 	_pet.visible = _along.visible
 	_treat.visible = _along.visible

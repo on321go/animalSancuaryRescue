@@ -16,8 +16,14 @@ extends Node2D
 ## house's to the left and the barn's to the right.
 const DOOR_SHIFT: float = -89.0
 const BARN_SHIFT: float = 103.0
-## The cell in front of the house door, on the map.
+## How far from the building's middle the bell hangs: on the wall between
+## the house's door and the barn's.
+const BELL_SHIFT: float = 12.0
+## The cell in front of the house door, on the map; and in front of the barn's.
 var door_cell: Vector2i
+var barn_cell: Vector2i
+## The bell by the barn's doors.
+var bell: BarnBell
 @export var meadow_sign_cell: Vector2i = Vector2i(1, 7)
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
 @export var board_cell: Vector2i = Vector2i(10, 4)
@@ -72,8 +78,8 @@ func setup(biome: Biome, at: Vector2i) -> void:
 			biome.grid.set_point_solid(origin + Vector2i(x, y), true)
 	# The building's picture stands among everyone, so its roof is in front
 	# of whoever walks behind it. The house's door leads into the player's
-	# room (HomeRoom.SANCTUARY), where the bed is; the barn's doors are kept
-	# clear for when it has an inside.
+	# room (HomeRoom.SANCTUARY), where the bed is; the barn's doors lead into
+	# the barn (HomeRoom.BARN), and the bell between them calls the animals in.
 	var foot: Vector2 = position + Vector2((cottage_rect.position.x + cottage_rect.size.x / 2.0) * Biome.CELL, cottage_rect.end.y * Biome.CELL)
 	var home: Node2D = Node2D.new()
 	home.position = foot
@@ -84,10 +90,19 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	biome.entities.add_child(door)
 	var door_cell: Vector2i = Vector2i(floori((foot.x - position.x + DOOR_SHIFT) / Biome.CELL), cottage_rect.end.y)
 	var barn_cell: Vector2i = Vector2i(floori((foot.x - position.x + BARN_SHIFT) / Biome.CELL), cottage_rect.end.y)
-	for cell: Vector2i in [door_cell + Vector2i.LEFT, door_cell, barn_cell + Vector2i.LEFT, barn_cell]:
+	var barn_door: HomeSpot = HomeSpot.make(HomeSpot.Kind.BARN_DOOR, biome as Island)
+	barn_door.position = foot + Vector2(BARN_SHIFT, 6.0)
+	biome.entities.add_child(barn_door)
+	bell = BarnBell.make(false, biome as Island)
+	bell.position = foot + Vector2(BELL_SHIFT, 6.0)
+	biome.entities.add_child(bell)
+	var bell_cell: Vector2i = Vector2i(floori((foot.x - position.x + BELL_SHIFT) / Biome.CELL), cottage_rect.end.y)
+	for cell: Vector2i in [door_cell + Vector2i.LEFT, door_cell, bell_cell, barn_cell + Vector2i.LEFT, barn_cell]:
 		_reserved[cell] = true
 	_keys.append(door_cell)
+	_keys.append(barn_cell)
 	self.door_cell = origin + door_cell
+	self.barn_cell = origin + barn_cell
 	# Whatever was built where the building now stands goes back to the shed.
 	for y: int in range(cottage_rect.position.y, cottage_rect.end.y):
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
@@ -210,8 +225,33 @@ func _add_resident(record: Dictionary) -> Resident:
 	_set_rest(record)
 	var resident: Resident = Resident.new()
 	resident.setup(record, _home_of(bed, spot), _roam_of(bed, spot))
+	resident.barn_out = _biome.cell_to_world(barn_cell) + Vector2(-Biome.CELL / 2.0, -10.0)
+	resident.barn_in = _biome.cell_to_world(HomeRoom.FLOORS[HomeRoom.BARN].position + Vector2i(HomeRoom.DOOR_COLUMN, 0))
+	resident.barn_roam = HomeRoom.barn_roam()
+	if record.get("barn", false):
+		resident.start_inside()
 	_biome.entities.add_child(resident)
 	return resident
+
+
+## The bell by the barn's doors calls every animal in care into the barn;
+## the bell in the barn (`indoors`) sends them all back out to their beds.
+## One in the wagon stays in the wagon. Each keeps its bed, and where it is
+## goes in its record, so it is kept through the night and in the save.
+## Returns how many were sent on their way.
+func ring_bell(indoors: bool) -> int:
+	var called: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		var resident: Resident = node as Resident
+		if resident == null or resident.is_riding() or not _biome.is_ancestor_of(resident):
+			continue
+		if bool(resident.record.get("barn", false)) == indoors:
+			called += 1
+		if indoors:
+			resident.record.erase("barn")
+		else:
+			resident.record.barn = true
+	return called
 
 
 # --- Beds -------------------------------------------------------------------
@@ -333,9 +373,11 @@ func _on_pal_kept(animal_uid: String) -> void:
 	if index >= 0:
 		_spots[index] = ""
 	var pal: Pal = _add_pal(GameState.animals[animal_uid])
+	GameState.animals[animal_uid].erase("barn")
 	var resident: Resident = _resident_of(animal_uid)
 	if resident:
-		pal.arrive_from(resident.position)
+		# One kept while in the barn comes out of the barn's doors.
+		pal.arrive_from(resident.barn_out if resident.is_inside() else resident.position)
 		resident.queue_free()
 
 

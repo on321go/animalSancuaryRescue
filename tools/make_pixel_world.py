@@ -173,6 +173,25 @@ THINGS["long_table"] = (UP2, (53, 4, 71, 46))
 THINGS["red_bed"] = (UP2, (228, 0, 249, 38))
 THINGS["big_bed"] = (UP2, (130, 0, 170, 38))
 THINGS["fireplace"] = (LODGE2 + "Fireplace", (0, 0, 48, 64))
+# The barn at the sanctuary, inside (7 Dec 2026), from the farm pack: plank wall, plank floor,
+# the door in the back wall, and what stands about in it. Three times their size, like the
+# rooms of the home. The wall is the pack's with seven rows of its planks again, so that it
+# is as tall as the home's wall.
+BARN_ROOM = FARM_PNG + "Interior_walls_floor"
+BARN_IN = FARM_PNG + "Barn_interior"
+THINGS["barn_floor"] = (BARN_ROOM, (80, 144, 96, 176))
+THINGS["barn_wall"] = [(BARN_ROOM, (32, 208, 64, 227)), (BARN_ROOM, (32, 213, 64, 220)), (BARN_ROOM, (32, 227, 64, 254))]
+THINGS["barn_door"] = (BARN_ROOM, (64, 259, 96, 286))
+THINGS["barn_shelf"] = (BARN_IN, (3, 219, 46, 262))
+THINGS["barn_bench"] = (BARN_IN, (86, 194, 122, 214))
+THINGS["barn_crate"] = (BARN_IN, (165, 204, 187, 233))
+THINGS["barn_crate_big"] = (BARN_IN, (194, 200, 219, 233))
+THINGS["barn_crate_small"] = (BARN_IN, (135, 208, 154, 233))
+THINGS["barn_sack"] = (BARN_IN, (65, 176, 79, 192))
+THINGS["barn_sack_small"] = (BARN_IN, (65, 193, 78, 207))
+THINGS["barn_carrots"] = (BARN_IN, (137, 162, 160, 189))
+THINGS["barn_apples"] = (BARN_IN, (169, 160, 192, 189))
+THINGS["barn_pumpkin"] = (BARN_IN, (56, 228, 74, 247))
 SCALES = {name: 3 for name in (
     "room_floor", "room_wall", "room_door", "room_window", "bed", "table_set", "bookshelf", "rug",
     "house_plant", "armchair", "cupboard", "drawers",
@@ -180,6 +199,8 @@ SCALES = {name: 3 for name in (
     "dish_shelf", "rug_square", "long_table", "red_bed", "big_bed", "fireplace",
     "flower_pot", "leaf_plant", "chair", "herbs", "nightstand", "runner", "low_shelf", "pantry", "sofa",
     "rug_blue", "counter", "empty_shelf", "barrel", "keg",
+    "barn_floor", "barn_wall", "barn_door", "barn_shelf", "barn_bench", "barn_crate", "barn_crate_big",
+    "barn_crate_small", "barn_sack", "barn_sack_small", "barn_carrots", "barn_apples", "barn_pumpkin",
 )}
 # Parts of a piece rubbed out, as boxes in the piece's own pixels: the hall's hanging tavern sign.
 ERASED = {

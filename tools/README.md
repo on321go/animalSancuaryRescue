@@ -37,6 +37,9 @@ and the last bed out not to be put away (PHASE=2: the copies, their places and t
 `drive_room.gd` checks the player's room at the sanctuary: there from the start with a bed, a rug and a house plant; the house door lights up and leads in, the door inside leads back out;
 furniture is bought with no home in town and placed there; the room's last bed stays out, and its beds are counted apart from the home's; the bed opens the bedtime card and the next morning starts in the room
 (PHASE=2: what was placed there is saved).
+`drive_barn.gd` checks the barn at the sanctuary: always there and not one of the home's rooms; what stands in it blocks its cells and leaves every free square reachable; the barn's doors light up and lead in, the door inside leads back out to them;
+no hammer there; the door between the barn and the player's room, both ways; the bell by the doors calls every animal in care in, but not one in the wagon; indoors they walk about, are fed by a tap, keep their beds, and a ready one's card offers no bed and no ride;
+a newcomer stays outside; after a night they are still in the barn; the bell in the barn sends them back to their beds; one kept as a pal in the barn comes out to the pal space (PHASE=2: who is in the barn is saved).
 `drive_celebrate.gd` checks the buying celebrations: the home bought at its card (the player held still, confetti, the jump, townsfolk near by, no fireworks by day,
 then the banner, which a tap or its tick puts away), fireworks after dark, a room added at its card (confetti and a jump, no banner), a piece bought in the store (stars round its tile),
 and that nothing bought without a card celebrates. No phase 2.
@@ -93,6 +96,8 @@ picture's shadow and the patch between her legs are removed by rule, and all fou
 Run it from the project folder: `python3 tools/make_pixel_world.py art_assets`.
 
 The sanctuary's things (6 Dec 2026) are in the same sheet: `path`, `hedge` and `pond` (made by `pond()` from the two ends of the farm pack's pond bank), with `fence_h`, `fence_v` and `cottage_0` used again for the fence, the pens and the house. `BuildIcons` draws them, in the sanctuary and on every button. Joey's four pictures in `art_assets/sanctuary` (`sanctuary.png`, `lantern.png`, `bed.png` as the piece `pet_bed`, `comfy_bed.png`, and `shed.png` as the supply shed) go into the sheet too (`SANCTUARY` and `joeys()` in the script): each read at its own grid like the animals; the building keeps every drawn pixel and is doubled, the lantern and the beds are halved to fit a cell.
+
+The barn's inside (7 Dec 2026) is in the same sheet, from the farm pack's `Interior_walls_floor` and `Barn_interior`, three times their size like the home's rooms: `barn_wall`, `barn_floor`, `barn_door`, and `barn_shelf`, `barn_bench`, three crates, two sacks, `barn_carrots`, `barn_apples` and `barn_pumpkin`. The bells are drawn in code (`entities/props/barn_bell.gd`), in big pixels.
 
 ## make_pixel_wagon.py
 

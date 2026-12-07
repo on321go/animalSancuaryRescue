@@ -10,12 +10,32 @@ extends Node2D
 const FLOOR: Rect2i = Rect2i(316, 12, 12, 6)
 ## Every room's floor. In the home they stand in a row: room 2, the first
 ## room (0), room 1, room 3. On the map they are apart, inside DARK.
-## The last is not the home's: it is the player's room at the sanctuary,
-## which is always there and has a front door of its own.
-const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6), Rect2i(300, 12, 12, 6), Rect2i(330, 26, 12, 6), Rect2i(332, 12, 12, 6)]
+## The last two are not the home's: they are the player's room at the
+## sanctuary and the barn joined to it, which are always there and have a
+## front door each.
+const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6), Rect2i(300, 12, 12, 6), Rect2i(330, 26, 12, 6), Rect2i(332, 12, 12, 6), Rect2i(316, 2, 12, 6)]
 ## The room through each room's west and east walls; -1 for none.
-const NEIGHBOURS: Array[Array] = [[2, 1], [0, 3], [-1, 0], [1, -1], [-1, -1]]
+const NEIGHBOURS: Array[Array] = [[2, 1], [0, 3], [-1, 0], [1, -1], [-1, 5], [4, -1]]
 const SANCTUARY: int = 4
+const BARN: int = 5
+## What stands in the barn from the start: each piece, the cell its left
+## end stands on and how many cells wide it is. They are not furniture yet:
+## the barn cannot be arranged. To let it be, these become pieces in
+## Furniture with "room": BARN, and in_barn() stops switching the hammer off.
+const BARN_PROPS: Array[Dictionary] = [
+	{"piece": &"barn_shelf", "cell": Vector2i(1, 0), "wide": 2},
+	{"piece": &"barn_carrots", "cell": Vector2i(3, 0), "wide": 1},
+	{"piece": &"barn_crate_big", "cell": Vector2i(4, 0), "wide": 1},
+	{"piece": &"barn_crate", "cell": Vector2i(5, 0), "wide": 1},
+	{"piece": &"barn_sack", "cell": Vector2i(11, 0), "wide": 1},
+	{"piece": &"barn_sack_small", "cell": Vector2i(11, 1), "wide": 1},
+	{"piece": &"barn_apples", "cell": Vector2i(0, 5), "wide": 1},
+	{"piece": &"barn_crate_small", "cell": Vector2i(1, 5), "wide": 1},
+	{"piece": &"barn_pumpkin", "cell": Vector2i(0, 4), "wide": 1},
+	{"piece": &"barn_bench", "cell": Vector2i(10, 5), "wide": 2},
+]
+## Where the bell hangs on the barn's back wall, in cells from the floor's left.
+const BELL_COLUMN: int = 9
 enum Side { WEST, EAST }
 ## Black for this far round the floors, so no sea shows on any screen.
 const DARK: Rect2i = Rect2i(286, -8, 68, 48)
@@ -41,6 +61,8 @@ var _marks: Node2D
 var _pieces: Dictionary[StringName, Node2D] = {}
 ## The doors in the side walls: open ones between rooms, closed ones for sale.
 var _doors: Array[HomeSpot] = []
+## The bell in the barn.
+var bell: BarnBell
 var _lamp: Node2D
 var _time: float = 0.0
 ## Whether the view is being held on a room, and how it moved before.
@@ -62,6 +84,20 @@ func setup(island: Island) -> void:
 	var out_too: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out_too.position = island.cell_to_world(FLOORS[SANCTUARY].position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out_too)
+	# The barn: its way out, what stands in it, and the bell that sends the
+	# animals back to their beds.
+	var out_barn: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
+	out_barn.position = island.cell_to_world(FLOORS[BARN].position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
+	island.entities.add_child(out_barn)
+	for prop: Dictionary in BARN_PROPS:
+		var picture: Node2D = Node2D.new()
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.position = _foot(prop.cell, BARN) + Vector2((prop.wide - 1) * Biome.CELL / 2.0, -4.0)
+		picture.draw.connect(func() -> void: PixelLook.draw(picture, prop.piece, Vector2.ZERO, 0.0))
+		island.entities.add_child(picture)
+	bell = BarnBell.make(true, island)
+	bell.position = island.cell_to_world(FLOORS[BARN].position + Vector2i(BELL_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
+	island.entities.add_child(bell)
 	_clear_doorways()
 	_hang_doors()
 	Events.room_bought.connect(_on_room_bought)
@@ -104,7 +140,13 @@ func owned() -> Array[int]:
 ## Whether a room has a front door in its back wall, as well as any doors
 ## in its side walls.
 static func fronted(room: int) -> bool:
-	return room == 0 or room == SANCTUARY
+	return room == 0 or room == SANCTUARY or room == BARN
+
+
+## Where the animals in the barn walk about: the open middle of its floor,
+## clear of what stands along its walls, in pixels.
+static func barn_roam() -> Rect2:
+	return Rect2(Vector2(FLOORS[BARN].position + Vector2i(1, 1)) * Biome.CELL, Vector2(FLOORS[BARN].size - Vector2i(2, 2)) * Biome.CELL)
 
 
 ## Whether a room, if added, would open off a room the home already has.
@@ -305,6 +347,9 @@ func _refurnish() -> void:
 		_pieces[id] = picture
 		for filled: Vector2i in Furniture.cells_of(id, cell):
 			_island.grid.set_point_solid(FLOORS[room].position + filled, true)
+	for prop: Dictionary in BARN_PROPS:
+		for along: int in prop.wide:
+			_island.grid.set_point_solid(FLOORS[BARN].position + prop.cell + Vector2i(along, 0), true)
 	# Every bed that is out can be slept in.
 	for id: StringName in _beds.keys():
 		if not _pieces.has(id):
@@ -537,9 +582,13 @@ func _draw_marks() -> void:
 func _draw() -> void:
 	var cell: float = Biome.CELL
 	draw_rect(Rect2(DARK.position * cell, DARK.size * cell), Color.BLACK)
-	var wall: Vector2 = PixelLook.size(&"room_wall")
-	var tile: Vector2 = PixelLook.size(&"room_floor")
 	for room: int in owned():
+		# The barn has plank walls and a plank floor of its own, and no windows.
+		var barn: bool = room == BARN
+		var wall_piece: StringName = &"barn_wall" if barn else &"room_wall"
+		var floor_piece: StringName = &"barn_floor" if barn else &"room_floor"
+		var wall: Vector2 = PixelLook.size(wall_piece)
+		var tile: Vector2 = PixelLook.size(floor_piece)
 		var floor_rect: Rect2 = Rect2(FLOORS[room].position * cell, FLOORS[room].size * cell)
 		# The walls: a dark frame, and the stone back wall above the floor.
 		draw_rect(framed(FLOORS[room]), WALL_COLOUR)
@@ -547,16 +596,16 @@ func _draw() -> void:
 		while y < floor_rect.end.y:
 			var x: float = floor_rect.position.x
 			while x < floor_rect.end.x:
-				PixelLook.draw(self, &"room_floor", Vector2(x + tile.x / 2.0, y + tile.y), 0.0)
+				PixelLook.draw(self, floor_piece, Vector2(x + tile.x / 2.0, y + tile.y), 0.0)
 				x += tile.x
 			y += tile.y
 		var across: float = floor_rect.position.x
 		while across < floor_rect.end.x:
-			PixelLook.draw(self, &"room_wall", Vector2(across + wall.x / 2.0, floor_rect.position.y), 0.0)
+			PixelLook.draw(self, wall_piece, Vector2(across + wall.x / 2.0, floor_rect.position.y), 0.0)
 			across += wall.x
 		if fronted(room):
-			PixelLook.draw(self, &"room_door", Vector2(floor_rect.position.x + (DOOR_COLUMN + 0.5) * cell, floor_rect.position.y), 0.0)
-		for column: float in ([2.5, 5.0] if fronted(room) else [2.5, 6.0, 9.5]):
+			PixelLook.draw(self, &"barn_door" if barn else &"room_door", Vector2(floor_rect.position.x + (DOOR_COLUMN + 0.5) * cell, floor_rect.position.y), 0.0)
+		for column: float in ([] if barn else ([2.5, 5.0] if fronted(room) else [2.5, 6.0, 9.5])):
 			PixelLook.draw(self, &"room_window", Vector2(floor_rect.position.x + column * cell, floor_rect.position.y - 52.0), 0.0)
 		# The doors in the side walls, seen edge on: open where the room
 		# beyond is there, shut where it is still to be added.

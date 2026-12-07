@@ -18,7 +18,16 @@ var visual: Node2D
 ## Where it may roam once it is well enough to play (world pixels).
 var roam_rect: Rect2
 
+## The barn, told by the sanctuary: the ground outside its doors, the floor
+## just inside them, and where animals walk about in there.
+var barn_out: Vector2
+var barn_in: Vector2
+var barn_roam: Rect2
+
 var _bubbles: Node2D
+## In the barn. It goes in and comes out by itself, whenever its record's
+## "barn" says it should be where it is not.
+var _inside: bool = false
 var _busy: bool = false
 ## Sitting in the wagon, ready to go to town.
 var _riding: bool = false
@@ -55,6 +64,49 @@ func _ready() -> void:
 	Events.adoption_completed.connect(_on_adoption_completed)
 	_rng.randomize()
 	refresh()
+
+
+## Whether it is in the barn right now.
+func is_inside() -> bool:
+	return _inside
+
+
+## It was in the barn when the day began: it starts there.
+func start_inside() -> void:
+	_inside = true
+	position = _barn_spot()
+
+
+func _barn_spot() -> Vector2:
+	return Vector2(
+		randf_range(barn_roam.position.x + 24.0, barn_roam.end.x - 24.0),
+		randf_range(barn_roam.position.y + 40.0, barn_roam.end.y - 16.0)
+	)
+
+
+## Called into the barn, or sent back out: hop to the door on this side,
+## and carry on from the other side of it.
+func _change_place() -> void:
+	_busy = true
+	if _roam_tween:
+		_roam_tween.kill()
+	var going_in: bool = not _inside
+	var door: Vector2 = barn_out if going_in else barn_in
+	if visual.has_method(&"face"):
+		visual.call(&"face", door.x - position.x)
+	visual.call(&"play", &"hop")
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "position", door, maxf(0.2, position.distance_to(door) / 220.0))
+	tween.tween_callback(func() -> void:
+		_inside = going_in
+		position = barn_in if going_in else barn_out
+		if going_in:
+			_busy = false
+			_roam_wait = randf_range(0.0, 0.6)
+			refresh()
+		else:
+			_go_home()
+	)
 
 
 func progress() -> float:
@@ -122,7 +174,7 @@ func is_riding() -> bool:
 
 ## Ready for a home, with a parked wagon that has a seat to spare.
 func can_hop_in() -> bool:
-	if _busy or _riding or record.status != "ready":
+	if _busy or _riding or _inside or record.status != "ready":
 		return false
 	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
 	return wagon != null and wagon.is_parked() and wagon.has_free_seat()
@@ -191,7 +243,7 @@ func _hop_out() -> void:
 func move_home(world_pos: Vector2, roam: Rect2) -> void:
 	_home = world_pos
 	roam_rect = roam
-	if _riding:
+	if _riding or _inside:
 		return
 	if _roam_tween:
 		_roam_tween.kill()
@@ -254,7 +306,11 @@ func _process(delta: float) -> void:
 	if not _busy and CareSystem.update(record, GameState.play_seconds, _rng):
 		refresh()
 	_bubbles.queue_redraw()
-	if _busy or _riding or not is_playful():
+	if not _busy and not _riding and barn_roam.has_area() and bool(record.get("barn", false)) != _inside:
+		_change_place()
+		return
+	# In the barn everyone walks about; outside, those well enough to play.
+	if _busy or _riding or not (is_playful() or _inside):
 		return
 	# Well enough to potter about the pen.
 	_roam_wait -= delta
@@ -264,9 +320,11 @@ func _process(delta: float) -> void:
 			randf_range(roam_rect.position.x + 24.0, roam_rect.end.x - 24.0),
 			randf_range(roam_rect.position.y + 40.0, roam_rect.end.y - 16.0)
 		)
+		if _inside:
+			target = _barn_spot()
 		# A duckling goes for a paddle now and then, if there is a duck pond.
 		var ponds: Array[Node] = get_tree().get_nodes_in_group(&"duck_pond")
-		if species.id == &"duckling" and not ponds.is_empty() and randf() < POND_CHANCE:
+		if not _inside and species.id == &"duckling" and not ponds.is_empty() and randf() < POND_CHANCE:
 			target = (ponds.pick_random() as Node2D).global_position + Vector2(0, 4)
 			_roam_wait = randf_range(7.0, 11.0)
 		if visual.has_method(&"face"):

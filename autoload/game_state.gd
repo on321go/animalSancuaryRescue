@@ -555,7 +555,7 @@ func move_furniture(id: StringName, cell: Vector2i, room: int = -1) -> void:
 
 
 func owns_room(room: int) -> bool:
-	return room == 0 or room == HomeRoom.SANCTUARY or home_extra.has(room)
+	return room == 0 or room == HomeRoom.SANCTUARY or room == HomeRoom.BARN or home_extra.has(room)
 
 
 ## What a room costs to add, in mushrooms; -1 if there is no such room.

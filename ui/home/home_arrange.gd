@@ -119,7 +119,7 @@ func _island() -> Island:
 
 func open() -> void:
 	var island: Island = _island()
-	if active or island == null or not island.in_home():
+	if active or island == null or not island.in_home() or island.in_barn():
 		return
 	active = true
 	island.player.stop()
@@ -151,7 +151,8 @@ func _turn_round() -> void:
 
 func _process(_delta: float) -> void:
 	var island: Island = _island()
-	var home: bool = island != null and island.in_home()
+	# The barn is furnished as it comes: nothing is arranged there.
+	var home: bool = island != null and island.in_home() and not island.in_barn()
 	if active and not home:
 		close()
 	_hammer.visible = home and not active and island.player.input_enabled

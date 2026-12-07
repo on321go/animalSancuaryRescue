@@ -185,14 +185,15 @@ func _run() -> void:
 	# No walkable land is cut off from home.
 	var room_floor: Rect2i = island.get(&"home_room").get_script().get_script_constant_map().FLOOR
 	var sanctuary_floor: Rect2i = (island.get(&"home_room").get_script().get_script_constant_map().FLOORS as Array)[4]
+	var barn_floor: Rect2i = (island.get(&"home_room").get_script().get_script_constant_map().FLOORS as Array)[5]
 	var cut_off: int = 0
 	var first_cut: Vector2i = Vector2i(-1, -1)
 	for y: int in range(0, size.y, 2):
 		for x: int in range(0, size.x, 2):
 			var cell: Vector2i = Vector2i(x, y)
 			# The room of the player's home stands apart from the land on purpose,
-			# and so does their room at the sanctuary.
-			if room_floor.has_point(cell) or sanctuary_floor.has_point(cell):
+			# and so do their room at the sanctuary and the barn.
+			if room_floor.has_point(cell) or sanctuary_floor.has_point(cell) or barn_floor.has_point(cell):
 				continue
 			if not grid.is_point_solid(cell) and grid.get_id_path(HOME_CELL, cell).is_empty():
 				cut_off += 1
