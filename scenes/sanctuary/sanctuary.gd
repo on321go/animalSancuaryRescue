@@ -9,13 +9,17 @@ extends Node2D
 @export var overflow_cells: Array[Vector2i] = [
 	Vector2i(3, 8), Vector2i(5, 8), Vector2i(7, 8), Vector2i(9, 8),
 ]
-@export var cottage_rect: Rect2i = Rect2i(12, 1, 4, 3)
-## How far right of the cottage's middle its door is, in its picture.
-const DOOR_SHIFT: float = 63.0
+## The sanctuary's building, a house with a barn joined on: seven cells
+## wide, and the back row is under its roof.
+@export var cottage_rect: Rect2i = Rect2i(12, 0, 7, 4)
+## How far from the building's middle its two doors are, in its picture: the
+## house's to the left and the barn's to the right.
+const DOOR_SHIFT: float = -89.0
+const BARN_SHIFT: float = 103.0
 @export var meadow_sign_cell: Vector2i = Vector2i(1, 7)
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
 @export var board_cell: Vector2i = Vector2i(10, 4)
-@export var mailbox_cell: Vector2i = Vector2i(16, 4)
+@export var mailbox_cell: Vector2i = Vector2i(12, 4)
 @export var shed_cell: Vector2i = Vector2i(12, 8)
 ## The pal space: where the animals the player keeps as pals live. Across
 ## the road from the cottage. Nothing can be built on it.
@@ -65,20 +69,30 @@ func setup(biome: Biome, at: Vector2i) -> void:
 		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
 			biome.grid.set_point_solid(origin + Vector2i(x, y), true)
 	# The way to bed: the cottage door.
-	# The cottage's picture stands among everyone, so its roof is in front
-	# of whoever walks behind it. Its door is right of the middle.
+	# The building's picture stands among everyone, so its roof is in front
+	# of whoever walks behind it. The house's door leads to bed; the barn's
+	# doors are kept clear for when it has an inside.
 	var foot: Vector2 = position + Vector2((cottage_rect.position.x + cottage_rect.size.x / 2.0) * Biome.CELL, cottage_rect.end.y * Biome.CELL)
 	var home: Node2D = Node2D.new()
 	home.position = foot
-	home.draw.connect(func() -> void: PixelLook.draw(home, &"cottage_0", Vector2.ZERO, 0.0))
+	home.draw.connect(func() -> void: PixelLook.draw(home, &"sanctuary", Vector2.ZERO, 0.0))
 	biome.entities.add_child(home)
 	var door: BedDoor = BedDoor.new()
 	door.position = foot + Vector2(DOOR_SHIFT, 6.0)
 	biome.entities.add_child(door)
-	var door_cell: Vector2i = Vector2i(cottage_rect.position.x + cottage_rect.size.x / 2 + 1, cottage_rect.end.y)
-	for dx: int in [-1, 0]:
-		_reserved[door_cell + Vector2i(dx, 0)] = true
+	var door_cell: Vector2i = Vector2i(floori((foot.x - position.x + DOOR_SHIFT) / Biome.CELL), cottage_rect.end.y)
+	var barn_cell: Vector2i = Vector2i(floori((foot.x - position.x + BARN_SHIFT) / Biome.CELL), cottage_rect.end.y)
+	for cell: Vector2i in [door_cell + Vector2i.LEFT, door_cell, barn_cell + Vector2i.LEFT, barn_cell]:
+		_reserved[cell] = true
 	_keys.append(door_cell)
+	# Whatever was built where the building now stands goes back to the shed.
+	for y: int in range(cottage_rect.position.y, cottage_rect.end.y):
+		for x: int in range(cottage_rect.position.x, cottage_rect.end.x):
+			_reserved[Vector2i(x, y)] = true
+	for i: int in range(GameState.pens.size() - 1, -1, -1):
+		var data: BuildableData = GameState.buildable_by_id(StringName(GameState.pens[i].id))
+		if data and Rect2i(Vector2i(int(GameState.pens[i].x), int(GameState.pens[i].y)), data.footprint).intersects(cottage_rect):
+			GameState.unbuild_pen(i)
 	# Fast travel, the board of wishes, and the post.
 	var meadow_sign: Signpost = Signpost.new()
 	meadow_sign.destination = &"meadow"
@@ -100,7 +114,7 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	# The cottage window is lit at night.
-	add_child(Glow.make(Vector2(cottage_rect.position * Biome.CELL) + Vector2(54, 113), 210.0))
+	add_child(Glow.make(foot - position + Vector2(-147, -50), 210.0))
 	_place_land_sign()
 	for pen: Dictionary in GameState.pens:
 		_add_pen_node(pen)
@@ -108,6 +122,10 @@ func setup(biome: Biome, at: Vector2i) -> void:
 		var cell: Vector2i = Vector2i(int(piece.x), int(piece.y))
 		if _reserved.has(cell):
 			# The sanctuary has since claimed this spot: hand the materials back.
+			# Whoever slept in a bed there finds another in the morning.
+			var sleeper: String = GameState.sleeper_at(cell)
+			if sleeper != "":
+				GameState.animals[sleeper].erase("bed")
 			GameState.unbuild(cell)
 			continue
 		_add_piece(StringName(piece.id), cell)
@@ -579,7 +597,7 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 	if data.id == &"duck_pond":
 		piece.add_to_group(&"duck_pond")
 	if data.id == &"lantern":
-		piece.add_child(Glow.make(Vector2(0, -54), 190.0))
+		piece.add_child(Glow.make(Vector2(0, -58), 190.0))
 	if data.blocks and not data.flat:
 		# Stands up, so it sorts with everyone walking round it.
 		piece.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)

@@ -2,8 +2,8 @@ class_name BuildIcons
 extends RefCounted
 ## Pictures of things that can be built. Shared by the piece standing in the
 ## sanctuary and its button in the build tray. The fence, the pens, the
-## path, the pond and the carts are pixel pictures; the lantern and the beds
-## are still drawn here, until they have pictures of their own.
+## path, the pond and the carts are pixel pictures from the packs; the
+## lantern and the beds are Joey's pictures.
 
 const CART_PICTURES: String = "res://art/wagon/pixel/%s.png"
 ## The cart pictures, kept: one let go before the frame is drawn shows blank.
@@ -18,23 +18,14 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			# A length of rail fence, a cell wide so a row joins up.
 			_piece(canvas, &"fence_h", base, s)
 		&"lantern":
-			# A post with a glowing lamp on top.
-			canvas.draw_rect(Rect2(base + Vector2(-4, -44) * s, Vector2(8, 44) * s), Color("6b5a4e"))
-			canvas.draw_rect(Rect2(base + Vector2(-11, -6) * s, Vector2(22, 6) * s), Color("57483e"))
-			canvas.draw_circle(base + Vector2(0, -54) * s, 20.0 * s, Color(1.0, 0.86, 0.4, 0.3))
-			canvas.draw_rect(Rect2(base + Vector2(-11, -66) * s, Vector2(22, 24) * s), Color("ffd96b"))
-			canvas.draw_rect(Rect2(base + Vector2(-11, -66) * s, Vector2(22, 24) * s), Color("57483e"), false, 3.0 * s)
-			canvas.draw_rect(Rect2(base + Vector2(-14, -72) * s, Vector2(28, 7) * s), Color("57483e"))
-		&"bed", &"comfy_bed":
-			# A round basket bed seen from above; the comfy one has a blanket
-			# and a pillow.
-			var comfy: bool = buildable_id == &"comfy_bed"
-			var c: Vector2 = base + Vector2(0, 8) * s
-			canvas.draw_colored_polygon(_oval(c, Vector2(30, 18) * s), Color("c98f6b"))
-			canvas.draw_colored_polygon(_oval(c, Vector2(22, 13) * s), Color("8fbfe8") if comfy else Color("f3c9a8"))
-			if comfy:
-				canvas.draw_colored_polygon(_oval(c + Vector2(-9, -3) * s, Vector2(9, 6) * s), Color("fffaf0"))
-				canvas.draw_colored_polygon(_oval(c + Vector2(10, 4) * s, Vector2(4, 3) * s), Color("ff8fa8"))
+			# A lantern on a post.
+			_piece(canvas, &"lantern", base, s)
+		&"bed":
+			# A wicker basket.
+			_piece(canvas, &"bed", base + Vector2(0, 21) * s, s)
+		&"comfy_bed":
+			# A padded bed with a cushion and a blanket.
+			_piece(canvas, &"comfy_bed", base + Vector2(0, 27) * s, s)
 		&"pen_small", &"pen_big":
 			# A little fenced floor; the big pen is wider.
 			var half: Vector2 = (Vector2(30, 17) if buildable_id == &"pen_big" else Vector2(20, 15)) * s
@@ -114,5 +105,5 @@ static func lift(buildable_id: StringName) -> float:
 		&"fence":
 			return 12.0
 		&"lantern":
-			return 36.0
+			return 40.0
 	return 0.0

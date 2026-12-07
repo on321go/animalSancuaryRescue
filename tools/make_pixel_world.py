@@ -270,6 +270,30 @@ GIRL_SIZE = 7.4      # source pixels to one picture pixel
 GIRL_HEIGHT = 90     # every pose is brought to this height
 
 
+# Joey's four pictures in art_assets/sanctuary (6 Dec 2026), each read at its own grid of
+# drawn pixels as the animals were: (file, source pixels to one drawn pixel, halved, times).
+# The building keeps every drawn pixel and is doubled, like a pack's building; the lantern
+# and the beds are halved and not doubled, which brings them to a cell.
+SANCTUARY = {
+    "sanctuary": ("sanctuary/sanctuary.png", 6.1, False, 2),
+    "lantern": ("sanctuary/lantern.png", 8.2, True, 1),
+    "bed": ("sanctuary/bed.png", 11.0, True, 1),
+    "comfy_bed": ("sanctuary/comfy_bed.png", 10.6, True, 1),
+}
+
+
+def joeys(root, name):
+    file, size, halved, times = SANCTUARY[name]
+    rgb, al = cleaner.clean(os.path.join(root, file), size)[:2]
+    if name == "lantern":
+        # Paper shut in under the lamp's two brackets.
+        al = np.where((rgb.min(2) > 238) & (al > 0), 0, al).astype(np.uint8)
+    if halved:
+        rgb, al = cleaner.halve(rgb, al, (0, 0))
+    im = Image.fromarray(np.dstack([rgb, al]), "RGBA")
+    return im.resize((im.width * times, im.height * times), Image.NEAREST)
+
+
 def pond(root):
     """The duck pond: the farm pack has the near bank of a pond, wider than a cell. Its two
     ends are set side by side and the same again upside down above them, which makes a
@@ -331,6 +355,8 @@ def things(root, out):
         pieces[name] = im.resize((im.width * times, im.height * times), Image.NEAREST)
     water = pond(root)
     pieces["pond"] = water.resize((water.width * SCALE, water.height * SCALE), Image.NEAREST)
+    for name in SANCTUARY:
+        pieces[name] = joeys(root, name)
     for name, (source, which, turn, strength, brightness) in RECOLOURS.items():
         pieces[name] = recoloured(pieces[source], which, turn, strength, brightness)
     # A home's windows alone, in lamplight: drawn over the home at night.
