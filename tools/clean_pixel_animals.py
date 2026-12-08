@@ -56,10 +56,11 @@ def crop(rgb, al):
     return rgb[sl], al[sl]
 
 
-def clean(path, size, fine=False, box=None, holes=0):
+def clean(path, size, fine=False, box=None, holes=0, keep_cream=False):
     """`box` (left, top, right, bottom): read only that part of the picture.
     `holes`: paper shut inside the drawing (a rope's middle, a handle) of at least this many
-    source pixels, flat like the paper round it, is left out too."""
+    source pixels, flat like the paper round it, is left out too. `keep_cream`: but not if it
+    is warmer than paper (a cream highlight on a white piece: a fridge, a bath, a vase)."""
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     if box:
         a = a[box[1]:box[3], box[0]:box[2]]
@@ -73,6 +74,8 @@ def clean(path, size, fine=False, box=None, holes=0):
         for i in set(np.unique(lab[fg])) - {0}:
             shut = lab == i
             if shut.sum() >= holes and a[shut].std(0).max() < 6:
+                if keep_cream and a[shut][:, 0].mean() - a[shut][:, 2].mean() > 8:
+                    continue
                 fg &= ~shut
     ys, xs = np.where(fg)
     x0, x1, y0, y1 = xs.min() - 14, xs.max() + 15, ys.min() - 14, ys.max() + 15

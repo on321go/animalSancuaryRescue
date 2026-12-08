@@ -78,7 +78,9 @@ func _run() -> void:
 	island = main.get_tree().get_first_node_in_group(&"island")
 	player = main.get_tree().get_first_node_in_group(&"player")
 	var furniture_script: Script = load("res://data/furniture.gd")
-	var items: Array = furniture_script.get_script_constant_map().ITEMS
+	# The shop's first twenty-five pieces, from the packs: what this driver buys.
+	# (Joey's home furniture follows them in ITEMS: see drive_newhome.)
+	var items: Array = (furniture_script.get_script_constant_map().ITEMS as Array).slice(0, 25)
 	if phase == "2":
 		for c: Node in main.get_node("HUD").get_children():
 			if named(c) == "TitleCard":
@@ -103,7 +105,7 @@ func _run() -> void:
 	var shop: Node = island.get(&"shop_room")
 	var home: Node = island.get(&"home_room")
 	var counter: Node = find_script(main, "TokenCounter")
-	check(items.size() == 25 and state.get(&"purse") == 0 and (state.get(&"furniture") as Array).is_empty(), "the shop sells twenty-five pieces; the game starts with none and an empty purse")
+	check(items.size() == 25 and state.get(&"purse") == 0 and (state.get(&"furniture") as Array).is_empty(), "the shop's first twenty-five pieces are there; the game starts with none and an empty purse")
 	var dearest: int = 0
 	var total: int = 0
 	for entry: Dictionary in items:
@@ -159,20 +161,20 @@ func _run() -> void:
 	var showing: int = 0
 	for tile: Control in tiles.values():
 		if tile.visible: showing += 1
-	check(tiles.size() == 33 and showing == 10 and card.call(&"pages") == 4 and inside and tiles.has(&"bed") and tiles.has(&"plant_a") and not tiles.has(&"plant_b"), "the store has thirty-three tiles on four pages of ten (its twenty-five and the eight the home starts with), all inside the card, and the card fits the screen")
+	check(tiles.size() == 97 and showing == 10 and card.call(&"pages") == 10 and inside and tiles.has(&"bed") and tiles.has(&"plant_a") and not tiles.has(&"plant_b"), "the store has ninety-seven tiles, showing all on ten pages of ten (its forty-eight, the eight the home starts with and the barn's forty-one), all inside the card, and the card fits the screen")
 	state.set(&"purse", 100)
 	await wait(0.3)
 	var pressable: int = 0
 	for tile: BaseButton in tiles.values():
 		if not tile.disabled: pressable += 1
-	check(pressable == 33 and state.get(&"purse") == 100, "with no home in town every tile can still be pressed: there is the room at the sanctuary to furnish")
+	check(pressable == 97 and state.get(&"purse") == 100, "with no home in town every tile can still be pressed: there is the room at the sanctuary to furnish")
 	await shot("t3_store_no_home")
 	state.call(&"buy_home")
 	await wait(0.3)
 	pressable = 0
 	for tile: BaseButton in tiles.values():
 		if not tile.disabled: pressable += 1
-	check(state.get(&"purse") == 70 and pressable == 33, "with a home and 70 mushrooms every tile can be pressed")
+	check(state.get(&"purse") == 70 and pressable == 97, "with a home and 70 mushrooms every tile can be pressed")
 	card.call(&"_turn_page", 1)
 	await wait(0.3)
 	check((tiles[&"vase"] as Control).visible and not (tiles[&"chair"] as Control).visible, "the arrow turns to the second page")
@@ -234,7 +236,7 @@ func _run() -> void:
 	var scroll: ScrollContainer = arrange.get(&"_scroll")
 	var grid: Control = arrange.get(&"_grid")
 	var room_on_screen: Rect2 = island.get_canvas_transform() * (home.call(&"framed", home_floor) as Rect2)
-	check(drawer.visible and (arrange.get(&"_tiles") as Dictionary).size() == 16 and (arrange.get(&"_chips") as Dictionary).size() == 8, "the drawer shows the sixteen pieces put away (the second chair with them), under eight buttons: all, and seven kinds")
+	check(drawer.visible and (arrange.get(&"_tiles") as Dictionary).size() == 16 and (arrange.get(&"_chips") as Dictionary).size() == 12, "the drawer shows the sixteen pieces put away (the second chair with them), under twelve buttons: all, and eleven kinds")
 	check(Rect2(0, 0, 1280, 720).encloses(drawer.get_global_rect()) and not drawer.get_global_rect().intersects(room_on_screen) and drawer.get_global_rect().end.y < 604.0 and drawer.get_global_rect().position.y > 86.0, "it is on the screen, beside the room and clear of the gear and the bag")
 	check(grid.size.y > scroll.size.y + 100.0, "fifteen do not fit at once: the drawer scrolls (%d of %d)" % [int(scroll.size.y), int(grid.size.y)])
 	await shot("t5b_drawer")

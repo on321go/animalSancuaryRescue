@@ -132,9 +132,10 @@ func _run() -> void:
 	await wait(0.3)
 	check((tiles[&"stool"] as BaseButton).disabled and not (tiles[&"vase"] as BaseButton).disabled, "with twenty stools the stool's tile no longer sells; the vase's does")
 	await shot("c1_store_counts")
-	store.call(&"_turn_page", 1)
+	for turn: int in 4:
+		store.call(&"_turn_page", 1)
 	await wait(0.3)
-	check((tiles[&"bed"] as Control).visible and not (tiles[&"bed"] as BaseButton).disabled and (tiles[&"table_set"] as Control).visible, "the starter pieces follow the shop's own, from the third page")
+	check((tiles[&"bed"] as Control).visible and not (tiles[&"bed"] as BaseButton).disabled and (tiles[&"table_set"] as Control).visible, "the starter pieces follow the shop's own, on the sixth page")
 	await shot("c2_store_starters")
 	store.call(&"close")
 	await wait(0.2)

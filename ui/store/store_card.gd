@@ -1,6 +1,8 @@
 class_name StoreCard
 extends Control
-## The shop's goods for the home: a tile for each thing on sale, ten to a
+## The shop's goods for the home: buttons along the top show everything or
+## one kind (the drawer's kinds, with the same pictures), and below them a
+## tile for each thing of that kind on sale, ten to a
 ## page (five across and two down) with arrows to turn the page, each with
 ## its picture, its name and its price in mushrooms. (Rooms are added at
 ## their doors in the home, not here.) A tap
@@ -10,10 +12,13 @@ extends Control
 ## and at the limit a tick stands where the price was. It sells to anyone:
 ## the room at the sanctuary is there from the start.
 
-const PANEL_SIZE: Vector2 = Vector2(1000, 648)
+const PANEL_SIZE: Vector2 = Vector2(1000, 700)
 const TILE: Vector2 = Vector2(176, 206)
 const GAP: float = 12.0
-const TOP: float = 132.0
+const TOP: float = 184.0
+## The kind buttons: their size, and how far down the panel they are.
+const CHIP: Vector2 = Vector2(70, 46)
+const CHIP_TOP: float = 126.0
 const ACROSS: int = 5
 const PER_PAGE: int = 10
 ## The tallest and widest a picture may be drawn on its tile.
@@ -27,6 +32,9 @@ var _bumped: StringName = &""
 var _entries: Array[Dictionary] = []
 var _page: int = 0
 var _turn: Array[BaseButton] = []
+## Which kind is shown: empty for all.
+var kind: StringName = &""
+var _chips: Dictionary[StringName, BaseButton] = {}
 
 
 func _ready() -> void:
@@ -53,20 +61,31 @@ func _ready() -> void:
 	back.position = Vector2(14, 10)
 	back.pressed.connect(close)
 	_panel.add_child(back)
-	_entries = Furniture.on_sale()
-	var left: float = (PANEL_SIZE.x - ACROSS * TILE.x - (ACROSS - 1) * GAP) / 2.0
-	for i: int in _entries.size():
-		var id: StringName = _entries[i].id
-		var place: int = i % PER_PAGE
+	# Along the top: everything, then each kind.
+	var kinds: Array[StringName] = [&""]
+	kinds.append_array(Furniture.KINDS)
+	var chips_left: float = (PANEL_SIZE.x - kinds.size() * CHIP.x - (kinds.size() - 1) * 6.0) / 2.0
+	for i: int in kinds.size():
+		var chip: BaseButton = BaseButton.new()
+		chip.focus_mode = Control.FOCUS_NONE
+		chip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		chip.size = CHIP
+		chip.position = Vector2(chips_left + i * (CHIP.x + 6.0), CHIP_TOP)
+		chip.draw.connect(_draw_chip.bind(chip, kinds[i]))
+		chip.pressed.connect(show_kind.bind(kinds[i]))
+		_panel.add_child(chip)
+		_chips[kinds[i]] = chip
+	for entry: Dictionary in Furniture.on_sale():
 		var tile: BaseButton = BaseButton.new()
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tile.position = Vector2(left + (place % ACROSS) * (TILE.x + GAP), TOP + (place / ACROSS) * (TILE.y + GAP))
 		tile.size = TILE
-		tile.draw.connect(_draw_tile.bind(tile, _entries[i]))
-		tile.pressed.connect(_on_buy.bind(id))
+		tile.visible = false
+		tile.draw.connect(_draw_tile.bind(tile, entry))
+		tile.pressed.connect(_on_buy.bind(entry.id))
 		_panel.add_child(tile)
-		_tiles[id] = tile
+		_tiles[entry.id] = tile
+	show_kind(&"")
 	# Arrows under the tiles turn the page.
 	for way: int in [-1, 1]:
 		var arrow: BaseButton = BaseButton.new()
@@ -91,12 +110,49 @@ func close() -> void:
 	_set_player_input(true)
 
 
+## Show everything on sale, or one kind of it, from its first page.
+func show_kind(which: StringName) -> void:
+	kind = which
+	_page = 0
+	_entries = Furniture.on_sale(kind)
+	for tile: BaseButton in _tiles.values():
+		tile.visible = false
+	var left: float = (PANEL_SIZE.x - ACROSS * TILE.x - (ACROSS - 1) * GAP) / 2.0
+	for i: int in _entries.size():
+		var place: int = i % PER_PAGE
+		_tiles[_entries[i].id].position = Vector2(left + (place % ACROSS) * (TILE.x + GAP), TOP + (place / ACROSS) * (TILE.y + GAP))
+	for chip: BaseButton in _chips.values():
+		chip.queue_redraw()
+
+
+## A button for everything (four squares) or for one kind (a piece of it).
+func _draw_chip(chip: BaseButton, which: StringName) -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("ffe2a8") if kind == which else Color("f1e9d8")
+	box.border_color = Color("e2a13a") if kind == which else Color(0, 0, 0, 0)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(12)
+	chip.draw_style_box(box, Rect2(Vector2.ZERO, chip.size))
+	if which == &"":
+		for at: Vector2 in [Vector2(-7, -7), Vector2(7, -7), Vector2(-7, 7), Vector2(7, 7)]:
+			chip.draw_rect(Rect2(chip.size / 2.0 + at - Vector2(5, 5), Vector2(10, 10)), Color("8a7a6c"))
+		return
+	var region: Rect2 = PixelThings.REGIONS[Furniture.KIND_PICTURE[which]]
+	var by: float = minf((chip.size.x - 10.0) / region.size.x, (chip.size.y - 8.0) / region.size.y)
+	for step: float in [1.0, 2.0 / 3.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 6.0]:
+		if step <= by:
+			by = step
+			break
+	var extent: Vector2 = region.size * by
+	chip.draw_texture_rect_region(PixelLook.sheet(), Rect2(((chip.size - extent) / 2.0).round(), extent), region)
+
+
 func pages() -> int:
 	return (_entries.size() + PER_PAGE - 1) / PER_PAGE
 
 
 func _turn_page(way: int) -> void:
-	_page = clampi(_page + way, 0, pages() - 1)
+	_page = clampi(_page + way, 0, maxi(pages() - 1, 0))
 
 
 ## Whether the player has as many of a piece as anyone may.
@@ -127,8 +183,11 @@ func _process(delta: float) -> void:
 		tile.visible = i / PER_PAGE == _page
 		tile.disabled = not (not _full(_entries[i].id) and GameState.purse >= Furniture.price(_entries[i].id))
 		tile.queue_redraw()
+	# The arrows stand clear of the dots, however many pages there are.
+	for at: int in 2:
+		_turn[at].position.x = PANEL_SIZE.x / 2.0 + [-1.0, 1.0][at] * maxf(110.0, pages() * 13.0 + 52.0) - 36.0
 	_turn[0].disabled = _page == 0
-	_turn[1].disabled = _page == pages() - 1
+	_turn[1].disabled = _page >= pages() - 1
 	for arrow: BaseButton in _turn:
 		arrow.queue_redraw()
 

@@ -9,7 +9,8 @@ extends Control
 ## more buttons turn it round or put it away. What is put away, and what has
 ## just been bought, waits in a drawer down the left of the screen, in the
 ## empty band beside the room: buttons along its top show everything or one
-## kind (seats, tables, storage, plants, beds, rugs, the barn's), and the pieces below
+## kind (seats, tables, storage, plants, beds, rugs, bathroom, kitchen, lamps, wall
+## pieces, the barn's), in four rows of three, and the pieces below
 ## scroll. A tap on one there picks it to be placed. The tick in the
 ## hammer's corner stops.
 
@@ -22,7 +23,7 @@ const DRAWER_LEFT: float = 8.0
 const CHIP: Vector2 = Vector2(58, 42)
 const CHIPS_ACROSS: int = 3
 ## Where the pieces start under the kind buttons.
-const CHIPS_DEEP: float = 150.0
+const CHIPS_DEEP: float = 196.0
 
 var active: bool = false
 

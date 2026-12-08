@@ -144,7 +144,7 @@ func _run() -> void:
 	await wait(0.3)
 	check(arrange.get(&"active") and home.get(&"arranging") and done.visible and not player.get(&"input_enabled"), "pressing it starts arranging the barn")
 	var chips: Dictionary = arrange.get(&"_chips")
-	check(chips.size() == 8 and chips.has(&"barn"), "the drawer has a seventh kind, the barn's")
+	check(chips.size() == 12 and chips.has(&"barn"), "the drawer's last kind is the barn's")
 	await shot("b1_arranging")
 	# The barrel to the middle of the floor.
 	await click(middle.call(&"barn_crate_big"))

@@ -48,6 +48,9 @@ var _doors: Array[HomeSpot] = []
 ## The bell in the barn.
 var bell: BarnBell
 var _lamp: Node2D
+## The halo on each lamp and fire that is out: bright after dark.
+var _lit: Array[Node2D] = []
+static var _halo: GradientTexture2D
 var _time: float = 0.0
 ## Whether the view is being held on a room, and how it moved before.
 var _held: bool = false
@@ -303,6 +306,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if arranging:
 		_marks.queue_redraw()
+	for halo: Node2D in _lit:
+		halo.modulate.a = lit_amount()
 	var inside: bool = _island != null and _island.indoors()
 	if inside or _curtain.visible:
 		_curtain.visible = inside
@@ -380,6 +385,7 @@ func _refurnish() -> void:
 		node.get_parent().remove_child(node)
 		node.queue_free()
 	_pieces.clear()
+	_lit.clear()
 	for room: int in owned():
 		for y: int in range(FLOORS[room].position.y, FLOORS[room].end.y):
 			for x: int in range(FLOORS[room].position.x, FLOORS[room].end.x):
@@ -397,6 +403,8 @@ func _refurnish() -> void:
 		picture.scale.x = -1.0 if GameState.home_flipped.has(id) else 1.0
 		_island.entities.add_child(picture)
 		_pieces[id] = picture
+		if Furniture.LIT.has(Furniture.sold_as(id)):
+			_light(picture, Furniture.LIT[Furniture.sold_as(id)])
 		for filled: Vector2i in Furniture.cells_of(id, cell):
 			_island.grid.set_point_solid(FLOORS[room].position + filled, true)
 	# Every bed that is out can be slept in.
@@ -419,6 +427,39 @@ func _refurnish() -> void:
 		var body: Node2D = node as Node2D
 		if body and contains(body.position) and not _island.in_shop() and not _island.is_walkable(_island.world_to_cell(body.position)):
 			body.position = _island.cell_to_world(_island.nearest_walkable(_island.world_to_cell(body.position)))
+
+
+## A lamp or a fire looks lit after dark: a warm halo drawn over it, brighter
+## as the night comes on. It is a picture, not a light: the room's one lamp
+## still lights the room, and the island has no more lights than it had.
+func _light(picture: Node2D, how: Array) -> void:
+	if _halo == null:
+		var fade: Gradient = Gradient.new()
+		fade.set_color(0, Color(1.0, 0.86, 0.55, 0.55))
+		fade.set_color(1, Color(1.0, 0.8, 0.45, 0.0))
+		_halo = GradientTexture2D.new()
+		_halo.gradient = fade
+		_halo.width = 64
+		_halo.height = 64
+		_halo.fill = GradientTexture2D.FILL_RADIAL
+		_halo.fill_from = Vector2(0.5, 0.5)
+		_halo.fill_to = Vector2(1.0, 0.5)
+	var halo: Sprite2D = Sprite2D.new()
+	halo.texture = _halo
+	halo.position = how[0]
+	halo.scale = Vector2.ONE * (how[1] * 2.0 / 64.0)
+	var adds: CanvasItemMaterial = CanvasItemMaterial.new()
+	adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	adds.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	halo.material = adds
+	halo.modulate.a = lit_amount()
+	picture.add_child(halo)
+	_lit.append(halo)
+
+
+## How brightly lamps show: nothing by day, full at night.
+static func lit_amount() -> float:
+	return DayClock.darkness()
 
 
 # --- Moving the furniture -----------------------------------------------------

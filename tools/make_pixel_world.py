@@ -347,15 +347,52 @@ BARN_MORE = {
 for _name, (_sheet, _size, _box) in BARN_MORE.items():
     SANCTUARY[_name] = (BARN_SHEET % _sheet, _size, False, 1, _box)
 HOLES = 150   # source pixels: the smallest shut-in paper left out of a barn piece
+# Joey's home furniture (8 Dec 2026): 23 pieces on four sheets in art_assets/home, cut the
+# same way, all at one grid so that a chair and a table keep their sizes beside each other:
+# (sheet, box). Several are cream on white paper (fridge, toilet, bath, stove, lampshades,
+# cushions, pillows, doilies), so shut-in paper is left out only of the pieces in HOME_HOLES
+# (slats, a hanger's triangle, a tap's loop), and never where it is warmer than the paper.
+HOME_SHEET = "home/ChatGPT Image Dec 7, 2026 at 08_04_0%s.png"
+HOME_GRID = 5.4
+HOME = {
+    "washstand": ("1 PM-1", (28, 37, 633, 516)),
+    "toilet": ("1 PM-1", (648, 113, 883, 504)),
+    "rug_oval": ("1 PM-1", (902, 127, 1419, 492)),
+    "rug_green": ("1 PM-1", (35, 619, 627, 988)),
+    "farm_chair": ("1 PM-1", (673, 587, 935, 1016)),
+    "cosy_armchair": ("1 PM-1", (964, 570, 1419, 1016)),
+    "loveseat": ("2 PM-2", (126, 31, 618, 364)),
+    "green_sofa": ("2 PM-2", (681, 21, 1356, 364)),
+    "book_ledge": ("2 PM-2", (189, 397, 679, 741)),
+    "tall_bookcase": ("2 PM-2", (850, 366, 1284, 882)),
+    "pink_flowers": ("2 PM-2", (165, 755, 411, 1052)),
+    # Further left than it needs: the box's top left corner must be paper, and the ledge's
+    # vine hangs over the plant's own corner.
+    "broad_plant": ("2 PM-2", (400, 691, 788, 1068)),
+    "hanging_basket": ("3 PM-3", (76, 53, 384, 507)),
+    "dinner_table": ("3 PM-3", (407, 62, 914, 493)),
+    "coffee_table": ("3 PM-3", (934, 191, 1408, 469)),
+    "lamp_table": ("3 PM-3", (114, 568, 377, 989)),
+    "floor_lamp": ("3 PM-3", (485, 523, 719, 998)),
+    "sun_dresser": ("3 PM-3", (849, 540, 1341, 997)),
+    "quilt_bed": ("4 PM-4", (52, 86, 529, 544)),
+    "bathtub": ("4 PM-4", (556, 133, 1053, 527)),
+    "fridge": ("4 PM-4", (1088, 87, 1370, 537)),
+    "stove": ("4 PM-4", (262, 560, 630, 1004)),
+    "painting": ("4 PM-4", (746, 571, 1155, 965)),
+}
+HOME_HOLES = ("farm_chair", "hanging_basket", "dinner_table", "bathtub", "painting", "broad_plant")
+for _name, (_sheet, _box) in HOME.items():
+    SANCTUARY[_name] = (HOME_SHEET % _sheet, HOME_GRID, False, 1, _box)
 
 
-def specks(rgb, al):
+def specks(rgb, al, pale_from=215):
     """Pale paper left on a barn piece's edge: a pixel at the edge, near white and grey,
-    goes, twice over."""
+    goes, twice over. (The home pieces' specks are a little darker: `pale_from`.)"""
     for _ in range(2):
         clear = np.pad(al == 0, 1, constant_values=True)
         edge = clear[:-2, 1:-1] | clear[2:, 1:-1] | clear[1:-1, :-2] | clear[1:-1, 2:]
-        pale = (rgb.min(2) > 215) & (rgb.max(2).astype(int) - rgb.min(2) < 25)
+        pale = (rgb.min(2) > pale_from) & (rgb.max(2).astype(int) - rgb.min(2) < 25)
         al = np.where(edge & pale & (al > 0), 0, al).astype(np.uint8)
     return rgb, al
 
@@ -364,9 +401,11 @@ def joeys(root, name):
     file, size, halved, times = SANCTUARY[name][:4]
     box = SANCTUARY[name][4] if len(SANCTUARY[name]) > 4 else None
     barn = name.startswith("barn_")
-    rgb, al = cleaner.clean(os.path.join(root, file), size, box=box, holes=HOLES if barn else 0)[:2]
-    if barn:
-        rgb, al = specks(rgb, al)
+    home = name in HOME
+    holes = HOLES if barn or name in HOME_HOLES else 0
+    rgb, al = cleaner.clean(os.path.join(root, file), size, box=box, holes=holes, keep_cream=home)[:2]
+    if barn or home:
+        rgb, al = specks(rgb, al, 200 if home else 215)
     if name == "lantern":
         # Paper shut in under the lamp's two brackets.
         al = np.where((rgb.min(2) > 238) & (al > 0), 0, al).astype(np.uint8)

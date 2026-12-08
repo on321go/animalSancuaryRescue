@@ -39,6 +39,31 @@ const ITEMS: Array[Dictionary] = [
 	{"id": &"red_bed", "name": "Guest bed", "piece": &"red_bed", "lies": Lies.STANDING, "fills": Vector2i(1, 2)},
 	{"id": &"big_bed", "name": "Big bed", "piece": &"big_bed", "lies": Lies.STANDING, "fills": Vector2i(2, 2)},
 	{"id": &"fireplace", "name": "Fireplace", "piece": &"fireplace", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	# Joey's home furniture (8 Dec 2026), from his pictures in art_assets/home.
+	# Any of it may stand in the town home, the room at the sanctuary or the barn.
+	{"id": &"washstand", "name": "Washstand", "piece": &"washstand", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"toilet", "name": "Toilet", "piece": &"toilet", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"bathtub", "name": "Bathtub", "piece": &"bathtub", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"fridge", "name": "Fridge", "piece": &"fridge", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"stove", "name": "Stove", "piece": &"stove", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"lamp_table", "name": "Lamp table", "piece": &"lamp_table", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"floor_lamp", "name": "Floor lamp", "piece": &"floor_lamp", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"painting", "name": "Painting", "piece": &"painting", "lies": Lies.WALL, "fills": Vector2i(1, 1), "nudge": Vector2(0, -74)},
+	{"id": &"book_ledge", "name": "Book ledge", "piece": &"book_ledge", "lies": Lies.WALL, "fills": Vector2i(1, 1), "nudge": Vector2(0, -78)},
+	{"id": &"hanging_basket", "name": "Hanging basket", "piece": &"hanging_basket", "lies": Lies.WALL, "fills": Vector2i(1, 1), "nudge": Vector2(0, -70)},
+	{"id": &"farm_chair", "name": "Farmhouse chair", "piece": &"farm_chair", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"cosy_armchair", "name": "Cosy armchair", "piece": &"cosy_armchair", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"loveseat", "name": "Loveseat", "piece": &"loveseat", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"green_sofa", "name": "Green sofa", "piece": &"green_sofa", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"dinner_table", "name": "Dinner table", "piece": &"dinner_table", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"coffee_table", "name": "Coffee table", "piece": &"coffee_table", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"tall_bookcase", "name": "Tall bookcase", "piece": &"tall_bookcase", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"sun_dresser", "name": "Sunflower dresser", "piece": &"sun_dresser", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"pink_flowers", "name": "Pink flowers", "piece": &"pink_flowers", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"broad_plant", "name": "Broad-leaf plant", "piece": &"broad_plant", "lies": Lies.STANDING, "fills": Vector2i(1, 1)},
+	{"id": &"quilt_bed", "name": "Quilt bed", "piece": &"quilt_bed", "lies": Lies.STANDING, "fills": Vector2i(2, 1)},
+	{"id": &"rug_oval", "name": "Oval rug", "piece": &"rug_oval", "lies": Lies.FLOOR, "fills": Vector2i(1, 1)},
+	{"id": &"rug_green", "name": "Green rug", "piece": &"rug_green", "lies": Lies.FLOOR, "fills": Vector2i(1, 1)},
 ]
 
 ## What the home has from the start. The bed is slept in wherever it stands.
@@ -65,7 +90,7 @@ const SANCTUARY: Array[Dictionary] = [
 ## What the barn at the sanctuary has from the start (`room` 5,
 ## HomeRoom.BARN): the farm pack's shelf, bench and produce, and Joey's barn
 ## pieces. They are furniture like the rest: moved, turned, put away, and
-## stood in any room. None is sold yet, so the names are working names.
+## stood in any room. The shop sells more of each (8 Dec 2026).
 const BARN: Array[Dictionary] = [
 	{"id": &"barn_shelf", "name": "Barn shelf", "piece": &"barn_shelf", "lies": Lies.STANDING, "cell": Vector2i(1, 0), "fills": Vector2i(2, 1), "room": 5},
 	{"id": &"barn_carrots", "name": "Crate of carrots", "piece": &"barn_carrots", "lies": Lies.STANDING, "cell": Vector2i(3, 0), "fills": Vector2i(1, 1), "room": 5},
@@ -73,7 +98,7 @@ const BARN: Array[Dictionary] = [
 	{"id": &"barn_crate", "name": "Crate", "piece": &"barn_crate", "lies": Lies.STANDING, "cell": Vector2i(5, 0), "fills": Vector2i(1, 1), "room": 5},
 	{"id": &"barn_sack", "name": "Grain sack", "piece": &"barn_sack", "lies": Lies.STANDING, "cell": Vector2i(11, 0), "fills": Vector2i(1, 1), "room": 5},
 	{"id": &"barn_sack_small", "name": "Small grain sack", "piece": &"barn_sack_small", "lies": Lies.STANDING, "cell": Vector2i(11, 1), "fills": Vector2i(1, 1), "room": 5},
-	{"id": &"barn_apples", "name": "Crate of apples", "piece": &"barn_apples", "lies": Lies.STANDING, "cell": Vector2i(0, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_apples", "name": "Apple box", "piece": &"barn_apples", "lies": Lies.STANDING, "cell": Vector2i(0, 5), "fills": Vector2i(1, 1), "room": 5},
 	{"id": &"barn_crate_small", "name": "Apple crate", "piece": &"barn_crate_small", "lies": Lies.STANDING, "cell": Vector2i(1, 5), "fills": Vector2i(1, 1), "room": 5},
 	{"id": &"barn_pumpkin", "name": "Pumpkin", "piece": &"barn_pumpkin", "lies": Lies.STANDING, "cell": Vector2i(0, 4), "fills": Vector2i(1, 1), "room": 5},
 	{"id": &"barn_bench", "name": "Barn bench", "piece": &"barn_bench", "lies": Lies.STANDING, "cell": Vector2i(10, 5), "fills": Vector2i(2, 1), "room": 5},
@@ -120,20 +145,27 @@ const SAME_AS: Dictionary[StringName, StringName] = {&"plant_b": &"plant_a", &"b
 ## The kinds furniture is sorted into where it waits to be placed, in the
 ## order shown, each with the piece whose picture stands for it; and the
 ## kind of every piece.
-const KINDS: Array[StringName] = [&"seats", &"tables", &"storage", &"plants", &"beds", &"rugs", &"barn"]
+const KINDS: Array[StringName] = [&"seats", &"tables", &"storage", &"plants", &"beds", &"rugs", &"bathroom", &"kitchen", &"lamps", &"wall", &"barn"]
 const KIND_PICTURE: Dictionary[StringName, StringName] = {
 	&"seats": &"chair", &"tables": &"cloth_table", &"storage": &"bookshelf", &"plants": &"leaf_plant",
-	&"beds": &"red_bed", &"rugs": &"rug", &"barn": &"barn_hay_bales",
+	&"beds": &"red_bed", &"rugs": &"rug", &"bathroom": &"bathtub", &"kitchen": &"stove",
+	&"lamps": &"floor_lamp", &"wall": &"painting", &"barn": &"barn_hay_bales",
 }
 const KIND_OF: Dictionary[StringName, StringName] = {
 	&"armchair": &"seats", &"chair": &"seats", &"sofa": &"seats", &"stool": &"seats", &"side_chair": &"seats", &"bench": &"seats",
+	&"farm_chair": &"seats", &"cosy_armchair": &"seats", &"loveseat": &"seats", &"green_sofa": &"seats",
 	&"table_set": &"tables", &"cloth_table": &"tables", &"oval_table": &"tables", &"long_table": &"tables", &"nightstand": &"tables",
-	&"bookshelf": &"storage", &"cupboard": &"storage", &"drawers": &"storage", &"low_shelf": &"storage", &"pantry": &"storage",
-	&"dish_shelf": &"storage", &"chest": &"storage",
-	&"plant_a": &"plants", &"plant_b": &"plants", &"flower_pot": &"plants", &"leaf_plant": &"plants", &"herbs": &"plants",
-	&"vase": &"plants", &"plant_bowl": &"plants", &"tall_plant": &"plants",
-	&"bed": &"beds", &"red_bed": &"beds", &"big_bed": &"beds", &"fireplace": &"beds",
-	&"rug": &"rugs", &"runner": &"rugs", &"rug_blue": &"rugs", &"rug_square": &"rugs",
+	&"dinner_table": &"tables", &"coffee_table": &"tables",
+	&"bookshelf": &"storage", &"cupboard": &"storage", &"drawers": &"storage", &"low_shelf": &"storage",
+	&"chest": &"storage", &"tall_bookcase": &"storage", &"sun_dresser": &"storage",
+	&"plant_a": &"plants", &"plant_b": &"plants", &"flower_pot": &"plants", &"leaf_plant": &"plants",
+	&"vase": &"plants", &"plant_bowl": &"plants", &"tall_plant": &"plants", &"pink_flowers": &"plants", &"broad_plant": &"plants",
+	&"bed": &"beds", &"red_bed": &"beds", &"big_bed": &"beds", &"quilt_bed": &"beds",
+	&"rug": &"rugs", &"runner": &"rugs", &"rug_blue": &"rugs", &"rug_square": &"rugs", &"rug_oval": &"rugs", &"rug_green": &"rugs",
+	&"washstand": &"bathroom", &"toilet": &"bathroom", &"bathtub": &"bathroom",
+	&"fridge": &"kitchen", &"stove": &"kitchen", &"pantry": &"kitchen", &"dish_shelf": &"kitchen",
+	&"lamp_table": &"lamps", &"floor_lamp": &"lamps", &"fireplace": &"lamps",
+	&"painting": &"wall", &"book_ledge": &"wall", &"hanging_basket": &"wall", &"herbs": &"wall",
 }
 
 ## What each costs in mushrooms, by town: mushrooms are not worth the same
@@ -149,6 +181,24 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 		# plants are the one piece, sold as plant_a.
 		&"plant_a": 3, &"armchair": 6, &"drawers": 6, &"bookshelf": 8, &"cupboard": 8,
 		&"bed": 10, &"rug": 10, &"table_set": 12,
+		# Joey's home furniture.
+		&"pink_flowers": 2, &"broad_plant": 3, &"hanging_basket": 3, &"farm_chair": 4, &"painting": 5,
+		&"toilet": 6, &"lamp_table": 6, &"floor_lamp": 6, &"book_ledge": 6, &"coffee_table": 7,
+		&"cosy_armchair": 8, &"rug_oval": 8, &"tall_bookcase": 9, &"sun_dresser": 9, &"loveseat": 10,
+		&"stove": 10, &"rug_green": 10, &"washstand": 12, &"bathtub": 12, &"fridge": 12,
+		&"dinner_table": 12, &"green_sofa": 13, &"quilt_bed": 14,
+		# The barn's pieces, for more of the same.
+		&"barn_pumpkin": 2, &"barn_sack_small": 2, &"barn_bucket": 2, &"barn_broom": 2, &"barn_boots": 2,
+		&"barn_hay": 2, &"barn_logs": 2, &"barn_horseshoe": 2, &"barn_rope": 2,
+		&"barn_crate": 3, &"barn_crate_small": 3, &"barn_apples": 3, &"barn_carrots": 3, &"barn_sack": 3,
+		&"barn_seed_sack": 3, &"barn_watering_can": 3, &"barn_sunflower": 3, &"barn_stool": 3,
+		&"barn_feed_tub": 3, &"barn_fence": 3, &"barn_shovel": 3, &"barn_rake": 3, &"barn_pitchfork": 3,
+		&"barn_hay_net": 3,
+		&"barn_crate_big": 4, &"barn_churn": 4, &"barn_water_tub": 4, &"barn_toolbox": 4,
+		&"barn_lantern": 4, &"barn_bridle": 4,
+		&"barn_ladder": 5, &"barn_hay_rack": 5, &"barn_wheel": 5,
+		&"barn_chest": 6, &"barn_trough": 6, &"barn_saddle": 6, &"barn_hay_bales": 6,
+		&"barn_bench": 7, &"barn_shelf": 8, &"barn_wheelbarrow": 8, &"barn_workbench": 10,
 		# Rooms added to the home, bought at their doors there. The home
 		# itself (GameState.HOME_PRICE, 30) is the dearest thing there is.
 		&"room_2": 15, &"room_3": 15, &"room_4": 15,
@@ -160,7 +210,13 @@ const PRICES: Dictionary[StringName, Dictionary] = {
 ## started with.
 const LIMIT: int = 20
 ## The beds: any of them can be slept in.
-const BEDS: Array[StringName] = [&"bed", &"red_bed", &"big_bed"]
+const BEDS: Array[StringName] = [&"bed", &"red_bed", &"big_bed", &"quilt_bed"]
+## The pieces that look lit after dark, and where from each one's foot its
+## light is and how far it shows, in pixels. They add no light of their own:
+## the room's one lamp lights the room.
+const LIT: Dictionary[StringName, Array] = {
+	&"lamp_table": [Vector2(0, -57), 46.0], &"floor_lamp": [Vector2(-2, -69), 52.0], &"fireplace": [Vector2(0, -46), 58.0],
+}
 
 
 ## A second copy of a piece and those after it are told apart by a number
@@ -190,12 +246,11 @@ static func kind_of(id: StringName) -> StringName:
 
 
 ## What the shop shows, in order: its own goods, then the pieces the home
-## starts with (the house plant once).
-static func on_sale() -> Array[Dictionary]:
+## starts with (the house plant once), then the barn's; or those of one kind.
+static func on_sale(kind: StringName = &"") -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	entries.append_array(ITEMS)
-	for entry: Dictionary in STARTER:
-		if sold_as(entry.id) == entry.id:
+	for entry: Dictionary in ITEMS + STARTER + BARN:
+		if sold_as(entry.id) == entry.id and (kind == &"" or kind_of(entry.id) == kind):
 			entries.append(entry)
 	return entries
 
