@@ -56,8 +56,11 @@ def crop(rgb, al):
     return rgb[sl], al[sl]
 
 
-def clean(path, size, fine=False):
+def clean(path, size, fine=False, box=None):
+    """`box` (left, top, right, bottom): read only that part of the picture."""
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    if box:
+        a = a[box[1]:box[3], box[0]:box[2]]
     bg = np.median(a[:40, :40].reshape(-1, 3), axis=0)
     lab, _ = ndimage.label(np.abs(a - bg).sum(2) < 34)
     border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}

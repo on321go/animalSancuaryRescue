@@ -184,11 +184,6 @@ THINGS["barn_wall"] = [(BARN_ROOM, (32, 208, 64, 227)), (BARN_ROOM, (32, 213, 64
 THINGS["barn_door"] = (BARN_ROOM, (64, 259, 96, 286))
 THINGS["barn_shelf"] = (BARN_IN, (3, 219, 46, 262))
 THINGS["barn_bench"] = (BARN_IN, (86, 194, 122, 214))
-THINGS["barn_crate"] = (BARN_IN, (165, 204, 187, 233))
-THINGS["barn_crate_big"] = (BARN_IN, (194, 200, 219, 233))
-THINGS["barn_crate_small"] = (BARN_IN, (135, 208, 154, 233))
-THINGS["barn_sack"] = (BARN_IN, (65, 176, 79, 192))
-THINGS["barn_sack_small"] = (BARN_IN, (65, 193, 78, 207))
 THINGS["barn_carrots"] = (BARN_IN, (137, 162, 160, 189))
 THINGS["barn_apples"] = (BARN_IN, (169, 160, 192, 189))
 THINGS["barn_pumpkin"] = (BARN_IN, (56, 228, 74, 247))
@@ -199,8 +194,8 @@ SCALES = {name: 3 for name in (
     "dish_shelf", "rug_square", "long_table", "red_bed", "big_bed", "fireplace",
     "flower_pot", "leaf_plant", "chair", "herbs", "nightstand", "runner", "low_shelf", "pantry", "sofa",
     "rug_blue", "counter", "empty_shelf", "barrel", "keg",
-    "barn_floor", "barn_wall", "barn_door", "barn_shelf", "barn_bench", "barn_crate", "barn_crate_big",
-    "barn_crate_small", "barn_sack", "barn_sack_small", "barn_carrots", "barn_apples", "barn_pumpkin",
+    "barn_floor", "barn_wall", "barn_door", "barn_shelf", "barn_bench", "barn_carrots", "barn_apples",
+    "barn_pumpkin",
 )}
 # Parts of a piece rubbed out, as boxes in the piece's own pixels: the hall's hanging tavern sign.
 ERASED = {
@@ -302,11 +297,24 @@ SANCTUARY = {
     # The supply shed (7 Dec 2026): every drawn pixel kept, not doubled, under two cells wide.
     "shed": ("sanctuary/shed.png", 8.3, False, 1),
 }
+# The barn's crates and sacks (8 Dec 2026) from Joey's sheets of barn pieces, several to a
+# picture: the same, with the box in the picture that holds the piece. Every drawn pixel
+# kept and not doubled (Joey chose this over halved and doubled): each fills about a cell,
+# with finer pixels than the pack's walls round them.
+BARN_SHEET = "sanctuary/ChatGPT Image Dec 7, 2026 at 07_42_%s.png"
+SANCTUARY.update({
+    "barn_crate": (BARN_SHEET % "50 PM-1", 5.7, False, 1, (0, 603, 413, 1025)),
+    "barn_crate_big": (BARN_SHEET % "50 PM-1", 5.7, False, 1, (992, 37, 1417, 526)),
+    "barn_crate_small": (BARN_SHEET % "53 PM-4", 5.0, False, 1, (593, 582, 990, 947)),
+    "barn_sack": (BARN_SHEET % "50 PM-1", 5.7, False, 1, (375, 542, 771, 1029)),
+    "barn_sack_small": (BARN_SHEET % "50 PM-1", 5.7, False, 1, (726, 611, 1128, 1029)),
+})
 
 
 def joeys(root, name):
-    file, size, halved, times = SANCTUARY[name]
-    rgb, al = cleaner.clean(os.path.join(root, file), size)[:2]
+    file, size, halved, times = SANCTUARY[name][:4]
+    box = SANCTUARY[name][4] if len(SANCTUARY[name]) > 4 else None
+    rgb, al = cleaner.clean(os.path.join(root, file), size, box=box)[:2]
     if name == "lantern":
         # Paper shut in under the lamp's two brackets.
         al = np.where((rgb.min(2) > 238) & (al > 0), 0, al).astype(np.uint8)
