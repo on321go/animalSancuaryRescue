@@ -17,6 +17,9 @@ const WISH_UNASKED: float = 4.0
 
 ## The bag: how many slots it has, and how many of one thing fit in a slot.
 const BAG_SLOTS: int = 6
+## Homes to find for each level, and by the end of each phase (phase 1 first).
+const HOMES_PER_LEVEL: int = 10
+const PHASE_GOALS: Array[int] = [20]
 const BAG_STACK: int = 10
 
 ## Everything that can be built, in the order the tray shows it. Their data
@@ -62,6 +65,13 @@ var expeditions: int = 0
 var waiting_capacity: int = BASE_WAITING_CAPACITY
 ## Foraged berries in the bag. A special treat for wild animals.
 var berries: int = 0
+## Animals given a home with a townsperson. Keeping a pal is not one.
+var homes_found: int = 0
+## A level for every HOMES_PER_LEVEL homes found, and the phase the player is
+## in: 1 until the first of PHASE_GOALS is met. Saved, so that a later build
+## can tell a level just reached from one reached before.
+var level: int = 0
+var phase: int = 1
 var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)
@@ -675,6 +685,9 @@ func to_save() -> Dictionary:
 		"waiting_capacity": waiting_capacity,
 		"berries": berries,
 		"tokens": tokens,
+		"homes_found": homes_found,
+		"level": level,
+		"phase": phase,
 		"materials": stock,
 		"purse": purse,
 		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
@@ -782,6 +795,10 @@ func load_save(data: Dictionary) -> void:
 	for species_id: String in data.get("species_bag", []):
 		_species_bag.append(StringName(species_id))
 	tokens = int(data.get("tokens", 0))
+	# A save from before homes were counted starts from the animals adopted.
+	homes_found = int(data.get("homes_found", animals_with_status(&"adopted").size()))
+	level = int(data.get("level", level_for(homes_found)))
+	phase = int(data.get("phase", phase_for(homes_found)))
 	var saved_helpers: Dictionary = data.get("helpers", {})
 	for helper: String in saved_helpers:
 		if helpers.has(StringName(helper)):
@@ -791,6 +808,9 @@ func load_save(data: Dictionary) -> void:
 ## A brand new game.
 func reset() -> void:
 	day = 1
+	homes_found = 0
+	level = 0
+	phase = 1
 	play_seconds = 0.0
 	expeditions = 0
 	waiting_capacity = BASE_WAITING_CAPACITY
@@ -968,8 +988,42 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 	requests.erase(adopter_id)
 	travelling.erase(animal_uid)
 	tokens += result.tokens
+	homes_found += 1
+	level = level_for(homes_found)
+	phase = phase_for(homes_found)
 	Events.adoption_completed.emit(animal_uid, StringName(adopter_id), result.grade)
 	return result
+
+
+static func level_for(homes: int) -> int:
+	return homes / HOMES_PER_LEVEL
+
+
+## 1 until the first goal is met, 2 until the second, and so on.
+static func phase_for(homes: int) -> int:
+	var at: int = 1
+	for goal: int in PHASE_GOALS:
+		if homes >= goal:
+			at += 1
+	return at
+
+
+## The goal the count is shown against, or 0 once every goal is behind it.
+static func homes_goal(homes: int) -> int:
+	for goal: int in PHASE_GOALS:
+		if homes <= goal:
+			return goal
+	return 0
+
+
+## "7 of 20 homes found", and past the last goal "23 homes found". `more` is
+## for a home about to be found: the adoption result shows before it is real.
+func homes_line(more: int = 0) -> String:
+	var homes: int = homes_found + more
+	var goal: int = homes_goal(homes)
+	if goal > 0:
+		return "%d of %d homes found" % [homes, goal]
+	return "%d homes found" % homes
 
 
 ## The animals the player has kept as their own, oldest first.

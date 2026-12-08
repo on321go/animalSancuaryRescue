@@ -20,6 +20,8 @@ var _adopter_ids: Array[String] = []
 var _animal_uids: Array[String] = []
 ## True when opened from an adopter who can take an animal now.
 var _choosing: bool = false
+## True when opened from a notice board, which shows how many homes are found.
+var _board: bool = false
 ## Filled once an animal is chosen: Matchmaking.grade() plus uid, adopter_id
 ## and the wishes that were asked for. Nothing in GameState changes until
 ## the card closes, which is what lets the undo button take it back.
@@ -72,6 +74,7 @@ func _open_board() -> void:
 		if GameState.requests.has(adopter_id):
 			_adopter_ids.append(adopter_id)
 	_choosing = false
+	_board = true
 	# In town, the animals in the wagon; at home, everyone who is ready.
 	var uids: Array[String] = GameState.travelling.duplicate()
 	if uids.is_empty():
@@ -82,6 +85,7 @@ func _open_board() -> void:
 
 func _open_adopter(adopter_id: StringName) -> void:
 	_adopter_ids = [String(adopter_id)]
+	_board = false
 	_choosing = GameState.requests.has(String(adopter_id))
 	_open(GameState.travelling.duplicate())
 
@@ -249,6 +253,12 @@ func _draw_panel() -> void:
 			_draw_adopter(_adopter_ids[i], Vector2(cx, 196), 1.5 if columns > 1 else 1.8)
 	# A shelf under the adopters, then the animals.
 	_panel.draw_line(Vector2(40, 372), Vector2(PANEL_SIZE.x - 40, 372), Color("eadfc8"), 3.0, true)
+	if _board:
+		# How many homes are found, written across the middle of the shelf.
+		var font: Font = get_theme_default_font()
+		var width: float = font.get_string_size(_homes_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		_panel.draw_rect(Rect2(PANEL_SIZE.x / 2.0 - width / 2.0 - 14.0, 362, width + 28.0, 20), Color("fffaf0"))
+		_centred(font, _homes_text(), Vector2(PANEL_SIZE.x / 2.0, 378), 18, Color("8a7a6c"))
 	if _animal_uids.is_empty():
 		_draw_empty_wagon(Vector2(PANEL_SIZE.x / 2.0, 500))
 
@@ -340,9 +350,16 @@ func _draw_empty_wagon(c: Vector2) -> void:
 	TraitIcons.draw_unknown(_panel, c + Vector2(0, -62), 0.8)
 
 
+## How many homes are found. The result screen counts the home it shows,
+## which is only real once the card closes.
+func _homes_text() -> String:
+	return GameState.homes_line(0 if _result.is_empty() else 1)
+
+
 func _draw_result() -> void:
 	var font: Font = get_theme_default_font()
 	var mid: float = PANEL_SIZE.x / 2.0
+	_centred(font, _homes_text(), Vector2(mid, 186), 26, Color("5a4a42"))
 	# One, two or three hearts: Good, Great, Perfect.
 	var hearts: int = int(_result.grade) + 1
 	for i: int in 3:

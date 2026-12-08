@@ -1,13 +1,20 @@
 class_name BagCard
 extends Control
-## What is in the bag: a grid of slots. Things of one kind stack in a slot,
-## and a full stack spills into the next free slot.
+## The bag's card, the home of the menus. Two tabs along its top choose a
+## page. The satchel: what is in the bag, a grid of slots; things of one kind
+## stack in a slot, and a full stack spills into the next free slot. The
+## badge: the Journey page, with the level, the phase and the homes found.
 
 const PANEL_SIZE: Vector2 = Vector2(600, 470)
 const SLOT: float = 150.0
 const COLUMNS: int = 3
 
+const TAB: float = 72.0
+
 var _panel: Control
+## Which page shows: &"bag" or &"journey". The bag shows first at each opening.
+var _page: StringName = &"bag"
+var _tabs: Dictionary[StringName, BaseButton] = {}
 
 
 func _ready() -> void:
@@ -33,10 +40,21 @@ func _ready() -> void:
 	back.position = Vector2(14, 10)
 	back.pressed.connect(close)
 	_panel.add_child(back)
+	var pages: Array[StringName] = [&"bag", &"journey"]
+	for i: int in pages.size():
+		var tab: BaseButton = BaseButton.new()
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size = Vector2(TAB, TAB)
+		tab.position = Vector2(PANEL_SIZE.x - 18.0 - (pages.size() - i) * (TAB + 8.0) + 8.0, 22)
+		tab.pressed.connect(show_page.bind(pages[i]))
+		tab.draw.connect(_draw_tab.bind(tab, pages[i]))
+		_panel.add_child(tab)
+		_tabs[pages[i]] = tab
 	visible = false
 
 
 func open() -> void:
+	_page = &"bag"
 	visible = true
 	_set_player_input(false)
 
@@ -46,10 +64,16 @@ func close() -> void:
 	_set_player_input(true)
 
 
+func show_page(page: StringName) -> void:
+	_page = page
+
+
 func _process(_delta: float) -> void:
 	if visible:
 		_panel.position = ((size - PANEL_SIZE) / 2.0).round()
 		_panel.queue_redraw()
+		for tab: BaseButton in _tabs.values():
+			tab.queue_redraw()
 
 
 func _set_player_input(enabled: bool) -> void:
@@ -64,9 +88,12 @@ func _draw_panel() -> void:
 	style.set_corner_radius_all(32)
 	_panel.draw_style_box(style, Rect2(Vector2.ZERO, PANEL_SIZE))
 	var font: Font = get_theme_default_font()
-	var title: String = "Bag"
+	var title: String = "Journey" if _page == &"journey" else "Bag"
 	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	_panel.draw_string(font, Vector2((PANEL_SIZE.x - width) / 2.0, 68), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("5a4a42"))
+	if _page == &"journey":
+		_draw_journey(font)
+		return
 	var stacks: Array[Array] = GameState.bag_stacks()
 	var left: float = (PANEL_SIZE.x - COLUMNS * SLOT - (COLUMNS - 1) * 14.0) / 2.0
 	for i: int in GameState.BAG_SLOTS:
@@ -93,3 +120,60 @@ func _draw_panel() -> void:
 		var badge: Vector2 = cell.end - Vector2(30, 30)
 		_panel.draw_circle(badge, 21.0, Color("e8674f") if full else Color("5a4a42"))
 		_panel.draw_string(font, badge + Vector2(-text_width / 2.0, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+
+
+## A tab: a satchel for the bag, the badge for the Journey page. The one
+## whose page shows is ringed.
+func _draw_tab(tab: BaseButton, page: StringName) -> void:
+	var c: Vector2 = tab.size / 2.0
+	var chosen: bool = page == _page
+	tab.draw_circle(c, TAB / 2.0, Color("ffe2a8") if chosen else Color("f4f0e6"))
+	if chosen:
+		tab.draw_arc(c, TAB / 2.0 - 1.5, 0.0, TAU, 40, Color("e2a53f"), 3.0, true)
+	if page == &"journey":
+		Badge.draw(tab, c, 1, 0)
+		return
+	var leather: Color = Color("b98556")
+	tab.draw_arc(c + Vector2(0, -6), 13.0, PI, TAU, 14, leather.darkened(0.2), 4.0, true)
+	var body: StyleBoxFlat = StyleBoxFlat.new()
+	body.bg_color = leather
+	body.set_corner_radius_all(7)
+	tab.draw_style_box(body, Rect2(c + Vector2(-17, -8), Vector2(34, 26)))
+	var flap: StyleBoxFlat = StyleBoxFlat.new()
+	flap.bg_color = leather.darkened(0.14)
+	flap.set_corner_radius_all(7)
+	tab.draw_style_box(flap, Rect2(c + Vector2(-17, -8), Vector2(34, 13)))
+	tab.draw_circle(c + Vector2(0, 6), 3.0, Color("ffd23f"))
+
+
+## The Journey page: the badge, the level, the phase and the homes found.
+func _draw_journey(font: Font) -> void:
+	var mid: float = PANEL_SIZE.x / 2.0
+	Badge.draw(_panel, Vector2(mid, 196), 4, GameState.level)
+	var level: String = "Level %d" % GameState.level
+	if GameState.level == 0:
+		level = "First level at %d homes" % GameState.HOMES_PER_LEVEL
+	_centred(font, level, Vector2(mid, 322), 30, Color("5a4a42"))
+	var phase: String = "Phase %d" % GameState.phase
+	if GameState.phase > GameState.PHASE_GOALS.size():
+		phase = "Phase %d complete" % GameState.PHASE_GOALS.size()
+	_centred(font, phase, Vector2(mid, 356), 20, Color("8a7a6c"))
+	# A bar towards the goal, while there is one.
+	var goal: int = GameState.homes_goal(GameState.homes_found)
+	if goal > 0:
+		var bar: Rect2 = Rect2(mid - 180.0, 378, 360, 18)
+		var trough: StyleBoxFlat = StyleBoxFlat.new()
+		trough.bg_color = Color("eadfc8")
+		trough.set_corner_radius_all(9)
+		_panel.draw_style_box(trough, bar)
+		if GameState.homes_found > 0:
+			var fill: StyleBoxFlat = StyleBoxFlat.new()
+			fill.bg_color = Color("ff6f8f")
+			fill.set_corner_radius_all(9)
+			_panel.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(18.0, bar.size.x * GameState.homes_found / goal), bar.size.y)))
+	_centred(font, GameState.homes_line(), Vector2(mid, 432), 24, Color("5a4a42"))
+
+
+func _centred(font: Font, text: String, at: Vector2, font_size: int, color: Color) -> void:
+	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_panel.draw_string(font, at + Vector2(-width / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
