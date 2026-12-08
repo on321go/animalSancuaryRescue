@@ -210,6 +210,8 @@ func perform_action(action: TrustEncounter.Action) -> void:
 	show_action(action, toward)
 	if action == TrustEncounter.Action.BERRY:
 		GameState.berries -= 1
+	elif action == TrustEncounter.Action.TREAT:
+		GameState.use_carrot()
 	if not TrustEncounter.is_food(action):
 		animal.receive_action(action)
 	elif animal and animal.will_hand_feed():

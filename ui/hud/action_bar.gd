@@ -51,6 +51,10 @@ func _process(_delta: float) -> void:
 		button.cooldown = player.cooldown_ratio(button.action)
 		if button.action == TrustEncounter.Action.BERRY:
 			button.count = GameState.berries
+		elif button.action == TrustEncounter.Action.TREAT:
+			# Counted once the farm is open; amber when down to the last few.
+			button.count = GameState.carrots
+			button.low = GameState.carrots <= GameState.CARROTS_FLOOR
 		var locked: bool = not player.can_use(button.action)
 		if button.disabled != locked:
 			button.disabled = locked

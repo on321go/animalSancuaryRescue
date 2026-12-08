@@ -596,6 +596,8 @@ func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
 	var result: StringName = &"ok"
 	if data == null or not can_build_at(cell, data):
 		result = &"no"
+	elif _no_more(data):
+		result = &"no"
 	elif not BuildRules.can_afford(data.cost_materials, GameState.shed):
 		result = &"poor"
 	elif data.blocks and not _stays_open(cell):
@@ -607,6 +609,11 @@ func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
 	_add_piece(buildable_id, cell)
 	_refresh_open_cells()
 	return result
+
+
+## True when no more of a thing may be built: garden beds stop at six.
+func _no_more(data: BuildableData) -> bool:
+	return data.id == GameState.GARDEN_BED and GameState.garden_beds() >= GameState.GARDEN_BEDS_MAX
 
 
 ## Move something already built to a free cell, at no cost.
@@ -670,6 +677,8 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 		piece.add_to_group(&"duck_pond")
 	if data.id == &"lantern":
 		piece.add_child(Glow.make(Vector2(0, -58), 190.0))
+	if data.id == GameState.GARDEN_BED:
+		piece.add_child(GardenBed.make(cell))
 	if data.blocks and not data.flat:
 		# Stands up, so it sorts with everyone walking round it.
 		piece.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)
@@ -728,6 +737,9 @@ func _refresh_open_cells() -> void:
 						for dx: int in _spots_for.footprint.x:
 							if not _open_cells.has(cell + Vector2i(dx, dy)):
 								_open_cells.append(cell + Vector2i(dx, dy))
+				elif _spots_for and _no_more(_spots_for) and not _pieces.has(_picked):
+					# No spots glow for a thing there may be no more of.
+					continue
 				elif _spots_for and can_build_at(cell, _spots_for):
 					_open_cells.append(cell)
 				elif _spots_for and _spots_for.id == &"comfy_bed" and piece_id(cell) == &"bed":

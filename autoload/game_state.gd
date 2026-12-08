@@ -26,7 +26,7 @@ const BAG_STACK: int = 10
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
 const BUILDABLE_IDS: Array[StringName] = [
 	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big", &"duck_pond",
-	&"cart_small", &"cart_big",
+	&"cart_small", &"cart_big", &"garden_bed",
 ]
 ## The carts that hitch to the wagon, in the order they are built: the small
 ## cart, then its upgrade to the big one. They are not placed anywhere.
@@ -48,6 +48,16 @@ const STARTER_BEDS: Array[Vector2i] = [
 	Vector2i(3, 2), Vector2i(5, 4), Vector2i(7, 2), Vector2i(5, 2), Vector2i(3, 4), Vector2i(7, 4),
 ]
 
+## The farm's garden bed, and how many can stand at the sanctuary.
+const GARDEN_BED: StringName = &"garden_bed"
+const GARDEN_BEDS_MAX: int = 6
+## Carrots a ready bed gives. The stock starts at CARROTS_START when the farm
+## opens, never falls below CARROTS_FLOOR and holds at most CARROTS_MAX.
+const BED_CARROTS: int = 5
+const CARROTS_START: int = 30
+const CARROTS_FLOOR: int = 3
+const CARROTS_MAX: int = 60
+
 ## Waiting spots beside the first pen, for animals with no bed.
 const BASE_WAITING_CAPACITY: int = 4
 ## How many pals the pal space at the sanctuary holds.
@@ -65,6 +75,8 @@ var expeditions: int = 0
 var waiting_capacity: int = BASE_WAITING_CAPACITY
 ## Foraged berries in the bag. A special treat for wild animals.
 var berries: int = 0
+## Carrots in stock, or -1 while they are endless: until the farm opens.
+var carrots: int = -1
 ## Animals given a home with a townsperson. Keeping a pal is not one.
 var homes_found: int = 0
 ## A level for every HOMES_PER_LEVEL homes found, and the phase the player is
@@ -249,7 +261,10 @@ func owned_buildables() -> Array[StringName]:
 
 ## False for a plan the shop does not offer just now. Only one cart plan is
 ## on sale at a time: the small cart, then, once that is owned, the big one.
+## The garden bed's is sold once the farm is open.
 func plan_on_sale(buildable_id: StringName) -> bool:
+	if buildable_id == GARDEN_BED:
+		return farm_open()
 	var step: int = CART_IDS.find(buildable_id)
 	return step < 0 or owns_plan(CART_IDS[0]) == (step == 1)
 
@@ -443,6 +458,8 @@ func placed_at(cell: Vector2i) -> int:
 func build(buildable_id: StringName, cell: Vector2i) -> bool:
 	var data: BuildableData = buildable_by_id(buildable_id)
 	if data == null or not owns_plan(buildable_id) or placed_at(cell) >= 0:
+		return false
+	if buildable_id == GARDEN_BED and garden_beds() >= GARDEN_BEDS_MAX:
 		return false
 	if not BuildRules.pay(data.cost_materials, shed):
 		return false
@@ -688,6 +705,7 @@ func to_save() -> Dictionary:
 		"expeditions": expeditions,
 		"waiting_capacity": waiting_capacity,
 		"berries": berries,
+		"carrots": carrots,
 		"tokens": tokens,
 		"homes_found": homes_found,
 		"level": level,
@@ -741,6 +759,9 @@ func load_save(data: Dictionary) -> void:
 	placed.clear()
 	for piece: Dictionary in data.get("placed", []):
 		placed.append({"id": String(piece.id), "x": int(piece.x), "y": int(piece.y)})
+		# The day a garden bed was planted.
+		if piece.has("planted"):
+			placed[-1].planted = int(piece.planted)
 		# A save from before plans were sold keeps the know-how for what it built.
 		if not data.has("plans") and not plans.has(StringName(piece.id)):
 			plans.append(StringName(piece.id))
@@ -807,6 +828,9 @@ func load_save(data: Dictionary) -> void:
 	phase = int(data.get("phase", phase_for(homes_found)))
 	celebrated_level = int(data.get("celebrated_level", 0))
 	celebrated_phase = int(data.get("celebrated_phase", 1))
+	# A save whose farm opened before carrots were counted gets its stock now.
+	carrots = int(data.get("carrots", -1))
+	_open_carrot_stock()
 	var saved_helpers: Dictionary = data.get("helpers", {})
 	for helper: String in saved_helpers:
 		if helpers.has(StringName(helper)):
@@ -825,6 +849,7 @@ func reset() -> void:
 	expeditions = 0
 	waiting_capacity = BASE_WAITING_CAPACITY
 	berries = 0
+	carrots = -1
 	materials.clear()
 	shed.clear()
 	cart = 0
@@ -1001,6 +1026,7 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 	homes_found += 1
 	level = level_for(homes_found)
 	phase = phase_for(homes_found)
+	_open_carrot_stock()
 	var reached: StringName = _mark_celebrated()
 	Events.adoption_completed.emit(animal_uid, StringName(adopter_id), result.grade)
 	if reached != &"":
@@ -1040,6 +1066,60 @@ func farm_open() -> bool:
 
 func has_keepsake() -> bool:
 	return phase > 1
+
+
+# --- The farm: carrots and garden beds --------------------------------------
+
+
+## Carrots are endless until the farm opens; from then there is a stock.
+func _open_carrot_stock() -> void:
+	if farm_open() and carrots < 0:
+		carrots = CARROTS_START
+
+
+## A carrot is put down or offered. The stock never falls below its floor, so
+## there is always one to give.
+func use_carrot() -> void:
+	if carrots > CARROTS_FLOOR:
+		carrots -= 1
+
+
+func garden_beds() -> int:
+	var count: int = 0
+	for piece: Dictionary in placed:
+		if piece.id == String(GARDEN_BED):
+			count += 1
+	return count
+
+
+## A garden bed's state: &"empty", &"planted" or &"ready", or &"" where no
+## bed stands. A bed planted on any day is ready the next morning.
+func bed_state(cell: Vector2i) -> StringName:
+	var index: int = placed_at(cell)
+	if index < 0 or placed[index].id != String(GARDEN_BED):
+		return &""
+	if not placed[index].has("planted"):
+		return &"empty"
+	return &"ready" if day > int(placed[index].planted) else &"planted"
+
+
+## Plant an empty bed. It costs nothing.
+func plant_bed(cell: Vector2i) -> bool:
+	if bed_state(cell) != &"empty":
+		return false
+	placed[placed_at(cell)].planted = day
+	return true
+
+
+## Harvest a ready bed into the stock; the bed plants itself again. False,
+## and the bed stays ready, if the stock cannot hold what it gives.
+func harvest_bed(cell: Vector2i) -> bool:
+	if bed_state(cell) != &"ready" or carrots + BED_CARROTS > CARROTS_MAX:
+		return false
+	if carrots >= 0:
+		carrots += BED_CARROTS
+	placed[placed_at(cell)].planted = day
+	return true
 
 
 static func level_for(homes: int) -> int:

@@ -26,6 +26,13 @@ var count: int = -1:
 			count = value
 			queue_redraw()
 
+## Turns the number badge amber: down to the last few.
+var low: bool = false:
+	set(value):
+		if value != low:
+			low = value
+			queue_redraw()
+
 var _time: float = 0.0
 var _bump: float = 0.0
 
@@ -101,7 +108,7 @@ func _draw() -> void:
 		var badge: Vector2 = Vector2(size.x - 24.0, 24.0)
 		var badge_radius: float = 19.0 + _bump * 7.0
 		draw_circle(badge, badge_radius + 3.0, Color.WHITE)
-		draw_circle(badge, badge_radius, Color("c8364b") if count > 0 else Color("9a9a9a"))
+		draw_circle(badge, badge_radius, Color("9a9a9a") if count <= 0 else Color("e0902a") if low else Color("c8364b"))
 		var font: Font = get_theme_default_font()
 		var text: String = str(count)
 		var font_size: int = 24

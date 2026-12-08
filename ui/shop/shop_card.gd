@@ -57,7 +57,8 @@ func _fill_shelf() -> void:
 		button.queue_free()
 	_buttons.clear()
 	_shelf = _stock()
-	_row = ROW if _shelf.size() <= ROWS_BEFORE_TIGHT else ROW_TIGHT
+	# Tighter still when the shelf would run off the bottom of the screen.
+	_row = ROW if _shelf.size() <= ROWS_BEFORE_TIGHT else minf(ROW_TIGHT, floorf((720.0 - TOP - 16.0) / _shelf.size()))
 	_panel.size = Vector2(WIDTH, TOP + _shelf.size() * _row + 16.0)
 	for i: int in _shelf.size():
 		# An unseen button over the price; the panel draws what it looks like.
