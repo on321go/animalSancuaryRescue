@@ -502,7 +502,7 @@ func furniture_count(id: StringName) -> int:
 	var piece: StringName = Furniture.sold_as(id)
 	var count: int = 0
 	# The town home's own pieces count once it is the player's.
-	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY:
+	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY + Furniture.BARN:
 		if Furniture.sold_as(entry.id) == piece and (home_owned or entry.has("room")):
 			count += 1
 	for copy: StringName in furniture:
@@ -533,7 +533,7 @@ func can_store(id: StringName) -> bool:
 ## started with and what has been bought, less what is put away.
 func home_pieces() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY:
+	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY + Furniture.BARN:
 		if not home_stored.has(entry.id):
 			ids.append(entry.id)
 	for id: StringName in furniture:
@@ -624,7 +624,7 @@ func buy_furniture(id: StringName) -> bool:
 ## with the lowest number none has.
 func _new_copy(id: StringName) -> StringName:
 	var taken: Array[StringName] = furniture.duplicate()
-	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY:
+	for entry: Dictionary in Furniture.STARTER + Furniture.SANCTUARY + Furniture.BARN:
 		taken.append(entry.id)
 	if not taken.has(id):
 		return id

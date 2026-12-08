@@ -62,6 +62,11 @@ func _ready() -> void:
 	add_child(_bubbles)
 	Events.brush_finished.connect(_on_brush_finished)
 	Events.adoption_completed.connect(_on_adoption_completed)
+	# A piece put down where it stands in the barn: it moves off at once.
+	Events.furniture_moved.connect(func(_id: StringName) -> void:
+		if _inside and not HomeRoom.barn_free().has(Vector2i(((position - HomeRoom.barn_roam().position) / Biome.CELL).floor())):
+			_roam_wait = 0.0
+	)
 	_rng.randomize()
 	refresh()
 
@@ -78,10 +83,7 @@ func start_inside() -> void:
 
 
 func _barn_spot() -> Vector2:
-	return Vector2(
-		randf_range(barn_roam.position.x + 24.0, barn_roam.end.x - 24.0),
-		randf_range(barn_roam.position.y + 40.0, barn_roam.end.y - 16.0)
-	)
+	return HomeRoom.barn_spot()
 
 
 ## Called into the barn, or sent back out: hop to the door on this side,
@@ -331,7 +333,11 @@ func _process(delta: float) -> void:
 			visual.call(&"face", target.x - position.x)
 		visual.call(&"play", &"hop")
 		_roam_tween = create_tween()
-		_roam_tween.tween_property(self, "position", target, position.distance_to(target) / 80.0)
+		# In the barn it walks round what stands there.
+		var from: Vector2 = position
+		for corner: Vector2 in (HomeRoom.barn_way(position, target) if _inside else PackedVector2Array([target])):
+			_roam_tween.tween_property(self, "position", corner, maxf(0.05, from.distance_to(corner) / 80.0))
+			from = corner
 		_roam_tween.tween_callback(func() -> void: visual.call(&"play", _resting_animation()))
 
 

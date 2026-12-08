@@ -1,14 +1,15 @@
 class_name HomeArrange
 extends Control
-## Moving the furniture about in the player's home. A hammer, at the bottom
-## right, shows while the player is in their home, with a count on it of the
+## Moving the furniture about in the player's home, their room at the
+## sanctuary and its barn. A hammer, at the bottom
+## right, shows while the player is in one of them, with a count on it of the
 ## pieces waiting to be placed. Pressing it starts: the player stands still,
 ## every piece glows, a tap on a piece picks it and shows where it may go,
 ## and a tap on one of those places puts it there. With a piece picked, two
 ## more buttons turn it round or put it away. What is put away, and what has
 ## just been bought, waits in a drawer down the left of the screen, in the
 ## empty band beside the room: buttons along its top show everything or one
-## kind (seats, tables, storage, plants, beds, rugs), and the pieces below
+## kind (seats, tables, storage, plants, beds, rugs, the barn's), and the pieces below
 ## scroll. A tap on one there picks it to be placed. The tick in the
 ## hammer's corner stops.
 
@@ -119,7 +120,7 @@ func _island() -> Island:
 
 func open() -> void:
 	var island: Island = _island()
-	if active or island == null or not island.in_home() or island.in_barn():
+	if active or island == null or not island.in_home():
 		return
 	active = true
 	island.player.stop()
@@ -151,8 +152,7 @@ func _turn_round() -> void:
 
 func _process(_delta: float) -> void:
 	var island: Island = _island()
-	# The barn is furnished as it comes: nothing is arranged there.
-	var home: bool = island != null and island.in_home() and not island.in_barn()
+	var home: bool = island != null and island.in_home()
 	if active and not home:
 		close()
 	_hammer.visible = home and not active and island.player.input_enabled

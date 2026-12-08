@@ -234,7 +234,7 @@ func _run() -> void:
 	var scroll: ScrollContainer = arrange.get(&"_scroll")
 	var grid: Control = arrange.get(&"_grid")
 	var room_on_screen: Rect2 = island.get_canvas_transform() * (home.call(&"framed", home_floor) as Rect2)
-	check(drawer.visible and (arrange.get(&"_tiles") as Dictionary).size() == 16 and (arrange.get(&"_chips") as Dictionary).size() == 7, "the drawer shows the sixteen pieces put away (the second chair with them), under seven buttons: all, and six kinds")
+	check(drawer.visible and (arrange.get(&"_tiles") as Dictionary).size() == 16 and (arrange.get(&"_chips") as Dictionary).size() == 8, "the drawer shows the sixteen pieces put away (the second chair with them), under eight buttons: all, and seven kinds")
 	check(Rect2(0, 0, 1280, 720).encloses(drawer.get_global_rect()) and not drawer.get_global_rect().intersects(room_on_screen) and drawer.get_global_rect().end.y < 604.0 and drawer.get_global_rect().position.y > 86.0, "it is on the screen, beside the room and clear of the gear and the bag")
 	check(grid.size.y > scroll.size.y + 100.0, "fifteen do not fit at once: the drawer scrolls (%d of %d)" % [int(scroll.size.y), int(grid.size.y)])
 	await shot("t5b_drawer")

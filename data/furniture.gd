@@ -62,16 +62,68 @@ const SANCTUARY: Array[Dictionary] = [
 	{"id": &"plant_s", "name": "House plant", "piece": &"house_plant", "lies": Lies.STANDING, "cell": Vector2i(0, 0), "fills": Vector2i(1, 1), "room": 4},
 	{"id": &"rug_s", "name": "Red rug", "piece": &"rug", "lies": Lies.FLOOR, "cell": Vector2i(7, 4), "fills": Vector2i(1, 1), "nudge": Vector2(0, 13), "room": 4},
 ]
+## What the barn at the sanctuary has from the start (`room` 5,
+## HomeRoom.BARN): the farm pack's shelf, bench and produce, and Joey's barn
+## pieces. They are furniture like the rest: moved, turned, put away, and
+## stood in any room. None is sold yet, so the names are working names.
+const BARN: Array[Dictionary] = [
+	{"id": &"barn_shelf", "name": "Barn shelf", "piece": &"barn_shelf", "lies": Lies.STANDING, "cell": Vector2i(1, 0), "fills": Vector2i(2, 1), "room": 5},
+	{"id": &"barn_carrots", "name": "Crate of carrots", "piece": &"barn_carrots", "lies": Lies.STANDING, "cell": Vector2i(3, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_crate_big", "name": "Barrel", "piece": &"barn_crate_big", "lies": Lies.STANDING, "cell": Vector2i(4, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_crate", "name": "Crate", "piece": &"barn_crate", "lies": Lies.STANDING, "cell": Vector2i(5, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_sack", "name": "Grain sack", "piece": &"barn_sack", "lies": Lies.STANDING, "cell": Vector2i(11, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_sack_small", "name": "Small grain sack", "piece": &"barn_sack_small", "lies": Lies.STANDING, "cell": Vector2i(11, 1), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_apples", "name": "Crate of apples", "piece": &"barn_apples", "lies": Lies.STANDING, "cell": Vector2i(0, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_crate_small", "name": "Apple crate", "piece": &"barn_crate_small", "lies": Lies.STANDING, "cell": Vector2i(1, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_pumpkin", "name": "Pumpkin", "piece": &"barn_pumpkin", "lies": Lies.STANDING, "cell": Vector2i(0, 4), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_bench", "name": "Barn bench", "piece": &"barn_bench", "lies": Lies.STANDING, "cell": Vector2i(10, 5), "fills": Vector2i(2, 1), "room": 5},
+	# Joey's barn pieces (8 Dec 2026): the back wall, the west side by its door,
+	# the front, and the feed corner and hay on the east side.
+	{"id": &"barn_churn", "name": "Milk churn", "piece": &"barn_churn", "lies": Lies.STANDING, "cell": Vector2i(0, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_seed_sack", "name": "Seed sack", "piece": &"barn_seed_sack", "lies": Lies.STANDING, "cell": Vector2i(6, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_feed_tub", "name": "Feed tub", "piece": &"barn_feed_tub", "lies": Lies.STANDING, "cell": Vector2i(8, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_hay_rack", "name": "Hay rack", "piece": &"barn_hay_rack", "lies": Lies.STANDING, "cell": Vector2i(9, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_water_tub", "name": "Water tub", "piece": &"barn_water_tub", "lies": Lies.STANDING, "cell": Vector2i(10, 0), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_broom", "name": "Broom", "piece": &"barn_broom", "lies": Lies.STANDING, "cell": Vector2i(0, 1), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_watering_can", "name": "Watering can", "piece": &"barn_watering_can", "lies": Lies.STANDING, "cell": Vector2i(1, 1), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_bucket", "name": "Bucket", "piece": &"barn_bucket", "lies": Lies.STANDING, "cell": Vector2i(0, 3), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_sunflower", "name": "Sunflower", "piece": &"barn_sunflower", "lies": Lies.STANDING, "cell": Vector2i(1, 3), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_stool", "name": "Milking stool", "piece": &"barn_stool", "lies": Lies.STANDING, "cell": Vector2i(1, 4), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_workbench", "name": "Workbench", "piece": &"barn_workbench", "lies": Lies.STANDING, "cell": Vector2i(2, 5), "fills": Vector2i(2, 1), "room": 5},
+	{"id": &"barn_toolbox", "name": "Toolbox", "piece": &"barn_toolbox", "lies": Lies.STANDING, "cell": Vector2i(4, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_ladder", "name": "Stepladder", "piece": &"barn_ladder", "lies": Lies.STANDING, "cell": Vector2i(5, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_wheelbarrow", "name": "Wheelbarrow", "piece": &"barn_wheelbarrow", "lies": Lies.STANDING, "cell": Vector2i(6, 5), "fills": Vector2i(2, 1), "room": 5},
+	{"id": &"barn_logs", "name": "Logs", "piece": &"barn_logs", "lies": Lies.STANDING, "cell": Vector2i(8, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_chest", "name": "Barn chest", "piece": &"barn_chest", "lies": Lies.STANDING, "cell": Vector2i(9, 5), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_trough", "name": "Trough", "piece": &"barn_trough", "lies": Lies.STANDING, "cell": Vector2i(10, 1), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_fence", "name": "Fence rail", "piece": &"barn_fence", "lies": Lies.STANDING, "cell": Vector2i(10, 2), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_saddle", "name": "Saddle", "piece": &"barn_saddle", "lies": Lies.STANDING, "cell": Vector2i(11, 2), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_boots", "name": "Boots", "piece": &"barn_boots", "lies": Lies.STANDING, "cell": Vector2i(10, 3), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_hay", "name": "Loose hay", "piece": &"barn_hay", "lies": Lies.STANDING, "cell": Vector2i(11, 3), "fills": Vector2i(1, 1), "room": 5},
+	{"id": &"barn_hay_bales", "name": "Hay bales", "piece": &"barn_hay_bales", "lies": Lies.STANDING, "cell": Vector2i(10, 4), "fills": Vector2i(2, 1), "room": 5},
+	# What hangs on the back wall. `nudge` lifts each to its own height: a cell
+	# and how far its foot is above the floor. `first` is how far from its
+	# column's middle it hangs until it is first moved.
+	{"id": &"barn_wheel", "name": "Cart wheel", "piece": &"barn_wheel", "lies": Lies.WALL, "cell": Vector2i(0, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -78), "room": 5},
+	{"id": &"barn_horseshoe", "name": "Horseshoe", "piece": &"barn_horseshoe", "lies": Lies.WALL, "cell": Vector2i(1, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -140), "first": Vector2(32, 0), "room": 5},
+	{"id": &"barn_rope", "name": "Rope", "piece": &"barn_rope", "lies": Lies.WALL, "cell": Vector2i(3, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -80), "room": 5},
+	{"id": &"barn_shovel", "name": "Shovel", "piece": &"barn_shovel", "lies": Lies.WALL, "cell": Vector2i(4, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -78), "room": 5},
+	{"id": &"barn_rake", "name": "Rake", "piece": &"barn_rake", "lies": Lies.WALL, "cell": Vector2i(5, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -78), "room": 5},
+	{"id": &"barn_pitchfork", "name": "Pitchfork", "piece": &"barn_pitchfork", "lies": Lies.WALL, "cell": Vector2i(6, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -78), "room": 5},
+	{"id": &"barn_lantern", "name": "Barn lantern", "piece": &"barn_lantern", "lies": Lies.WALL, "cell": Vector2i(8, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -88), "first": Vector2(9.6, 0), "room": 5},
+	{"id": &"barn_hay_net", "name": "Hay net", "piece": &"barn_hay_net", "lies": Lies.WALL, "cell": Vector2i(10, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -84), "room": 5},
+	{"id": &"barn_bridle", "name": "Bridle", "piece": &"barn_bridle", "lies": Lies.WALL, "cell": Vector2i(11, 0), "fills": Vector2i(1, 1), "nudge": Vector2(0, -86), "room": 5},
+]
 ## The piece each of those is one of.
 const SAME_AS: Dictionary[StringName, StringName] = {&"plant_b": &"plant_a", &"bed_s": &"bed", &"plant_s": &"plant_a", &"rug_s": &"rug"}
 
 ## The kinds furniture is sorted into where it waits to be placed, in the
 ## order shown, each with the piece whose picture stands for it; and the
 ## kind of every piece.
-const KINDS: Array[StringName] = [&"seats", &"tables", &"storage", &"plants", &"beds", &"rugs"]
+const KINDS: Array[StringName] = [&"seats", &"tables", &"storage", &"plants", &"beds", &"rugs", &"barn"]
 const KIND_PICTURE: Dictionary[StringName, StringName] = {
 	&"seats": &"chair", &"tables": &"cloth_table", &"storage": &"bookshelf", &"plants": &"leaf_plant",
-	&"beds": &"red_bed", &"rugs": &"rug",
+	&"beds": &"red_bed", &"rugs": &"rug", &"barn": &"barn_hay_bales",
 }
 const KIND_OF: Dictionary[StringName, StringName] = {
 	&"armchair": &"seats", &"chair": &"seats", &"sofa": &"seats", &"stool": &"seats", &"side_chair": &"seats", &"bench": &"seats",
@@ -132,6 +184,8 @@ static func is_bed(id: StringName) -> bool:
 
 ## The kind a piece is sorted into where it waits to be placed.
 static func kind_of(id: StringName) -> StringName:
+	if String(base(id)).begins_with("barn_"):
+		return &"barn"   # the barn's pieces, the hanging ones too
 	return KIND_OF.get(base(id), KIND_OF.get(sold_as(id), &""))
 
 
@@ -148,7 +202,7 @@ static func on_sale() -> Array[Dictionary]:
 
 static func item(id: StringName) -> Dictionary:
 	var piece: StringName = base(id)
-	for entry: Dictionary in STARTER + SANCTUARY + ITEMS:
+	for entry: Dictionary in STARTER + SANCTUARY + BARN + ITEMS:
 		if entry.id == piece:
 			return entry
 	return {}

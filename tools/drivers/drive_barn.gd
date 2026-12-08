@@ -1,7 +1,6 @@
 extends SceneTree
 ## The barn at the sanctuary: a room that is always there, joined to the
-## player's room by a door, entered from outside at the barn's doors, with
-## nothing to arrange in it. The bell by its doors calls every animal in
+## player's room by a door, entered from outside at the barn's doors. The bell by its doors calls every animal in
 ## care inside, where they walk about, are cared for by a tap and keep their
 ## beds; one in the wagon stays in the wagon; a newcomer stays out; they are
 ## still inside after a night; the bell in the barn sends them back to their
@@ -214,8 +213,7 @@ func _run() -> void:
 	await wait(0.8)
 	check(island.call(&"in_barn") and room.call(&"current_room") == 5 and island.call(&"world_to_cell", player.position) == corner + Vector2i(7, 0), "a tap on the barn's doors leads into the barn, just inside its door (%.1f s)" % t)
 	var arrange: Control = hud_card("HomeArrange")
-	arrange.call(&"open")
-	check(not (arrange.get(&"_hammer") as Control).visible and not arrange.get(&"active"), "there is no hammer in the barn and nothing is arranged there")
+	check((arrange.get(&"_hammer") as Control).visible and not arrange.get(&"active"), "the hammer shows in the barn (arranging it: drive_barn_arrange)")
 	check(not island.call(&"actions_allowed_at", player.position) and (room.get(&"_curtain") as Node2D).visible, "indoors the curtain is up and the wild-animal actions are off")
 	await shot("n3_barn")
 	# They walk about.

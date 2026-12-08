@@ -18,60 +18,6 @@ const FLOORS: Array[Rect2i] = [Rect2i(316, 12, 12, 6), Rect2i(316, 26, 12, 6), R
 const NEIGHBOURS: Array[Array] = [[2, 1], [0, 3], [-1, 0], [1, -1], [-1, 5], [4, -1]]
 const SANCTUARY: int = 4
 const BARN: int = 5
-## What stands in the barn from the start: each piece, the cell its left
-## end stands on and how many cells wide it is. They are not furniture yet:
-## the barn cannot be arranged. To let it be, these become pieces in
-## Furniture with "room": BARN, and in_barn() stops switching the hammer off.
-const BARN_PROPS: Array[Dictionary] = [
-	{"piece": &"barn_shelf", "cell": Vector2i(1, 0), "wide": 2},
-	{"piece": &"barn_carrots", "cell": Vector2i(3, 0), "wide": 1},
-	{"piece": &"barn_crate_big", "cell": Vector2i(4, 0), "wide": 1},
-	{"piece": &"barn_crate", "cell": Vector2i(5, 0), "wide": 1},
-	{"piece": &"barn_sack", "cell": Vector2i(11, 0), "wide": 1},
-	{"piece": &"barn_sack_small", "cell": Vector2i(11, 1), "wide": 1},
-	{"piece": &"barn_apples", "cell": Vector2i(0, 5), "wide": 1},
-	{"piece": &"barn_crate_small", "cell": Vector2i(1, 5), "wide": 1},
-	{"piece": &"barn_pumpkin", "cell": Vector2i(0, 4), "wide": 1},
-	{"piece": &"barn_bench", "cell": Vector2i(10, 5), "wide": 2},
-	# Joey's barn pieces (8 Dec 2026): the back wall, the west side by its door,
-	# the front, and the feed corner and hay on the east side.
-	{"piece": &"barn_churn", "cell": Vector2i(0, 0), "wide": 1},
-	{"piece": &"barn_seed_sack", "cell": Vector2i(6, 0), "wide": 1},
-	{"piece": &"barn_feed_tub", "cell": Vector2i(8, 0), "wide": 1},
-	{"piece": &"barn_hay_rack", "cell": Vector2i(9, 0), "wide": 1},
-	{"piece": &"barn_water_tub", "cell": Vector2i(10, 0), "wide": 1},
-	{"piece": &"barn_broom", "cell": Vector2i(0, 1), "wide": 1},
-	{"piece": &"barn_watering_can", "cell": Vector2i(1, 1), "wide": 1},
-	{"piece": &"barn_bucket", "cell": Vector2i(0, 3), "wide": 1},
-	{"piece": &"barn_sunflower", "cell": Vector2i(1, 3), "wide": 1},
-	{"piece": &"barn_stool", "cell": Vector2i(1, 4), "wide": 1},
-	{"piece": &"barn_workbench", "cell": Vector2i(2, 5), "wide": 2},
-	{"piece": &"barn_toolbox", "cell": Vector2i(4, 5), "wide": 1},
-	{"piece": &"barn_ladder", "cell": Vector2i(5, 5), "wide": 1},
-	{"piece": &"barn_wheelbarrow", "cell": Vector2i(6, 5), "wide": 2},
-	{"piece": &"barn_logs", "cell": Vector2i(8, 5), "wide": 1},
-	{"piece": &"barn_chest", "cell": Vector2i(9, 5), "wide": 1},
-	{"piece": &"barn_trough", "cell": Vector2i(10, 1), "wide": 1},
-	{"piece": &"barn_fence", "cell": Vector2i(10, 2), "wide": 1},
-	{"piece": &"barn_saddle", "cell": Vector2i(11, 2), "wide": 1},
-	{"piece": &"barn_boots", "cell": Vector2i(10, 3), "wide": 1},
-	{"piece": &"barn_hay", "cell": Vector2i(11, 3), "wide": 1},
-	{"piece": &"barn_hay_bales", "cell": Vector2i(10, 4), "wide": 2},
-]
-## What hangs on the barn's back wall: each piece, the column it hangs over (in
-## cells from the floor's left, a half for between two) and how far above the
-## floor its foot is, in pixels. Nothing stands on these: they are pictures.
-const BARN_WALL: Array[Dictionary] = [
-	{"piece": &"barn_wheel", "column": 0.0, "lift": 14.0},
-	{"piece": &"barn_horseshoe", "column": 1.5, "lift": 76.0},
-	{"piece": &"barn_rope", "column": 3.0, "lift": 16.0},
-	{"piece": &"barn_shovel", "column": 4.0, "lift": 14.0},
-	{"piece": &"barn_rake", "column": 5.0, "lift": 14.0},
-	{"piece": &"barn_pitchfork", "column": 6.0, "lift": 14.0},
-	{"piece": &"barn_lantern", "column": 8.15, "lift": 24.0},
-	{"piece": &"barn_hay_net", "column": 10.0, "lift": 20.0},
-	{"piece": &"barn_bridle", "column": 11.0, "lift": 22.0},
-]
 ## Where the bell hangs on the barn's back wall, in cells from the floor's left.
 const BELL_COLUMN: int = 9
 enum Side { WEST, EAST }
@@ -122,23 +68,11 @@ func setup(island: Island) -> void:
 	var out_too: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out_too.position = island.cell_to_world(FLOORS[SANCTUARY].position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out_too)
-	# The barn: its way out, what stands in it, and the bell that sends the
-	# animals back to their beds.
+	# The barn: its way out, and the bell that sends the animals back to
+	# their beds. What stands and hangs in it is furniture (Furniture.BARN).
 	var out_barn: HomeSpot = HomeSpot.make(HomeSpot.Kind.EXIT, island)
 	out_barn.position = island.cell_to_world(FLOORS[BARN].position + Vector2i(DOOR_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(out_barn)
-	for prop: Dictionary in BARN_PROPS:
-		var picture: Node2D = Node2D.new()
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		picture.position = _foot(prop.cell, BARN) + Vector2((prop.wide - 1) * Biome.CELL / 2.0, -4.0)
-		picture.draw.connect(func() -> void: PixelLook.draw(picture, prop.piece, Vector2.ZERO, 0.0))
-		island.entities.add_child(picture)
-	for hung: Dictionary in BARN_WALL:
-		var picture: Node2D = Node2D.new()
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		picture.position = Vector2((FLOORS[BARN].position.x + hung.column + 0.5) * Biome.CELL, FLOORS[BARN].position.y * Biome.CELL - hung.lift)
-		picture.draw.connect(func() -> void: PixelLook.draw(picture, hung.piece, Vector2.ZERO, 0.0))
-		island.entities.add_child(picture)
 	bell = BarnBell.make(true, island)
 	bell.position = island.cell_to_world(FLOORS[BARN].position + Vector2i(BELL_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(bell)
@@ -187,11 +121,81 @@ static func fronted(room: int) -> bool:
 	return room == 0 or room == SANCTUARY or room == BARN
 
 
-## Where the animals in the barn walk about: the open middle of its floor,
-## clear of what stands along its walls, in pixels. Two columns in from each
-## side wall, where pieces stand two deep.
+## The barn's floor, in pixels: where its animals are.
 static func barn_roam() -> Rect2:
-	return Rect2(Vector2(FLOORS[BARN].position + Vector2i(2, 1)) * Biome.CELL, Vector2(FLOORS[BARN].size - Vector2i(4, 2)) * Biome.CELL)
+	return Rect2(Vector2(FLOORS[BARN].position) * Biome.CELL, Vector2(FLOORS[BARN].size) * Biome.CELL)
+
+
+## The squares of the barn's floor nothing stands on, from its corner.
+static func barn_free() -> Dictionary[Vector2i, bool]:
+	var free: Dictionary[Vector2i, bool] = {}
+	for y: int in FLOORS[BARN].size.y:
+		for x: int in FLOORS[BARN].size.x:
+			free[Vector2i(x, y)] = true
+	for id: StringName in GameState.home_pieces():
+		if GameState.furniture_room(id) == BARN:
+			for filled: Vector2i in Furniture.cells_of(id, GameState.furniture_cell(id)):
+				free.erase(filled)
+	return free
+
+
+## Somewhere for an animal in the barn to walk to: a place on a free square.
+static func barn_spot() -> Vector2:
+	var free: Array = barn_free().keys()
+	var cell: Vector2i = Vector2i(DOOR_COLUMN, 0) if free.is_empty() else free.pick_random()
+	return Vector2(FLOORS[BARN].position + cell) * Biome.CELL + Vector2(randf_range(18.0, 46.0), randf_range(34.0, 56.0))
+
+
+## The way an animal in the barn walks from one place to another, round what
+## stands there: the corners to turn at, ending at `to`. Straight there if
+## nothing is in the way.
+static func barn_way(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var free: Dictionary[Vector2i, bool] = barn_free()
+	var corner: Vector2 = Vector2(FLOORS[BARN].position) * Biome.CELL
+	var start: Vector2i = Vector2i(((from - corner) / Biome.CELL).floor())
+	var finish: Vector2i = Vector2i(((to - corner) / Biome.CELL).floor())
+	var came: Dictionary[Vector2i, Vector2i] = {start: start}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty() and not came.has(finish):
+		var at: Vector2i = queue.pop_front()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if free.has(at + step) and not came.has(at + step):
+				came[at + step] = at
+				queue.append(at + step)
+	var points: Array[Vector2] = [to]
+	if came.has(finish):
+		var at: Vector2i = came[finish]
+		while at != start:
+			points.push_front(corner + (Vector2(at) + Vector2(0.5, 0.7)) * Biome.CELL)
+			at = came[at]
+	# Leave out every corner that can be cut: walk straight to the furthest
+	# place that can be seen from here.
+	var way: PackedVector2Array = PackedVector2Array()
+	var here: Vector2 = from
+	var next: int = 0
+	while next < points.size():
+		var far: int = next
+		for i: int in range(points.size() - 1, next, -1):
+			if _barn_clear(free, corner, here, points[i]):
+				far = i
+				break
+		way.append(points[far])
+		here = points[far]
+		next = far + 1
+	return way
+
+
+## Whether the straight line between two places in the barn crosses only
+## free squares, with a little room to each side.
+static func _barn_clear(free: Dictionary[Vector2i, bool], corner: Vector2, from: Vector2, to: Vector2) -> bool:
+	var steps: int = maxi(1, int(from.distance_to(to) / 8.0))
+	var aside: Vector2 = (to - from).normalized().orthogonal() * 12.0
+	for i: int in range(1, steps + 1):
+		var at: Vector2 = from.lerp(to, float(i) / steps) - corner
+		for off: Vector2 in [Vector2.ZERO, aside, -aside]:
+			if not free.has(Vector2i(((at + off) / Biome.CELL).floor())):
+				return false
+	return true
 
 
 ## Whether a room, if added, would open off a room the home already has.
@@ -354,6 +358,9 @@ func _foot(cell: Vector2i, room: int = 0) -> Vector2:
 func _piece_foot(id: StringName, cell: Vector2i, room: int = -1) -> Vector2:
 	var entry: Dictionary = Furniture.item(id)
 	var at: Vector2 = _foot(cell, _room_of(id) if room < 0 else room) + entry.get("nudge", Vector2.ZERO)
+	# Hung between two columns to start with: there until it is first moved.
+	if entry.has("first") and not GameState.home_layout.has(id) and cell == entry.cell and (room < 0 or room == entry.room):
+		at += entry.first
 	if entry.lies == Furniture.Lies.STANDING:
 		at += Vector2((entry.fills.x - 1) * Biome.CELL / 2.0, -4.0)
 	return at
@@ -392,9 +399,6 @@ func _refurnish() -> void:
 		_pieces[id] = picture
 		for filled: Vector2i in Furniture.cells_of(id, cell):
 			_island.grid.set_point_solid(FLOORS[room].position + filled, true)
-	for prop: Dictionary in BARN_PROPS:
-		for along: int in prop.wide:
-			_island.grid.set_point_solid(FLOORS[BARN].position + prop.cell + Vector2i(along, 0), true)
 	# Every bed that is out can be slept in.
 	for id: StringName in _beds.keys():
 		if not _pieces.has(id):
@@ -425,7 +429,8 @@ func _refurnish() -> void:
 ## squares free and inside the room, must leave the doorways clear, every
 ## free square reachable from the door and a free square beside every bed
 ## in the room. A rug must lie wholly on the floor. A wall piece hangs
-## anywhere along the back wall but over the front door.
+## anywhere along the back wall but over the front door or the barn's bell.
+## A bed has no place in the barn.
 func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	var entry: Dictionary = Furniture.item(id)
@@ -434,9 +439,12 @@ func spots_for(id: StringName, room: int = -1) -> Array[Vector2i]:
 	if room < 0:
 		room = current_room()
 	var extent: Vector2i = FLOORS[room].size
+	# No bed in the barn: beds are counted by building, to keep one out.
+	if room == BARN and Furniture.is_bed(id):
+		return spots
 	if entry.lies == Furniture.Lies.WALL:
 		for x: int in extent.x:
-			if not fronted(room) or x != DOOR_COLUMN:
+			if (not fronted(room) or x != DOOR_COLUMN) and (room != BARN or x != BELL_COLUMN):
 				spots.append(Vector2i(x, 0))
 		return spots
 	var inside: Rect2i = Rect2i(Vector2i.ZERO, extent)
