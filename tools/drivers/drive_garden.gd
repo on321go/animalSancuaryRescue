@@ -181,7 +181,7 @@ func _run() -> void:
 	state.set(&"tokens", 9)
 	shop.call(&"open")
 	await wait(0.2)
-	check((shop.get(&"_shelf") as Array).has(BED) and (shop.get(&"_shelf") as Array).size() == rows_before + 1, "the shop's shelf has one more row: the garden bed")
+	check((shop.get(&"_shelf") as Array).has(BED) and (shop.get(&"_shelf") as Array).size() == rows_before + 2, "the shop's shelf has two more rows: the garden bed and the coop")
 	await shot("g1_shop")
 	await click(center((shop.get(&"_buttons") as Dictionary)[BED]))
 	await wait(0.3)

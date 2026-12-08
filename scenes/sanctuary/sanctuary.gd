@@ -415,6 +415,12 @@ func cell_at(world_pos: Vector2) -> Vector2i:
 	return _biome.world_to_cell(world_pos) - origin
 
 
+## Ground a hen may walk on: the sanctuary's own land, with nothing in the way.
+func hen_ground(world_pos: Vector2) -> bool:
+	var cell: Vector2i = cell_at(world_pos)
+	return GameState.on_land(cell) and _biome.is_walkable(origin + cell)
+
+
 ## Switch build mode's markings on or off. With `beds_only`, the glowing
 ## spots are the free beds, for choosing where an animal sleeps.
 func set_build_view(on: bool, beds_only: bool = false) -> void:
@@ -611,9 +617,10 @@ func try_build(buildable_id: StringName, cell: Vector2i) -> StringName:
 	return result
 
 
-## True when no more of a thing may be built: garden beds stop at six.
+## True when no more of a thing may be built: garden beds stop at six, coops
+## at two.
 func _no_more(data: BuildableData) -> bool:
-	return data.id == GameState.GARDEN_BED and GameState.garden_beds() >= GameState.GARDEN_BEDS_MAX
+	return GameState.no_more(data.id)
 
 
 ## Move something already built to a free cell, at no cost.
@@ -679,6 +686,8 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 		piece.add_child(Glow.make(Vector2(0, -58), 190.0))
 	if data.id == GameState.GARDEN_BED:
 		piece.add_child(GardenBed.make(cell))
+	if data.id == GameState.COOP:
+		piece.add_child(Coop.make(cell, self, _biome))
 	if data.blocks and not data.flat:
 		# Stands up, so it sorts with everyone walking round it.
 		piece.position = _biome.cell_to_world(origin + cell) + Vector2(0, Biome.CELL * 0.3)

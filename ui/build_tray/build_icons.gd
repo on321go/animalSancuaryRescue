@@ -44,6 +44,9 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 			canvas.draw_texture_rect(picture, Rect2(base + Vector2(-extent.x / 2.0, 14.0 * s - extent.y / 2.0 - 8.0 * s), extent), false)
 		&"garden_bed":
 			GardenBed.draw_bed(canvas, base, s)
+		&"coop":
+			# Taller than a cell: shown smaller on a button.
+			Coop.draw_coop(canvas, base + Vector2(0, 30) * s, 0.6 * s)
 		&"path":
 			# A cell of flat stones.
 			_piece(canvas, &"path", base + Vector2(0, 32) * s, s)

@@ -23,6 +23,9 @@ const ACROSS: int = 5
 const PER_PAGE: int = 10
 ## The tallest and widest a picture may be drawn on its tile.
 const PICTURE_ROOM: Vector2 = Vector2(150, 104)
+## The 'Sell eggs' tile, beside what the shopkeeper says.
+const SELL_SIZE: Vector2 = Vector2(220, 64)
+const SELL_AT: Vector2 = Vector2(634, 30)
 
 var _panel: Control
 var _tiles: Dictionary[StringName, BaseButton] = {}
@@ -34,6 +37,8 @@ var _page: int = 0
 var _turn: Array[BaseButton] = []
 ## Which kind is shown: empty for all.
 var kind: StringName = &""
+## The shopkeeper buys eggs: one tap sells every egg in the bag.
+var sell: BaseButton
 var _chips: Dictionary[StringName, BaseButton] = {}
 
 
@@ -96,6 +101,14 @@ func _ready() -> void:
 		arrow.pressed.connect(_turn_page.bind(way))
 		_panel.add_child(arrow)
 		_turn.append(arrow)
+	sell = BaseButton.new()
+	sell.focus_mode = Control.FOCUS_NONE
+	sell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sell.size = SELL_SIZE
+	sell.position = SELL_AT
+	sell.draw.connect(_draw_sell)
+	sell.pressed.connect(_on_sell)
+	_panel.add_child(sell)
 	visible = false
 	Events.store_opened.connect(open)
 
@@ -160,6 +173,36 @@ func _full(id: StringName) -> bool:
 	return GameState.furniture_count(id) >= Furniture.LIMIT
 
 
+func _on_sell() -> void:
+	GameState.sell_eggs()
+
+
+## 'Sell eggs': how many are in the bag and the mushrooms they fetch. Washed
+## out with none to sell.
+func _draw_sell() -> void:
+	var eggs: int = GameState.eggs
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("ffe2a8") if sell.get_draw_mode() == BaseButton.DRAW_PRESSED else Color("f6eedb")
+	box.set_corner_radius_all(22)
+	sell.draw_style_box(box, Rect2(Vector2.ZERO, SELL_SIZE))
+	var font: Font = get_theme_default_font()
+	var ink: Color = Color("5a4a42")
+	Coop.draw_egg(sell, Vector2(30, SELL_SIZE.y / 2.0), 3.0)
+	sell.draw_string(font, Vector2(50, 27), "Sell eggs", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	var count: String = "x%d" % eggs
+	sell.draw_string(font, Vector2(50, 53), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
+	var x: float = 50.0 + font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 16.0
+	sell.draw_polyline(PackedVector2Array([Vector2(x, 45), Vector2(x + 18, 45)]), ink, 3.0)
+	sell.draw_colored_polygon(PackedVector2Array([Vector2(x + 24, 45), Vector2(x + 15, 39), Vector2(x + 15, 51)]), ink)
+	ItemIcons.draw(sell, &"mushroom", Vector2(x + 44, 44), 0.62)
+	sell.draw_string(font, Vector2(x + 60, 53), str(eggs * GameState.EGG_PRICE), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
+	if eggs == 0:
+		var veil: StyleBoxFlat = StyleBoxFlat.new()
+		veil.bg_color = Color(1, 0.98, 0.94, 0.55)
+		veil.set_corner_radius_all(22)
+		sell.draw_style_box(veil, Rect2(Vector2.ZERO, SELL_SIZE))
+
+
 func _on_buy(id: StringName) -> void:
 	if GameState.buy_furniture(id):
 		_bumped = id
@@ -176,6 +219,10 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_bump = maxf(0.0, _bump - delta * 2.5)
+	# The tile is there once there is a coop's plan, or eggs to sell.
+	sell.visible = GameState.eggs > 0 or GameState.owns_plan(GameState.COOP)
+	sell.disabled = GameState.eggs == 0
+	sell.queue_redraw()
 	_panel.position = ((size - PANEL_SIZE) / 2.0).round()
 	_panel.queue_redraw()
 	for i: int in _entries.size():
@@ -209,6 +256,12 @@ func _draw_panel() -> void:
 	var says: String = "Something for your home?"
 	if not GameState.home_stored.is_empty():
 		says = "It is waiting: press the hammer indoors!"
+	if sell.visible:
+		# Shorter words leave room for the tile beside them.
+		if not GameState.home_stored.is_empty():
+			says = "Press the hammer indoors!"
+		elif GameState.eggs > 0:
+			says = "Fresh eggs? I'll buy them!"
 	_panel.draw_string(font, Vector2(226, 74), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("5a4a42"))
 	# What the player has to spend, top right.
 	var purse: String = str(GameState.purse)

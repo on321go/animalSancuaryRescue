@@ -57,6 +57,10 @@ a save past 20 never celebrated: keepsake and sign at once, nothing behind the t
 `drive_garden.gd` checks garden beds and the carrot stock: endless carrots with no count and no plan for sale before the farm opens; 30 as it opens, the count on the carrot button, the plan on the shop's shelf (nine rows, still on the screen) for 5 Heart Tokens;
 a bed for 2 wood that blocks its cell, six and no more, no spots glowing for a seventh; a tap plants an empty bed, the next morning it is ready, a tap adds 5 and it is planted again; 60 at most, a full stock leaving the bed ready;
 never below 3, shown in amber, with the real button; a bed moved keeps its crop, one taken away gives its wood back; an older save whose farm is open gets 30 (PHASE=2: the stock, the beds and what grows in them are saved).
+`drive_coop.gd` checks the coop and its hens: no plan for sale and no 'Sell eggs' tile before the farm opens; the plan on the shop's shelf (ten rows, still on the screen) for 15 Heart Tokens;
+a coop for 6 wood and 3 feathers that blocks its cell, two and no more, no spots glowing for a third; two hens to a coop, out by day, wandering within three cells over the sanctuary's open ground, blocking nothing; a tap on a hen gives a heart and no card;
+two eggs a coop each morning, 6 at most; a tap takes them into the bag as a stack, as many as the bag has room for; a coop moved keeps its eggs and hens, one taken away gives its wood and feathers back; the barn's bell leaves hens alone;
+at dusk they go in and cannot be tapped, at night the door is shut, in the morning they are out; the store's tile sells every egg for 2 mushrooms each and is washed out with none; an older save with the farm open gets no coop (PHASE=2: the coop, its eggs and the eggs in the bag are saved).
 `drive_celebrate.gd` checks the buying celebrations: the home bought at its card (the player held still, confetti, the jump, townsfolk near by, no fireworks by day,
 then the banner, which a tap or its tick puts away), fireworks after dark, a room added at its card (confetti and a jump, no banner), a piece bought in the store (stars round its tile),
 and that nothing bought without a card celebrates. No phase 2.
@@ -120,9 +124,11 @@ Joey's home furniture (8 Dec 2026) is in `HOME`: 23 pieces from the four sheets 
 
 ## make_pixel_farm.py
 
-Makes the garden bed's two crop pictures in `art/farm/pixel` from the farm pack's `Plants.png` (craftpix-net-471853): the carrot as a sprout (`carrot_sprout.png`, a planted bed) and grown with its root showing (`carrot_ready.png`, a ready bed).
-Each is a box cut from the sheet, trimmed and doubled like every pack piece. They are files of their own, not in the picture sheet, so only that one pack is needed.
-The bed's frame and soil are drawn in code (`GardenBed.draw_bed`), in the packs' pixel size. Run it from the project folder: `python3 tools/make_pixel_farm.py art_assets`, then Godot `--import`.
+Makes the farm's pictures in `art/farm/pixel`. From the farm pack (craftpix-net-471853): out of `Plants.png` the carrot as a sprout (`carrot_sprout.png`, a planted bed) and grown with its root showing (`carrot_ready.png`, a ready bed);
+out of `Houses.png` the raised hut as the coop, with its door open (`coop_open.png`, by day) and shut (`coop_shut.png`, at night). Each is a box cut from the sheet, trimmed and doubled like every pack piece.
+The hen (`hen.png`) is Joey's picture, `art_assets/farm/hen.png` (8 Dec 2026): read by the animals' cleaner at 13 source pixels to one, so she comes out the duckling's size (44 by 48), with her drawn mauve shadow rubbed out.
+They are files of their own, not in the picture sheet, and each is made only if its source is there, so one file is enough to remake its pieces.
+The bed's frame and soil are drawn in code (`GardenBed.draw_bed`), and so is an egg (`Coop.draw_egg`), in the packs' pixel size. Run it from the project folder: `python3 tools/make_pixel_farm.py art_assets`, then Godot `--import`.
 
 ## make_pixel_wagon.py
 

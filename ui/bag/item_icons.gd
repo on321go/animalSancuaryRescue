@@ -1,13 +1,14 @@
 class_name ItemIcons
 extends RefCounted
-## Pictures of things that go in the bag: berries and building materials.
+## Pictures of things that go in the bag: berries, building materials and eggs.
 ## Shared by the things lying on the ground, the bag and (later) the shop.
 
 const NAMES: Dictionary[StringName, String] = {
 	&"berry": "Berries", &"wood": "Wood", &"stone": "Stone", &"feather": "Feathers", &"mushroom": "Mushrooms",
+	&"egg": "Eggs",
 }
 ## The order things are shown in.
-const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather"]
+const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather", &"egg"]
 ## The things that are built with, and kept in the supply shed.
 const MATERIALS: Array[StringName] = [&"wood", &"stone", &"feather"]
 ## Everything the supply shed keeps. (Mushrooms are money: they go in the
@@ -39,6 +40,8 @@ static func draw(canvas: CanvasItem, item: StringName, c: Vector2, s: float = 1.
 			canvas.draw_circle(c + Vector2(-6, 3) * s, 12.0 * s, grey.darkened(0.08))
 			canvas.draw_circle(c + Vector2(9, 6) * s, 8.0 * s, grey)
 			canvas.draw_circle(c + Vector2(-9, -1) * s, 4.0 * s, grey.lightened(0.25))
+		&"egg":
+			Coop.draw_egg(canvas, c, 3.0 * maxf(1.0, roundf(s)))
 		&"mushroom":
 			# The red mushroom's pixel picture, at a whole number of times its size.
 			var region: Rect2 = PixelThings.REGIONS[&"mushroom_red"]

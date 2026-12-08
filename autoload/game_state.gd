@@ -26,7 +26,7 @@ const BAG_STACK: int = 10
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
 const BUILDABLE_IDS: Array[StringName] = [
 	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big", &"duck_pond",
-	&"cart_small", &"cart_big", &"garden_bed",
+	&"cart_small", &"cart_big", &"garden_bed", &"coop",
 ]
 ## The carts that hitch to the wagon, in the order they are built: the small
 ## cart, then its upgrade to the big one. They are not placed anywhere.
@@ -58,6 +58,15 @@ const CARROTS_START: int = 30
 const CARROTS_FLOOR: int = 3
 const CARROTS_MAX: int = 60
 
+## The farm's coop, how many can stand at the sanctuary and the hens in each.
+## A hen lays an egg each morning; a coop holds COOP_EGGS_MAX and then lays no
+## more until it is emptied. The shopkeeper pays EGG_PRICE mushrooms an egg.
+const COOP: StringName = &"coop"
+const COOPS_MAX: int = 2
+const COOP_HENS: int = 2
+const COOP_EGGS_MAX: int = 6
+const EGG_PRICE: int = 2
+
 ## Waiting spots beside the first pen, for animals with no bed.
 const BASE_WAITING_CAPACITY: int = 4
 ## How many pals the pal space at the sanctuary holds.
@@ -77,6 +86,8 @@ var waiting_capacity: int = BASE_WAITING_CAPACITY
 var berries: int = 0
 ## Carrots in stock, or -1 while they are endless: until the farm opens.
 var carrots: int = -1
+## Eggs collected from the coops, carried in the bag until they are sold.
+var eggs: int = 0
 ## Animals given a home with a townsperson. Keeping a pal is not one.
 var homes_found: int = 0
 ## A level for every HOMES_PER_LEVEL homes found, and the phase the player is
@@ -182,6 +193,8 @@ func _process(delta: float) -> void:
 ## How many of something the player is carrying. Berries live in the bag
 ## with the building materials.
 func item_count(item: StringName) -> int:
+	if item == &"egg":
+		return eggs
 	return berries if item == &"berry" else materials.get(item, 0)
 
 
@@ -261,9 +274,9 @@ func owned_buildables() -> Array[StringName]:
 
 ## False for a plan the shop does not offer just now. Only one cart plan is
 ## on sale at a time: the small cart, then, once that is owned, the big one.
-## The garden bed's is sold once the farm is open.
+## The garden bed's and the coop's are sold once the farm is open.
 func plan_on_sale(buildable_id: StringName) -> bool:
-	if buildable_id == GARDEN_BED:
+	if buildable_id == GARDEN_BED or buildable_id == COOP:
 		return farm_open()
 	var step: int = CART_IDS.find(buildable_id)
 	return step < 0 or owns_plan(CART_IDS[0]) == (step == 1)
@@ -459,11 +472,14 @@ func build(buildable_id: StringName, cell: Vector2i) -> bool:
 	var data: BuildableData = buildable_by_id(buildable_id)
 	if data == null or not owns_plan(buildable_id) or placed_at(cell) >= 0:
 		return false
-	if buildable_id == GARDEN_BED and garden_beds() >= GARDEN_BEDS_MAX:
+	if no_more(buildable_id):
 		return false
 	if not BuildRules.pay(data.cost_materials, shed):
 		return false
 	placed.append({"id": String(buildable_id), "x": cell.x, "y": cell.y})
+	if buildable_id == COOP:
+		# The hens lay from the next morning.
+		placed[-1].laid = day
 	Events.buildable_placed.emit(buildable_id, cell)
 	return true
 
@@ -706,6 +722,7 @@ func to_save() -> Dictionary:
 		"waiting_capacity": waiting_capacity,
 		"berries": berries,
 		"carrots": carrots,
+		"eggs": eggs,
 		"tokens": tokens,
 		"homes_found": homes_found,
 		"level": level,
@@ -762,6 +779,10 @@ func load_save(data: Dictionary) -> void:
 		# The day a garden bed was planted.
 		if piece.has("planted"):
 			placed[-1].planted = int(piece.planted)
+		# A coop: the eggs waiting in it, and the day they were last counted.
+		if piece.has("laid"):
+			placed[-1].laid = int(piece.laid)
+			placed[-1].eggs = int(piece.get("eggs", 0))
 		# A save from before plans were sold keeps the know-how for what it built.
 		if not data.has("plans") and not plans.has(StringName(piece.id)):
 			plans.append(StringName(piece.id))
@@ -831,6 +852,7 @@ func load_save(data: Dictionary) -> void:
 	# A save whose farm opened before carrots were counted gets its stock now.
 	carrots = int(data.get("carrots", -1))
 	_open_carrot_stock()
+	eggs = int(data.get("eggs", 0))
 	var saved_helpers: Dictionary = data.get("helpers", {})
 	for helper: String in saved_helpers:
 		if helpers.has(StringName(helper)):
@@ -850,6 +872,7 @@ func reset() -> void:
 	waiting_capacity = BASE_WAITING_CAPACITY
 	berries = 0
 	carrots = -1
+	eggs = 0
 	materials.clear()
 	shed.clear()
 	cart = 0
@@ -1085,11 +1108,26 @@ func use_carrot() -> void:
 
 
 func garden_beds() -> int:
+	return built_count(GARDEN_BED)
+
+
+## How many of a thing stand at the sanctuary.
+func built_count(buildable_id: StringName) -> int:
 	var count: int = 0
 	for piece: Dictionary in placed:
-		if piece.id == String(GARDEN_BED):
+		if piece.id == String(buildable_id):
 			count += 1
 	return count
+
+
+## True when no more of a thing may be built: garden beds stop at six, coops
+## at two.
+func no_more(buildable_id: StringName) -> bool:
+	if buildable_id == GARDEN_BED:
+		return garden_beds() >= GARDEN_BEDS_MAX
+	if buildable_id == COOP:
+		return built_count(COOP) >= COOPS_MAX
+	return false
 
 
 ## A garden bed's state: &"empty", &"planted" or &"ready", or &"" where no
@@ -1120,6 +1158,47 @@ func harvest_bed(cell: Vector2i) -> bool:
 		carrots += BED_CARROTS
 	placed[placed_at(cell)].planted = day
 	return true
+
+
+# --- The farm: coops, hens and eggs -----------------------------------------
+
+
+## Eggs waiting in the coop on a cell; 0 where no coop stands. Each hen has
+## laid one every morning since they were last counted, up to what it holds.
+func coop_eggs(cell: Vector2i) -> int:
+	var index: int = placed_at(cell)
+	if index < 0 or placed[index].id != String(COOP):
+		return 0
+	var piece: Dictionary = placed[index]
+	var mornings: int = maxi(0, day - int(piece.get("laid", day)))
+	return mini(COOP_EGGS_MAX, int(piece.get("eggs", 0)) + mornings * COOP_HENS)
+
+
+## Take a coop's eggs into the bag. Returns how many went in: fewer than it
+## held if the bag is full, and the rest wait in the coop.
+func collect_eggs(cell: Vector2i) -> int:
+	var waiting: int = coop_eggs(cell)
+	var taken: int = 0
+	while taken < waiting and can_carry(&"egg"):
+		eggs += 1
+		taken += 1
+	if waiting > 0:
+		var piece: Dictionary = placed[placed_at(cell)]
+		piece.eggs = waiting - taken
+		piece.laid = day
+	if taken > 0:
+		Events.bag_changed.emit(true)
+	return taken
+
+
+## Sell every egg in the bag to the shopkeeper. Returns how many were sold.
+func sell_eggs() -> int:
+	var sold: int = eggs
+	if sold > 0:
+		eggs = 0
+		purse += sold * EGG_PRICE
+		Events.bag_changed.emit(true)
+	return sold
 
 
 static func level_for(homes: int) -> int:
