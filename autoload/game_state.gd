@@ -6,6 +6,15 @@ const ADOPTER_IDS: Array[String] = [
 	"baker", "gardener", "keeper", "librarian", "fisher", "teacher", "carpenter", "mailcarrier",
 ]
 
+## Every kind of animal that can be rescued. Their data lives in
+## data/species/<id>.tres. A wish that names a kind picks from all of these,
+## so a kind added here is wished for from then on.
+const SPECIES_IDS: Array[String] = ["bunny", "kitten", "duckling", "hedgehog", "owl", "fox"]
+## In a wish that names a kind: how much more a townsperson's own favourite
+## kinds count, and a kind that nobody on the board is asking for.
+const WISH_FAVOURITE: float = 2.0
+const WISH_UNASKED: float = 4.0
+
 ## The bag: how many slots it has, and how many of one thing fit in a slot.
 const BAG_SLOTS: int = 6
 const BAG_STACK: int = 10
@@ -911,9 +920,35 @@ func discover_trait(record: Dictionary) -> String:
 	return Matchmaking.roll_discovery(record, _rng)
 
 
+## How much each kind of animal counts when a townsperson's new wish names
+## a kind: every kind they have room for, their favourites (the kinds in
+## their own wish pool) more, and more again for a kind that nobody else on
+## the board is asking for.
+func wish_kinds(adopter_id: String) -> Dictionary:
+	var adopter: AdopterData = adopter_by_id(adopter_id)
+	var asked: Dictionary = {}
+	for other: String in requests:
+		if other != adopter_id:
+			for wish: Dictionary in requests[other].wishes:
+				if wish.axis == "species":
+					asked[wish.value] = true
+	var kinds: Dictionary = {}
+	for species_id: String in SPECIES_IDS:
+		var species: SpeciesData = species_by_id(species_id)
+		if species == null or species.size > adopter.max_size:
+			continue
+		var counts: float = 1.0
+		if adopter.wish_pool.has("species:" + species_id):
+			counts *= WISH_FAVOURITE
+		if not asked.has(species_id):
+			counts *= WISH_UNASKED
+		kinds[species_id] = counts
+	return kinds
+
+
 func _post_request(adopter_id: String) -> void:
 	requests[adopter_id] = {
-		"wishes": Matchmaking.roll_wishes(adopter_by_id(adopter_id).wish_pool, _rng),
+		"wishes": Matchmaking.roll_wishes(adopter_by_id(adopter_id).wish_pool, _rng, wish_kinds(adopter_id)),
 		"posted_day": day,
 	}
 

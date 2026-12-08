@@ -59,6 +59,18 @@ func _initialize() -> void:
 			_check_quiet(pool.has("%s:%s" % [wish.axis, wish.value]), "wishes come from the pool")
 	_check(seen_counts.has(1) and seen_counts.has(2) and seen_counts.has(3), "requests have 1 to 3 wishes")
 	_check(seen_counts.size() == 3, "never none, never more than 3")
+	# A wish that names a kind picks from the kinds it is given, as often as
+	# each counts for, and not from the pool's own.
+	var kinds: Dictionary = {"fox": 1.0, "owl": 3.0}
+	var kind_counts: Dictionary = {"fox": 0, "owl": 0}
+	var only_kind: Array[String] = ["species:bunny"]
+	for i: int in 2000:
+		var named: Array[Dictionary] = Matchmaking.roll_wishes(only_kind, rng, kinds)
+		_check_quiet(named.size() == 1 and kind_counts.has(named[0].value), "a kind comes from the kinds given")
+		if kind_counts.has(named[0].value):
+			kind_counts[named[0].value] += 1
+	_check(kind_counts.owl > kind_counts.fox * 2 and kind_counts.fox > 300, "a kind that counts three times as much is wished for about three times as often (%d to %d)" % [kind_counts.owl, kind_counts.fox])
+	_check(Matchmaking.roll_wishes(only_kind, rng)[0].value == "bunny", "with no kinds given the pool's own kind is used")
 	var one_axis: Array[String] = ["energy:calm", "energy:zoomy"]
 	for i: int in 50:
 		_check_quiet(Matchmaking.roll_wishes(one_axis, rng).size() == 1, "a one-axis pool gives one wish")

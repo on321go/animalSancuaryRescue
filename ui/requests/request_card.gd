@@ -66,7 +66,11 @@ func _process(delta: float) -> void:
 
 
 func _open_board() -> void:
-	_adopter_ids = GameState.ADOPTER_IDS.duplicate()
+	# Only the townsfolk who are still looking for a pet.
+	_adopter_ids = []
+	for adopter_id: String in GameState.ADOPTER_IDS:
+		if GameState.requests.has(adopter_id):
+			_adopter_ids.append(adopter_id)
 	_choosing = false
 	# In town, the animals in the wagon; at home, everyone who is ready.
 	var uids: Array[String] = GameState.travelling.duplicate()
@@ -228,6 +232,9 @@ func _draw_panel() -> void:
 		_draw_result()
 		return
 	var columns: int = _adopter_ids.size()
+	if columns == 0:
+		# Nobody is looking today: every wish has been met.
+		Emote.draw_heart(_panel, Vector2(PANEL_SIZE.x / 2.0, 196), 64.0, Color("ff6f8f"))
 	if columns > 4:
 		# The whole town: two rows, smaller, so everyone's wishes fit.
 		var across: int = ceili(columns / 2.0)

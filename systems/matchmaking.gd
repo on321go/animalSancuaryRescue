@@ -74,8 +74,9 @@ static func wish_met(record: Dictionary, wish: Dictionary) -> bool:
 
 
 ## A request from a pool of "axis:value" strings: 1 to 3 wishes, never two
-## about the same axis.
-static func roll_wishes(pool: Array[String], rng: RandomNumberGenerator) -> Array[Dictionary]:
+## about the same axis. With `kinds` (kind of animal -> how much it counts),
+## a wish that names a kind picks from those and not from the pool's own.
+static func roll_wishes(pool: Array[String], rng: RandomNumberGenerator, kinds: Dictionary = {}) -> Array[Dictionary]:
 	var by_axis: Dictionary = {}
 	for entry: String in pool:
 		var parts: PackedStringArray = entry.split(":")
@@ -103,8 +104,27 @@ static func roll_wishes(pool: Array[String], rng: RandomNumberGenerator) -> Arra
 		axes[j] = swap
 	for i: int in count:
 		var values: Array = by_axis[axes[i]]
-		wishes.append({"axis": axes[i], "value": values[rng.randi_range(0, values.size() - 1)]})
+		if axes[i] == "species" and not kinds.is_empty():
+			wishes.append({"axis": axes[i], "value": pick_weighted(kinds, rng)})
+		else:
+			wishes.append({"axis": axes[i], "value": values[rng.randi_range(0, values.size() - 1)]})
 	return wishes
+
+
+## One key of `weights` (key -> how much it counts), by chance, each as
+## likely as it counts for.
+static func pick_weighted(weights: Dictionary, rng: RandomNumberGenerator) -> String:
+	var total: float = 0.0
+	for key: String in weights:
+		total += maxf(0.0, weights[key])
+	var roll: float = rng.randf() * total
+	var last: String = ""
+	for key: String in weights:
+		last = key
+		roll -= maxf(0.0, weights[key])
+		if roll < 0.0:
+			return key
+	return last
 
 
 ## How well an animal fits a request:

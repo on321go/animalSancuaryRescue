@@ -40,6 +40,8 @@ furniture is bought with no home in town and placed there; the room's last bed s
 `drive_barn.gd` checks the barn at the sanctuary: always there and not one of the home's rooms; what stands in it blocks its cells and leaves every free square reachable; the barn's doors light up and lead in, the door inside leads back out to them;
 no hammer there; the door between the barn and the player's room, both ways; the bell by the doors calls every animal in care in, but not one in the wagon; indoors they walk about, are fed by a tap, keep their beds, and a ready one's card offers no bed and no ride;
 a newcomer stays outside; after a night they are still in the barn; the bell in the barn sends them back to their beds; one kept as a pal in the barn comes out to the pal space (PHASE=2: who is in the barn is saved).
+`drive_wishes.gd` checks the townsfolk's wishes: every kind in `data/species` is in `GameState.SPECIES_IDS`; what each kind counts for in a new wish (a favourite twice, a kind nobody else on the board asks for four times);
+over 400 first mornings every kind is wished for and a board names a spread of kinds; some wishes name no kind; a wish stays until met; the notice board's card lists only who is still looking. No phase 2.
 `drive_celebrate.gd` checks the buying celebrations: the home bought at its card (the player held still, confetti, the jump, townsfolk near by, no fireworks by day,
 then the banner, which a tap or its tick puts away), fireworks after dark, a room added at its card (confetti and a jump, no banner), a piece bought in the store (stars round its tile),
 and that nothing bought without a card celebrates. No phase 2.
@@ -48,7 +50,7 @@ the door then leads into the room, where the floor is walkable and reachable, th
 and the next morning starts in the room with the wagon at the gate and animals still hiding on the island; and (PHASE=2) the home is still owned after a relaunch.
 `drive_view.gd` checks the whole-number view: the camera's zoom brings the window's stretch to the nearest whole number, so a world pixel is 1, 2 or 3 screen pixels.
 It checks whatever window size it is given: run it once as usual, and once at a phone's size with `-s "-screen 0 2556x1179x24"` and `--resolution 2556x1179`.
-No phase 2, so run with PHASE=1 only: `drive_card`, `drive_celebrate`, `drive_duckpond`, `drive_shermanmills`, `drive_town`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
+No phase 2, so run with PHASE=1 only: `drive_wishes`, `drive_card`, `drive_celebrate`, `drive_duckpond`, `drive_shermanmills`, `drive_town`, `drive_nightanimals`, `drive_nightlife`, `drive_pals_back`, `drive_wide` (the last two stop on an error and hang with PHASE=2).
 `map_picture.gd` saves a picture of the whole island's terrain to
 `SHOTS/island_map.png`; use it after changing any coordinates in `scenes/island/island.gd`.
 
