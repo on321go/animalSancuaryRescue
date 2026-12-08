@@ -29,6 +29,10 @@ var bell: BarnBell
 @export var board_cell: Vector2i = Vector2i(10, 4)
 @export var mailbox_cell: Vector2i = Vector2i(12, 4)
 @export var shed_cell: Vector2i = Vector2i(12, 8)
+## The keepsake's post: beside the gate, where the road leaves for town.
+@export var keepsake_cell: Vector2i = Vector2i(19, 8)
+## The Farm sign: on the near edge of the first field, north of the hedge.
+@export var farm_sign_cell: Vector2i = Vector2i(9, -1)
 ## The pal space: where the animals the player keeps as pals live. Across
 ## the road from the cottage. Nothing can be built on it.
 @export var pal_rect: Rect2i = Rect2i(15, 13, 5, 2)
@@ -58,6 +62,8 @@ var _ghost: BuildableData
 var _ghost_centre: Vector2i
 var _ghost_fits: bool = false
 var _land_sign: LandSign
+var _keepsake: Keepsake
+var _farm_sign: FarmSign
 ## Build mode's markings: where things can go, what is picked, a refusal.
 var _overlay: Node2D
 var _build_view: bool = false
@@ -121,6 +127,9 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	_stand(NoticeBoard.new(), board_cell)
 	_stand(Mailbox.new(), mailbox_cell)
 	_stand(SupplyShed.new(), shed_cell)
+	# Kept clear from the start, for the keepsake and the Farm sign to come.
+	_reserved[keepsake_cell] = true
+	_reserved[farm_sign_cell] = true
 	for cell: Vector2i in overflow_cells:
 		_reserved[cell] = true
 	for y: int in range(pal_rect.position.y, pal_rect.end.y):
@@ -134,6 +143,7 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	# The cottage window is lit at night.
 	add_child(Glow.make(foot - position + Vector2(-147, -50), 210.0))
 	_place_land_sign()
+	_place_journey_things()
 	for pen: Dictionary in GameState.pens:
 		_add_pen_node(pen)
 	for piece: Dictionary in GameState.placed.duplicate():
@@ -347,6 +357,23 @@ func _on_adoption_completed(animal_uid: String, _adopter_id: StringName, _grade:
 	var index: int = _spots.find(animal_uid)
 	if index >= 0:
 		_spots[index] = ""
+	_place_journey_things()
+
+
+## The Farm sign once the farm is open, and the keepsake at the gate once
+## phase 1 is complete. Each is stood once; the keepsake's number follows
+## the level.
+func _place_journey_things() -> void:
+	if GameState.farm_open() and _farm_sign == null:
+		_farm_sign = FarmSign.new()
+		_farm_sign.position = _biome.cell_to_world(origin + farm_sign_cell) + Vector2(0, Biome.CELL * 0.3)
+		_biome.grid.set_point_solid(origin + farm_sign_cell, true)
+		_biome.entities.add_child(_farm_sign)
+	if GameState.has_keepsake() and _keepsake == null:
+		_keepsake = Keepsake.new()
+		_stand(_keepsake, keepsake_cell)
+	if _keepsake:
+		_keepsake.queue_redraw()
 
 
 # --- Pals -------------------------------------------------------------------

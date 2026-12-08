@@ -50,6 +50,10 @@ pieces stood, hung and laid only where the room offers a place, every free squar
 the line on the notice board's card and on the adoption result, which counts the home it shows before it is real, undo leaving the count alone; the bag's two tabs, the Journey page and the bag showing first (PHASE=2: the count, level and phase are saved, and an older save counts its adopted animals).
 `drive_wishes.gd` checks the townsfolk's wishes: every kind in `data/species` is in `GameState.SPECIES_IDS`; what each kind counts for in a new wish (a favourite twice, a kind nobody else on the board asks for four times);
 over 400 first mornings every kind is wished for and a board names a spread of kinds; some wishes name no kind; a wish stays until met; the notice board's card lists only who is still looking. No phase 2.
+`drive_reached.gd` checks the journey's celebrations: nothing while the tenth result shows or when it is undone; as it closes, the level's celebration (a pop of confetti, the jump,
+no townsfolk or fireworks) and the banner 'Level 1!', '10 homes found', 'The farm is open'; the Farm sign at the first field; the twentieth after dark as the big one, once, with
+'Phase 1 complete!'; the keepsake on its cell beside the gate and the Journey page it opens; 'Level 3!' at thirty with no farm line; an older save owed the biggest one, once; and (PHASE=2)
+a save past 20 never celebrated: keepsake and sign at once, nothing behind the title card, the celebration when it is put away, and the save marked.
 `drive_celebrate.gd` checks the buying celebrations: the home bought at its card (the player held still, confetti, the jump, townsfolk near by, no fireworks by day,
 then the banner, which a tap or its tick puts away), fireworks after dark, a room added at its card (confetti and a jump, no banner), a piece bought in the store (stars round its tile),
 and that nothing bought without a card celebrates. No phase 2.

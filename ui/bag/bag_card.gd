@@ -50,6 +50,10 @@ func _ready() -> void:
 		tab.draw.connect(_draw_tab.bind(tab, pages[i]))
 		_panel.add_child(tab)
 		_tabs[pages[i]] = tab
+	Events.journey_requested.connect(func() -> void:
+		open()
+		show_page(&"journey")
+	)
 	visible = false
 
 
@@ -157,6 +161,8 @@ func _draw_journey(font: Font) -> void:
 	var phase: String = "Phase %d" % GameState.phase
 	if GameState.phase > GameState.PHASE_GOALS.size():
 		phase = "Phase %d complete" % GameState.PHASE_GOALS.size()
+	if GameState.farm_open():
+		phase += " · The farm is open"
 	_centred(font, phase, Vector2(mid, 356), 20, Color("8a7a6c"))
 	# A bar towards the goal, while there is one.
 	var goal: int = GameState.homes_goal(GameState.homes_found)

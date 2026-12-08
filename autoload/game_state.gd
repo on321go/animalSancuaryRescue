@@ -72,6 +72,10 @@ var homes_found: int = 0
 ## can tell a level just reached from one reached before.
 var level: int = 0
 var phase: int = 1
+## The level and the phase that have had their celebration. A save that is
+## ahead of these (one from before celebrations) is owed one.
+var celebrated_level: int = 0
+var celebrated_phase: int = 1
 var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)
@@ -688,6 +692,8 @@ func to_save() -> Dictionary:
 		"homes_found": homes_found,
 		"level": level,
 		"phase": phase,
+		"celebrated_level": celebrated_level,
+		"celebrated_phase": celebrated_phase,
 		"materials": stock,
 		"purse": purse,
 		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
@@ -799,6 +805,8 @@ func load_save(data: Dictionary) -> void:
 	homes_found = int(data.get("homes_found", animals_with_status(&"adopted").size()))
 	level = int(data.get("level", level_for(homes_found)))
 	phase = int(data.get("phase", phase_for(homes_found)))
+	celebrated_level = int(data.get("celebrated_level", 0))
+	celebrated_phase = int(data.get("celebrated_phase", 1))
 	var saved_helpers: Dictionary = data.get("helpers", {})
 	for helper: String in saved_helpers:
 		if helpers.has(StringName(helper)):
@@ -811,6 +819,8 @@ func reset() -> void:
 	homes_found = 0
 	level = 0
 	phase = 1
+	celebrated_level = 0
+	celebrated_phase = 1
 	play_seconds = 0.0
 	expeditions = 0
 	waiting_capacity = BASE_WAITING_CAPACITY
@@ -991,8 +1001,45 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 	homes_found += 1
 	level = level_for(homes_found)
 	phase = phase_for(homes_found)
+	var reached: StringName = _mark_celebrated()
 	Events.adoption_completed.emit(animal_uid, StringName(adopter_id), result.grade)
+	if reached != &"":
+		Events.journey_reached.emit(reached, level)
 	return result
+
+
+## What is owed a celebration: "phase" when a phase has been completed since
+## the last one, else "level" when a level has been reached, else "". At 20
+## homes the phase's is the only one.
+func celebration_owed() -> StringName:
+	if phase > celebrated_phase:
+		return &"phase"
+	return &"level" if level > celebrated_level else &""
+
+
+func _mark_celebrated() -> StringName:
+	var owed: StringName = celebration_owed()
+	celebrated_level = level
+	celebrated_phase = phase
+	return owed
+
+
+## A save from before celebrations that is already past a level or a phase
+## gets the biggest one it is owed, once, as the game opens.
+func celebrate_owed() -> void:
+	var owed: StringName = _mark_celebrated()
+	if owed != &"":
+		Events.journey_reached.emit(owed, level)
+
+
+## The farm opens at level 1; the keepsake stands at the sanctuary's gate
+## once phase 1 is complete.
+func farm_open() -> bool:
+	return level >= 1
+
+
+func has_keepsake() -> bool:
+	return phase > 1
 
 
 static func level_for(homes: int) -> int:

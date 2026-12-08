@@ -57,6 +57,11 @@ signal room_bought
 ## Something was bought with mushrooms at its card, so it is time to
 ## celebrate: what is "home", "room" or "furniture", and id is the piece.
 signal bought_at_card(what: StringName, id: StringName)
+## A level was reached ("level") or a phase completed ("phase"), so it is
+## time to celebrate. `level` is the level the player is now at.
+signal journey_reached(what: StringName, level: int)
+## The keepsake at the gate was tapped: show the Journey page in the bag.
+signal journey_requested
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)
 ## The player wants to choose a bed for an animal.

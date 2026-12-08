@@ -85,6 +85,11 @@ func _ready() -> void:
 	if resumed:
 		var title: TitleCard = TitleCard.new()
 		title.new_game_chosen.connect(_start_new_game)
+		# A save already past a level or a phase has its celebration now.
+		title.closed.connect(func() -> void:
+			GameState.celebrate_owed()
+			save_game()
+		)
 		hud.add_child(title)
 
 

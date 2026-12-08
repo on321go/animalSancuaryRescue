@@ -7,19 +7,31 @@ extends Control
 ## pops up from the player, who jumps. A piece of furniture: stars sparkle
 ## round its tile in the store. It all sits over the game on the HUD, so it
 ## is as bright at night as by day. There is no sound yet.
+##
+## The journey is celebrated here too. A level reached: confetti pops up from
+## the player, who jumps, pals along hop, and a banner says which level. A
+## phase completed: everything the home has, and its own banner. Both banners
+## show the badge.
 
 const COLOURS: Array[Color] = [Color("ff6f8f"), Color("ffc93f"), Color("6fc3ff"), Color("7bd67b"), Color("c79bff"), Color("fffaf0")]
 const PANEL_SIZE: Vector2 = Vector2(520, 430)
 ## How long the home's celebration plays before its banner comes up.
 const BANNER_AFTER: float = 1.9
+## A level's banner comes sooner: there is less to watch first.
+const LEVEL_BANNER_AFTER: float = 1.0
 ## Townsfolk within this far of the player join in (world pixels).
 const CHEER_REACH: float = 900.0
 ## Fireworks when the evening is at least this dark.
 const DARK_ENOUGH: float = 0.35
 const GRAVITY: float = 520.0
 
-## What was last celebrated: "home", "room" or "furniture".
+## What was last celebrated: "home", "room" or "furniture", or of the
+## journey "level" or "phase".
 var last: StringName = &""
+## The words on the banner that is up or coming: its title, then two lines.
+## The home's banner has no lines.
+var title: String = "Welcome home!"
+var lines: Array[String] = []
 ## The banner is up and waiting for a tap.
 var banner: bool = false
 ## How many townsfolk cheered, and whether there were fireworks, last time.
@@ -36,6 +48,7 @@ var _banner_time: float = 0.0
 var _hold: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _done: IconButton
+var _badge_level: int = 0
 
 
 func _ready() -> void:
@@ -51,6 +64,7 @@ func _ready() -> void:
 	_done.visible = false
 	add_child(_done)
 	Events.bought_at_card.connect(_on_bought)
+	Events.journey_reached.connect(_on_reached)
 	# A new morning or a new game: nothing is left hanging.
 	Events.morning_started.connect(func(_day: int) -> void: _clear())
 
@@ -72,7 +86,35 @@ func _on_bought(what: StringName, id: StringName) -> void:
 			_sparkle(id)
 
 
+## A level reached, or a phase completed. At a phase's end the level is one
+## line of its banner, not a celebration of its own.
+func _on_reached(what: StringName, level: int) -> void:
+	last = what
+	_time = 0.0
+	_badge_level = level
+	if what == &"phase":
+		var done: int = GameState.phase - 1
+		_big()
+		title = "Phase %d complete!" % done
+		lines = ["%d homes found · Level %d" % [GameState.PHASE_GOALS[done - 1], level], "A keepsake waits at the sanctuary's gate"]
+		return
+	_hold = true
+	_pop(_player_on_screen() + Vector2(0, -60), 46)
+	_jump(2)
+	title = "Level %d!" % level
+	lines = ["%d homes found" % (level * GameState.HOMES_PER_LEVEL), "The farm is open" if level == 1 else ""]
+	_banner_in = LEVEL_BANNER_AFTER
+
+
 func _home() -> void:
+	_big()
+	title = "Welcome home!"
+	lines = []
+
+
+## The big one: confetti falls and pops, the player and pals jump, townsfolk
+## near by cheer, fireworks after dark, and then the banner.
+func _big() -> void:
 	_hold = true
 	_rain(150)
 	_pop(_player_on_screen() + Vector2(0, -60), 40)
@@ -325,9 +367,16 @@ func _draw_banner() -> void:
 	style.set_corner_radius_all(32)
 	draw_style_box(style, Rect2(corner, PANEL_SIZE))
 	var font: Font = get_theme_default_font()
-	var title: String = "Welcome home!"
 	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 	draw_string(font, corner + Vector2((PANEL_SIZE.x - width) / 2.0, 64), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("5a4a42"))
+	if last == &"level" or last == &"phase":
+		# The journey's banner: the badge, bobbing a little, and two lines.
+		Badge.draw(self, corner + Vector2(PANEL_SIZE.x / 2.0, 172.0 + roundf(sin(_banner_time * 3.0) * 3.0)), 4, _badge_level)
+		var sizes: Array[int] = [26, 20]
+		for i: int in lines.size():
+			width = font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sizes[i]).x
+			draw_string(font, corner + Vector2((PANEL_SIZE.x - width) / 2.0, 288.0 + 30.0 * i), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sizes[i], Color("5a4a42") if i == 0 else Color("8a7a6c"))
+		return
 	PixelLook.draw(self, &"cottage_0", corner + Vector2(PANEL_SIZE.x / 2.0 - 50.0, 322.0), 0.0)
 	_draw_key(corner + Vector2(PANEL_SIZE.x / 2.0 + 140.0, 196.0 + roundf(sin(_banner_time * 3.0) * 3.0)))
 

@@ -5,6 +5,8 @@ extends Control
 ## more first, because that wipes the saved one.
 
 signal new_game_chosen
+## The card has been put away, whichever way: the game is on.
+signal closed
 
 const PANEL_SIZE: Vector2 = Vector2(760, 520)
 
@@ -75,6 +77,7 @@ func _wipe() -> void:
 
 func _close() -> void:
 	_set_player_input(true)
+	closed.emit()
 	queue_free()
 
 
