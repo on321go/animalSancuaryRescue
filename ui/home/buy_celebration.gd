@@ -135,6 +135,9 @@ func close_banner() -> void:
 	_hold = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_set_player_input(true)
+	# With the confetti long gone nothing else would draw again, and the
+	# banner's picture would stay on the screen.
+	queue_redraw()
 
 
 func _clear() -> void:

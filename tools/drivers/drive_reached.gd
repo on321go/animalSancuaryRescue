@@ -133,6 +133,12 @@ func banner_up(party: Control, within: float) -> bool:
 		t += 0.1
 	return party.get(&"banner")
 
+## True while the banner's cream panel is drawn in the middle of the screen.
+func panel_on_screen() -> bool:
+	await RenderingServer.frame_post_draw
+	var at: Color = root.get_texture().get_image().get_pixel(420, 300)
+	return at.is_equal_approx(Color("fffaf0"))
+
 func stand_at(cell: Vector2i) -> void:
 	player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", cell))
 	player.get("camera").call(&"reset_smoothing")
@@ -259,9 +265,13 @@ func _run() -> void:
 	await shot("r2_level_banner")
 	check(state.call(&"farm_open") and props("FarmSign").size() == 1 and props("Keepsake").is_empty(), "the farm is open: the Farm sign stands, and no keepsake yet")
 	check(state.get(&"celebrated_level") == 1 and state.call(&"celebration_owed") == &"", "the level is marked as celebrated")
+	# Long enough for every piece of confetti to be gone: nothing else is drawing.
+	await wait(2.0)
+	check(party.call(&"pieces") == 0 and await panel_on_screen(), "the banner is still up with the confetti gone")
 	await click(Vector2(120, 600))
 	await wait(0.3)
 	check(not party.get(&"banner") and player.get(&"input_enabled"), "a tap puts the banner away and the player can walk again")
+	check(not await panel_on_screen(), "and its picture is gone from the screen")
 	await wait(3.0)
 	check(party.call(&"pieces") == 0 and not party.get(&"banner"), "it is over in a few seconds, with nothing more to come")
 	# The Journey page says the farm is open.
