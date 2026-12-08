@@ -33,6 +33,44 @@ const BARN_PROPS: Array[Dictionary] = [
 	{"piece": &"barn_crate_small", "cell": Vector2i(1, 5), "wide": 1},
 	{"piece": &"barn_pumpkin", "cell": Vector2i(0, 4), "wide": 1},
 	{"piece": &"barn_bench", "cell": Vector2i(10, 5), "wide": 2},
+	# Joey's barn pieces (8 Dec 2026): the back wall, the west side by its door,
+	# the front, and the feed corner and hay on the east side.
+	{"piece": &"barn_churn", "cell": Vector2i(0, 0), "wide": 1},
+	{"piece": &"barn_seed_sack", "cell": Vector2i(6, 0), "wide": 1},
+	{"piece": &"barn_feed_tub", "cell": Vector2i(8, 0), "wide": 1},
+	{"piece": &"barn_hay_rack", "cell": Vector2i(9, 0), "wide": 1},
+	{"piece": &"barn_water_tub", "cell": Vector2i(10, 0), "wide": 1},
+	{"piece": &"barn_broom", "cell": Vector2i(0, 1), "wide": 1},
+	{"piece": &"barn_watering_can", "cell": Vector2i(1, 1), "wide": 1},
+	{"piece": &"barn_bucket", "cell": Vector2i(0, 3), "wide": 1},
+	{"piece": &"barn_sunflower", "cell": Vector2i(1, 3), "wide": 1},
+	{"piece": &"barn_stool", "cell": Vector2i(1, 4), "wide": 1},
+	{"piece": &"barn_workbench", "cell": Vector2i(2, 5), "wide": 2},
+	{"piece": &"barn_toolbox", "cell": Vector2i(4, 5), "wide": 1},
+	{"piece": &"barn_ladder", "cell": Vector2i(5, 5), "wide": 1},
+	{"piece": &"barn_wheelbarrow", "cell": Vector2i(6, 5), "wide": 2},
+	{"piece": &"barn_logs", "cell": Vector2i(8, 5), "wide": 1},
+	{"piece": &"barn_chest", "cell": Vector2i(9, 5), "wide": 1},
+	{"piece": &"barn_trough", "cell": Vector2i(10, 1), "wide": 1},
+	{"piece": &"barn_fence", "cell": Vector2i(10, 2), "wide": 1},
+	{"piece": &"barn_saddle", "cell": Vector2i(11, 2), "wide": 1},
+	{"piece": &"barn_boots", "cell": Vector2i(10, 3), "wide": 1},
+	{"piece": &"barn_hay", "cell": Vector2i(11, 3), "wide": 1},
+	{"piece": &"barn_hay_bales", "cell": Vector2i(10, 4), "wide": 2},
+]
+## What hangs on the barn's back wall: each piece, the column it hangs over (in
+## cells from the floor's left, a half for between two) and how far above the
+## floor its foot is, in pixels. Nothing stands on these: they are pictures.
+const BARN_WALL: Array[Dictionary] = [
+	{"piece": &"barn_wheel", "column": 0.0, "lift": 14.0},
+	{"piece": &"barn_horseshoe", "column": 1.5, "lift": 76.0},
+	{"piece": &"barn_rope", "column": 3.0, "lift": 16.0},
+	{"piece": &"barn_shovel", "column": 4.0, "lift": 14.0},
+	{"piece": &"barn_rake", "column": 5.0, "lift": 14.0},
+	{"piece": &"barn_pitchfork", "column": 6.0, "lift": 14.0},
+	{"piece": &"barn_lantern", "column": 8.15, "lift": 24.0},
+	{"piece": &"barn_hay_net", "column": 10.0, "lift": 20.0},
+	{"piece": &"barn_bridle", "column": 11.0, "lift": 22.0},
 ]
 ## Where the bell hangs on the barn's back wall, in cells from the floor's left.
 const BELL_COLUMN: int = 9
@@ -95,6 +133,12 @@ func setup(island: Island) -> void:
 		picture.position = _foot(prop.cell, BARN) + Vector2((prop.wide - 1) * Biome.CELL / 2.0, -4.0)
 		picture.draw.connect(func() -> void: PixelLook.draw(picture, prop.piece, Vector2.ZERO, 0.0))
 		island.entities.add_child(picture)
+	for hung: Dictionary in BARN_WALL:
+		var picture: Node2D = Node2D.new()
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.position = Vector2((FLOORS[BARN].position.x + hung.column + 0.5) * Biome.CELL, FLOORS[BARN].position.y * Biome.CELL - hung.lift)
+		picture.draw.connect(func() -> void: PixelLook.draw(picture, hung.piece, Vector2.ZERO, 0.0))
+		island.entities.add_child(picture)
 	bell = BarnBell.make(true, island)
 	bell.position = island.cell_to_world(FLOORS[BARN].position + Vector2i(BELL_COLUMN, -1)) + Vector2(0, Biome.CELL * 0.5)
 	island.entities.add_child(bell)
@@ -144,9 +188,10 @@ static func fronted(room: int) -> bool:
 
 
 ## Where the animals in the barn walk about: the open middle of its floor,
-## clear of what stands along its walls, in pixels.
+## clear of what stands along its walls, in pixels. Two columns in from each
+## side wall, where pieces stand two deep.
 static func barn_roam() -> Rect2:
-	return Rect2(Vector2(FLOORS[BARN].position + Vector2i(1, 1)) * Biome.CELL, Vector2(FLOORS[BARN].size - Vector2i(2, 2)) * Biome.CELL)
+	return Rect2(Vector2(FLOORS[BARN].position + Vector2i(2, 1)) * Biome.CELL, Vector2(FLOORS[BARN].size - Vector2i(4, 2)) * Biome.CELL)
 
 
 ## Whether a room, if added, would open off a room the home already has.

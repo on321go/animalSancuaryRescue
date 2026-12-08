@@ -169,7 +169,7 @@ func _run() -> void:
 		for x: int in 12:
 			if island.call(&"is_walkable", corner + Vector2i(x, y)):
 				free += 1
-	check(free == reached.size() and free >= 55 and not island.call(&"is_walkable", corner + Vector2i(1, 0)) and not island.call(&"is_walkable", corner + Vector2i(10, 5)) and island.call(&"is_walkable", corner + Vector2i(0, 2)), "what stands in the barn is in the way, and every free square is reached from its door (%d free)" % free)
+	check(free == reached.size() and free >= 35 and not island.call(&"is_walkable", corner + Vector2i(1, 0)) and not island.call(&"is_walkable", corner + Vector2i(10, 5)) and island.call(&"is_walkable", corner + Vector2i(0, 2)), "what stands in the barn is in the way, and every free square is reached from its door (%d free)" % free)
 	# Five animals in care; one of them will sit in the wagon.
 	var uids: Array[String] = []
 	for i: int in 5:

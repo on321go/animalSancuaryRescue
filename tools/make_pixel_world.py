@@ -297,7 +297,7 @@ SANCTUARY = {
     # The supply shed (7 Dec 2026): every drawn pixel kept, not doubled, under two cells wide.
     "shed": ("sanctuary/shed.png", 8.3, False, 1),
 }
-# The barn's crates and sacks (8 Dec 2026) from Joey's sheets of barn pieces, several to a
+# The barn's crates and sacks (7 Dec 2026) from Joey's sheets of barn pieces, several to a
 # picture: the same, with the box in the picture that holds the piece. Every drawn pixel
 # kept and not doubled (Joey chose this over halved and doubled): each fills about a cell,
 # with finer pixels than the pack's walls round them.
@@ -309,12 +309,64 @@ SANCTUARY.update({
     "barn_sack": (BARN_SHEET % "50 PM-1", 5.7, False, 1, (375, 542, 771, 1029)),
     "barn_sack_small": (BARN_SHEET % "50 PM-1", 5.7, False, 1, (726, 611, 1128, 1029)),
 })
+# The rest of Joey's barn pieces (8 Dec 2026), the same way: (sheet, grid, box). Paper shut
+# inside a piece (a rope's middle, a handle, rungs, spokes) is left out (HOLES).
+BARN_MORE = {
+    "barn_hay_bales": ("50 PM-1", 5.7, (0, 44, 603, 524)),
+    "barn_hay": ("50 PM-1", 5.7, (554, 149, 1024, 521)),
+    "barn_churn": ("50 PM-1", 5.7, (1081, 541, 1448, 1034)),
+    "barn_bucket": ("51 PM-2", 5.4, (24, 83, 349, 434)),
+    "barn_watering_can": ("51 PM-2", 5.4, (323, 28, 834, 427)),
+    "barn_wheelbarrow": ("51 PM-2", 5.4, (815, 17, 1448, 457)),
+    "barn_shovel": ("51 PM-2", 5.1, (87, 467, 352, 1059)),
+    "barn_rake": ("51 PM-2", 5.1, (376, 467, 724, 1043)),
+    "barn_pitchfork": ("51 PM-2", 5.1, (763, 473, 1007, 1054)),
+    "barn_broom": ("51 PM-2", 5.1, (1047, 462, 1372, 1059)),
+    "barn_rope": ("52 PM-3", 6.0, (93, 126, 554, 551)),
+    "barn_horseshoe": ("52 PM-3", 6.0, (581, 151, 973, 528)),
+    "barn_lantern": ("52 PM-3", 6.0, (1013, 46, 1337, 563)),
+    "barn_saddle": ("52 PM-3", 5.7, (0, 561, 470, 1000)),
+    "barn_bridle": ("52 PM-3", 6.0, (415, 559, 695, 999)),
+    "barn_trough": ("52 PM-3", 5.4, (640, 650, 1165, 994)),
+    "barn_stool": ("52 PM-3", 5.7, (1117, 627, 1448, 993)),
+    "barn_ladder": ("53 PM-4", 5.1, (32, 116, 448, 547)),
+    "barn_boots": ("53 PM-4", 5.1, (410, 183, 781, 526)),
+    "barn_workbench": ("53 PM-4", 5.1, (775, 89, 1448, 532)),
+    "barn_toolbox": ("53 PM-4", 5.1, (0, 616, 372, 934)),
+    "barn_seed_sack": ("53 PM-4", 5.1, (318, 575, 644, 944)),
+    "barn_fence": ("53 PM-4", 5.4, (951, 608, 1448, 948)),
+    "barn_wheel": ("53 PM-5", 4.8, (0, 116, 401, 522)),
+    "barn_sunflower": ("53 PM-5", 5.1, (351, 89, 687, 514)),
+    "barn_chest": ("53 PM-5", 4.8, (634, 178, 1033, 499)),
+    "barn_hay_rack": ("53 PM-5", 6.0, (990, 148, 1448, 503)),
+    "barn_hay_net": ("53 PM-5", 5.1, (5, 548, 348, 981)),
+    "barn_logs": ("53 PM-5", 5.1, (295, 647, 735, 978)),
+    "barn_water_tub": ("53 PM-5", 5.1, (681, 639, 1076, 980)),
+    "barn_feed_tub": ("53 PM-5", 5.1, (1043, 639, 1438, 975)),
+}
+for _name, (_sheet, _size, _box) in BARN_MORE.items():
+    SANCTUARY[_name] = (BARN_SHEET % _sheet, _size, False, 1, _box)
+HOLES = 150   # source pixels: the smallest shut-in paper left out of a barn piece
+
+
+def specks(rgb, al):
+    """Pale paper left on a barn piece's edge: a pixel at the edge, near white and grey,
+    goes, twice over."""
+    for _ in range(2):
+        clear = np.pad(al == 0, 1, constant_values=True)
+        edge = clear[:-2, 1:-1] | clear[2:, 1:-1] | clear[1:-1, :-2] | clear[1:-1, 2:]
+        pale = (rgb.min(2) > 215) & (rgb.max(2).astype(int) - rgb.min(2) < 25)
+        al = np.where(edge & pale & (al > 0), 0, al).astype(np.uint8)
+    return rgb, al
 
 
 def joeys(root, name):
     file, size, halved, times = SANCTUARY[name][:4]
     box = SANCTUARY[name][4] if len(SANCTUARY[name]) > 4 else None
-    rgb, al = cleaner.clean(os.path.join(root, file), size, box=box)[:2]
+    barn = name.startswith("barn_")
+    rgb, al = cleaner.clean(os.path.join(root, file), size, box=box, holes=HOLES if barn else 0)[:2]
+    if barn:
+        rgb, al = specks(rgb, al)
     if name == "lantern":
         # Paper shut in under the lamp's two brackets.
         al = np.where((rgb.min(2) > 238) & (al > 0), 0, al).astype(np.uint8)

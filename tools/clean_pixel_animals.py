@@ -56,8 +56,10 @@ def crop(rgb, al):
     return rgb[sl], al[sl]
 
 
-def clean(path, size, fine=False, box=None):
-    """`box` (left, top, right, bottom): read only that part of the picture."""
+def clean(path, size, fine=False, box=None, holes=0):
+    """`box` (left, top, right, bottom): read only that part of the picture.
+    `holes`: paper shut inside the drawing (a rope's middle, a handle) of at least this many
+    source pixels, flat like the paper round it, is left out too."""
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     if box:
         a = a[box[1]:box[3], box[0]:box[2]]
@@ -67,6 +69,11 @@ def clean(path, size, fine=False, box=None):
     fg = ~np.isin(lab, list(border))
     l2, c = ndimage.label(fg)
     fg = l2 == (1 + int(np.argmax(ndimage.sum(fg, l2, range(1, c + 1)))))
+    if holes:
+        for i in set(np.unique(lab[fg])) - {0}:
+            shut = lab == i
+            if shut.sum() >= holes and a[shut].std(0).max() < 6:
+                fg &= ~shut
     ys, xs = np.where(fg)
     x0, x1, y0, y1 = xs.min() - 14, xs.max() + 15, ys.min() - 14, ys.max() + 15
     box = a[y0:y1, x0:x1]; fgb = fg[y0:y1, x0:x1]
