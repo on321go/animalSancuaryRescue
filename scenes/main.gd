@@ -74,6 +74,10 @@ func _ready() -> void:
 	var stick: MoveStick = MoveStick.new()
 	hud.add_child(stick)
 	hud.move_child(stick, 0)
+	# Rain falls across the view under everything in the HUD.
+	var rain: RainStreaks = RainStreaks.new()
+	hud.add_child(rain)
+	hud.move_child(rain, 0)
 	Events.day_ended.connect(func(_day: int) -> void: save_game())
 	Events.pal_kept.connect(func(_uid: String) -> void: save_game())
 	Events.pal_along_changed.connect(func(_uid: String) -> void: save_game())
@@ -98,7 +102,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_light.color = DayClock.light()
+	# Rain dims the light outdoors; a room is as light as it ever is.
+	var island: Island = _island()
+	_light.color = DayClock.light() if island and island.indoors() else DayClock.light() * Weather.light()
 	_autosave -= delta
 	if _autosave <= 0.0:
 		save_game()
@@ -123,6 +129,7 @@ func _start_new_game() -> void:
 	SaveSystem.delete()
 	GameState.reset()
 	DayClock.reset()
+	Weather.reset()
 	show_world(ISLAND)
 	save_game()
 

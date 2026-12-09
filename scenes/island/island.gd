@@ -361,6 +361,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 	var night: NightLife = NightLife.new()
 	add_child(night)
 	night.setup(self)
+	# Rain's splashes lie on the ground, just over its trails and marks.
+	var splashes: RainSplashes = RainSplashes.new()
+	add_child(splashes)
+	move_child(splashes, _ground_marks.get_index() + 1)
 	if not player.has_node(^"HandLantern"):
 		var lantern: HandLantern = HandLantern.new()
 		lantern.name = &"HandLantern"

@@ -4,8 +4,8 @@ extends RefCounted
 ## number. The file is written beside the old one and swapped in, so a crash
 ## mid-save cannot leave half a file.
 ##
-## What goes in the file is decided by GameState.to_save() and
-## DayClock.to_save(); this class only handles the file.
+## What goes in the file is decided by GameState.to_save(), DayClock.to_save()
+## and Weather.to_save(); this class only handles the file.
 
 const PATH: String = "user://save.json"
 const TEMP_PATH: String = "user://save.tmp"
@@ -13,7 +13,7 @@ const BAD_PATH: String = "user://save.bad.json"
 ## Bump when the shape of the save changes, and teach _migrate() the old one.
 const VERSION: int = 1
 ## Numbers that stay floats even when they happen to be whole.
-const FLOAT_KEYS: Array[String] = ["play_seconds", "day_seconds", "next_need_at", "mend_until"]
+const FLOAT_KEYS: Array[String] = ["play_seconds", "day_seconds", "next_need_at", "mend_until", "seconds_left"]
 
 
 static func has_save() -> bool:
@@ -27,6 +27,7 @@ static func save(coming_home: Array = []) -> bool:
 		"version": VERSION,
 		"game": GameState.to_save(),
 		"clock": DayClock.to_save(),
+		"weather": Weather.to_save(),
 		"coming_home": coming_home,
 	}
 	var file: FileAccess = FileAccess.open(TEMP_PATH, FileAccess.WRITE)
@@ -59,6 +60,7 @@ static func load_game() -> bool:
 		return false
 	GameState.load_save(data.game)
 	DayClock.load_save(data.get("clock", {}))
+	Weather.load_save(data.get("weather", {}))
 	# Anyone befriended but not yet home when the game closed is waiting at
 	# the sanctuary, as long as there is room.
 	for stray: Dictionary in data.get("coming_home", []):

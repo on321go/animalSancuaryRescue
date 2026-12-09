@@ -129,7 +129,7 @@ func screen_of(world: Vector2) -> Vector2:
 func rows(settings: Control) -> Array[Control]:
 	var res: Array[Control] = []
 	for c: Node in (settings.get(&"_panel") as Control).get_children():
-		if c is BaseButton and not (c is IconButton) and c.name != &"TestMushrooms":
+		if c is BaseButton and not (c is IconButton) and c.name != &"TestMushrooms" and c.name != &"TestRain":
 			res.append(c)
 	return res
 
@@ -229,6 +229,8 @@ func _run() -> void:
 	from = player.position
 	await wait(0.3)
 	check(not stick.call(&"is_held") and push() == Vector2.ZERO and player.position == from, "letting go stops the player and the stick goes")
+	# The view is still catching the player up for a moment after a walk.
+	await wait(1.0)
 	there = await drawn([thumb + Vector2(-72, 0), thumb, rest, rest + Vector2(0, -72)])
 	check(not there.has(true), "and neither it nor the faint one is on the screen any more")
 	# A button is a button.

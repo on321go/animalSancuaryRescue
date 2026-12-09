@@ -46,7 +46,12 @@ func _process(delta: float) -> void:
 		return
 	var player_pos: Vector2 = _island.player.position
 	var reach: float = NEAR_CELLS * Biome.CELL
-	while _fireflies.size() < FIREFLIES:
+	# Fireflies and bats keep out of the rain; eyes in a bush still shine.
+	var wet: bool = Weather.amount > 0.5
+	if wet:
+		_fireflies.clear()
+		_bats.clear()
+	while not wet and _fireflies.size() < FIREFLIES:
 		_fireflies.append(_new_firefly(player_pos, reach))
 	for i: int in _fireflies.size():
 		var fly: Dictionary = _fireflies[i]
@@ -60,7 +65,7 @@ func _process(delta: float) -> void:
 			fly.goal = (fly.at as Vector2) + Vector2(_rng.randf_range(-80, 80), _rng.randf_range(-60, 60))
 		fly.at = (fly.at as Vector2).move_toward(fly.goal, 22.0 * delta)
 	# Bats come only once it is properly night.
-	if DayClock.is_night():
+	if DayClock.is_night() and not wet:
 		_next_bats -= delta
 		if _next_bats <= 0.0:
 			_next_bats = _rng.randf_range(BAT_WAIT_MIN, BAT_WAIT_MAX)

@@ -16,7 +16,7 @@ change with your own eyes:
     PLACES="a,264,83;b,270,89" TIMES="day,night" tools/run/look.sh tools/run/looks/shots.gd /tmp/look1
     tools/run/look.sh tools/run/looks/rooms.gd /tmp/look2
 
-`shots.gd` takes a picture at each named cell at each time; the others set up one feature (the
+`shots.gd` takes a picture at each named cell at each time; `rain.gd` takes each named cell (PLACES) dry, in rain by day and in rain at night, then the room at the sanctuary and the settings while it rains; the others set up one feature (the
 shop, the home's rooms, arranging furniture, the drawer, the townsfolk) and take pictures of it.
 
 The picture sheet is rebuilt with `python3 tools/make_pixel_world.py <art_assets dir>` and the

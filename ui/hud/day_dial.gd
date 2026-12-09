@@ -33,10 +33,22 @@ func _draw() -> void:
 	else:
 		draw_circle(at, 17.0, Color(1, 1, 1, 0.85))
 		IconButton.draw_sun(self, at, 0.36)
+	# A small cloud over the sun or moon while it rains, with three drops.
+	if Weather.amount > 0.0:
+		var cloud: Color = Color(0.93, 0.95, 1.0, Weather.amount)
+		var under: Color = Color(0.72, 0.77, 0.88, Weather.amount)
+		var corner: Vector2 = at + Vector2(-16, -4)
+		draw_rect(Rect2(corner + Vector2(10, 0), Vector2(15, 5)), cloud)
+		draw_rect(Rect2(corner + Vector2(5, 5), Vector2(30, 5)), cloud)
+		draw_rect(Rect2(corner + Vector2(0, 10), Vector2(40, 5)), cloud)
+		draw_rect(Rect2(corner + Vector2(0, 15), Vector2(40, 5)), under)
+		for drop: int in 3:
+			draw_rect(Rect2(corner + Vector2(5 + drop * 12, 24), Vector2(5, 5)), Color(0.6, 0.78, 1.0, Weather.amount))
 	# No fireflies across the screen while the player is indoors.
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
 	if DayClock.is_dusk() and not (island and island.indoors()):
-		var fade: float = clampf((DayClock.day_seconds - DayClock.DUSK_AT) / 10.0, 0.0, 1.0)
+		# They keep out of the rain.
+		var fade: float = clampf((DayClock.day_seconds - DayClock.DUSK_AT) / 10.0, 0.0, 1.0) * (1.0 - Weather.amount)
 		for i: int in FIREFLY_COUNT:
 			var seed_value: float = i * 12.9898
 			# A slow drift: each takes about half a minute to cross the screen.

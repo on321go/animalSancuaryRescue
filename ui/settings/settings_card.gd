@@ -9,6 +9,7 @@ const PANEL_SIZE: Vector2 = Vector2(760, 624)
 const ROW_SIZE: Vector2 = Vector2(660, 92)
 const TEST_SIZE: Vector2 = Vector2(150, 64)
 const TEST_MUSHROOMS: int = 30
+const TEST_RAIN_SIZE: Vector2 = Vector2(88, 64)
 const ROWS: Array[Array] = [
 	[&"", "The bush shakes", "Always on"],
 	[&"tracks", "Paw prints", "Faint tracks that hint at the way"],
@@ -63,6 +64,15 @@ func _ready() -> void:
 		gift.draw.connect(_draw_test.bind(gift))
 		gift.pressed.connect(_give_test_mushrooms)
 		_panel.add_child(gift)
+		# And rain, switched on or off at once.
+		var rain: BaseButton = BaseButton.new()
+		rain.name = "TestRain"
+		rain.focus_mode = Control.FOCUS_NONE
+		rain.size = TEST_RAIN_SIZE
+		rain.position = Vector2(108, 22)
+		rain.draw.connect(_draw_test_rain.bind(rain))
+		rain.pressed.connect(func() -> void: Weather.turn(not Weather.raining))
+		_panel.add_child(rain)
 	visible = false
 
 
@@ -93,6 +103,16 @@ func _draw_test(button: BaseButton) -> void:
 	var font: Font = get_theme_default_font()
 	button.draw_string(font, Vector2(0, 28), "Test: +%d" % TEST_MUSHROOMS, HORIZONTAL_ALIGNMENT_CENTER, TEST_SIZE.x, 18, Color("5a4a42"))
 	button.draw_string(font, Vector2(0, 50), "mushrooms: %d" % GameState.mushrooms_owned(), HORIZONTAL_ALIGNMENT_CENTER, TEST_SIZE.x, 15, Color("8a7a6c"))
+
+
+func _draw_test_rain(button: BaseButton) -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("dfe9f6") if Weather.raining else Color("f4e3c8")
+	style.set_corner_radius_all(18)
+	button.draw_style_box(style, Rect2(Vector2.ZERO, TEST_RAIN_SIZE))
+	var font: Font = get_theme_default_font()
+	button.draw_string(font, Vector2(0, 28), "Test: rain", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 16, Color("5a4a42"))
+	button.draw_string(font, Vector2(0, 50), "on" if Weather.raining else "off", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 15, Color("8a7a6c"))
 
 
 func _process(delta: float) -> void:
