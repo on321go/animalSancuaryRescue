@@ -310,6 +310,8 @@ const BRIDGE_RAIL: float = 34.0
 const PIXEL_STRAIGHT: Array[Terrain] = [Terrain.ROAD, Terrain.BRIDGE]
 const PIXEL_WET: Array[Terrain] = [Terrain.SEA, Terrain.WATER, Terrain.SHALLOWS, Terrain.FORD]
 var _pixel_ground: ShaderMaterial
+## How wet the ground was last drawn: Weather.amount, told to its shader.
+var _ground_rain: float = -1.0
 ## True once tonight's animals have come out to hide.
 var _night_out: bool = false
 var _tree_spots: Array[Vector2] = []
@@ -363,6 +365,7 @@ func _build(rng: RandomNumberGenerator) -> void:
 	night.setup(self)
 	# Rain's splashes lie on the ground, just over its trails and marks.
 	var splashes: RainSplashes = RainSplashes.new()
+	splashes.island = self
 	add_child(splashes)
 	move_child(splashes, _ground_marks.get_index() + 1)
 	if not player.has_node(^"HandLantern"):
@@ -594,6 +597,9 @@ func fast_travel(destination: StringName) -> void:
 
 func _process(delta: float) -> void:
 	_show_ground_near()
+	if _pixel_ground and _ground_rain != Weather.amount:
+		_ground_rain = Weather.amount
+		_pixel_ground.set_shader_parameter(&"rain", _ground_rain)
 	_deliver_wait -= delta
 	if _deliver_wait > 0.0:
 		return

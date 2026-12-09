@@ -98,6 +98,35 @@ func ground_light(streaks: CanvasItem, splashes: CanvasItem) -> Color:
 			n += 1
 	return Color(sum.x / n, sum.y / n, sum.z / n)
 
+## The mean colour of a patch of open water near the player, from the screen,
+## with neither streaks nor splashes drawn. Alpha 0 if no water is in view.
+func water_light(streaks: CanvasItem, splashes: CanvasItem) -> Color:
+	var wet: Array = island.get(&"PIXEL_WET")
+	var here: Vector2i = Vector2i((player.position / 64.0).floor())
+	for dy: int in range(-4, 5):
+		for dx: int in range(-8, 9):
+			var cell: Vector2i = here + Vector2i(dx, dy)
+			var open: bool = true
+			for ny: int in range(-1, 2):
+				for nx: int in range(-1, 2):
+					open = open and wet.has(island.call(&"terrain_at", cell + Vector2i(nx, ny)))
+			if not open:
+				continue
+			var at: Vector2 = root.get_final_transform() * (player.get_canvas_transform() * ((Vector2(cell) + Vector2(0.5, 0.5)) * 64.0))
+			streaks.visible = false
+			splashes.visible = false
+			await process_frame
+			var img: Image = await picture()
+			streaks.visible = true
+			splashes.visible = true
+			var sum: Vector3 = Vector3.ZERO
+			for y: int in range(-8, 9, 2):
+				for x: int in range(-8, 9, 2):
+					var c: Color = img.get_pixel(int(at.x) + x, int(at.y) + y)
+					sum += Vector3(c.r, c.g, c.b)
+			return Color(sum.x / 81.0, sum.y / 81.0, sum.z / 81.0, 1.0)
+	return Color(0, 0, 0, 0)
+
 func stand(cell: Vector2i) -> void:
 	player.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", cell))
 	player.get("camera").call(&"reset_smoothing")
@@ -170,8 +199,8 @@ func _run() -> void:
 		if c is CanvasModulate: light = c
 	check(streaks != null and splashes != null and light != null, "the streaks are in the HUD, the splashes on the island")
 	check(streaks.get_index() == 0, "the streaks are under everything else in the HUD")
-	# Open grass by the pond, away from birds and water.
-	await stand(Vector2i(120, 80))
+	# Open grass with the river in view to the right.
+	await stand(Vector2i(130, 86))
 	var dry_streaks: int = await drawn(streaks)
 	var dry_splashes: int = await drawn(splashes)
 	check(dry_streaks == 0 and dry_splashes == 0, "dry: no streaks and no splashes on the screen: %d, %d" % [dry_streaks, dry_splashes])
@@ -188,11 +217,22 @@ func _run() -> void:
 	var wet_streaks: int = await drawn(streaks)
 	var wet_splashes: int = await drawn(splashes)
 	check(wet_streaks > 150, "rain: streaks all over the screen: %d places" % wet_streaks)
-	check(wet_splashes > 8, "rain: splashes on the ground: %d places" % wet_splashes)
+	check(wet_splashes > 30, "rain: splashes on the ground: %d places" % wet_splashes)
 	var wet_light: Color = await ground_light(streaks, splashes)
 	var kept: float = wet_light.g / dry_light.g
 	check(light.color.is_equal_approx(weather.get(&"RAIN_LIGHT")), "rain by day: the world's light is the rain's light")
-	check(kept > 0.78 and kept < 0.9 and wet_light.b / dry_light.b > kept, "on the screen the ground is about 15%% darker and a little cooler: green kept %.2f, blue %.2f" % [kept, wet_light.b / dry_light.b])
+	check(kept > 0.68 and kept < 0.8, "on the screen the grass is wet: darker than the rain's light alone (0.84): green kept %.2f" % kept)
+	var ground: ShaderMaterial = island.get(&"_pixel_ground")
+	check(is_equal_approx(ground.get_shader_parameter(&"rain"), 1.0), "the ground's shader is told it is raining")
+	# Water is not made wet: it only loses the light. A water cell with water
+	# all round it, in view, read from the screen dry and in rain.
+	var wet_now: Color = await water_light(streaks, splashes)
+	rain(false)
+	await wait(0.2)
+	var dry_water: Color = await water_light(streaks, splashes)
+	rain(true)
+	await wait(0.2)
+	check(wet_now.a > 0.0 and absf(wet_now.b / dry_water.b - 0.92) < 0.03, "water keeps its colour but for the light: blue kept %.2f" % (wet_now.b / maxf(dry_water.b, 0.001)))
 	var wet_dial: Color = (await picture()).get_pixel(cloud_at.x, cloud_at.y)
 	var drop: Color = Color(0.6, 0.78, 1.0)
 	check(absf(wet_dial.r - drop.r) + absf(wet_dial.g - drop.g) + absf(wet_dial.b - drop.b) < 0.06 and absf(dry_dial.r - drop.r) + absf(dry_dial.g - drop.g) + absf(dry_dial.b - drop.b) > 0.2, "the day dial has a cloud with drops over the sun (on the screen: %s, dry %s)" % [wet_dial, dry_dial])

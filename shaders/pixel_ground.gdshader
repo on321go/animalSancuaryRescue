@@ -15,6 +15,8 @@ uniform float wet[13];
 // World units to one chunky pixel, and to one cell.
 uniform float pixel = 2.0;
 uniform float cell = 64.0;
+// How much of the rain is here, 0 to 1: land looks wet, darker and richer.
+uniform float rain = 0.0;
 
 varying vec2 world;
 
@@ -82,6 +84,10 @@ void fragment() {
 				c = vec3(0.27, 0.2, 0.15);
 			}
 		}
+	}
+	if (wet[kind] < 0.5 && rain > 0.0) {
+		float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c = mix(vec3(grey), c, 1.0 + 0.2 * rain) * (1.0 - 0.1 * rain);
 	}
 	COLOR = vec4(c, 1.0);
 }
