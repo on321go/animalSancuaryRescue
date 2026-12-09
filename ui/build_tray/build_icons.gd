@@ -9,6 +9,17 @@ const CART_PICTURES: String = "res://art/wagon/pixel/%s.png"
 ## The cart pictures, kept: one let go before the frame is drawn shows blank.
 static var _carts: Dictionary[StringName, Texture2D] = {}
 
+const FENCE: StringName = &"fence"
+const FENCE_V: StringName = &"fence_v"
+## What stands beside an upright fence, as bits of BuiltPiece.joins: a fence
+## or an upright in the cell above and below, a fence to the left and right.
+const ABOVE_H: int = 1
+const ABOVE_V: int = 2
+const BELOW_H: int = 4
+const BELOW_V: int = 8
+const LEFT_H: int = 16
+const RIGHT_H: int = 32
+
 
 ## Draw a buildable. For one that stands up, `base` is its foot on the
 ## ground; for one that lies flat, its centre. At size 1 it fills a cell.
@@ -17,6 +28,9 @@ static func draw(canvas: CanvasItem, buildable_id: StringName, base: Vector2, s:
 		&"fence":
 			# A length of rail fence, a cell wide so a row joins up.
 			_piece(canvas, &"fence_h", base, s)
+		&"fence_v":
+			# A length of fence running up and down.
+			draw_upright(canvas, base, s)
 		&"lantern":
 			# A lantern on a post.
 			_piece(canvas, &"lantern", base, s)
@@ -57,6 +71,45 @@ static func _piece(canvas: CanvasItem, piece: StringName, foot: Vector2, s: floa
 	var region: Rect2 = PixelThings.REGIONS[piece]
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	canvas.draw_texture_rect_region(PixelLook.sheet(), Rect2(foot + Vector2(-region.size.x / 2.0, -region.size.y) * s, region.size * s), region, tint)
+
+
+## An upright fence: a line of posts a cell long, drawn from the same `base`
+## as the fence. By itself it fills its cell. With a fence above or below it
+## reaches that fence's rails; beside a fence in its own row it stops at the
+## rails and a short rail joins the two, so a corner closes.
+static func draw_upright(canvas: CanvasItem, base: Vector2, s: float = 1.0, joins: int = 0) -> void:
+	var side: Rect2 = PixelThings.REGIONS[&"fence_v"]
+	var rail: Rect2 = PixelThings.REGIONS[&"fence_h"]
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var beside: bool = joins & (LEFT_H | RIGHT_H) != 0
+	# Measured from `base`, the foot of a fence's rails: the cell runs from 51 above to 13 below.
+	var top: float = -51.0
+	if joins & ABOVE_H:
+		top = -80.0
+	elif joins & ABOVE_V == 0 and beside:
+		top = -30.0
+	var bottom: float = 13.0
+	if joins & BELOW_H:
+		bottom = 52.0
+	elif joins & BELOW_V == 0 and beside:
+		bottom = 0.0
+	# The short rails first, so the posts stand in front of them.
+	for to_left: bool in [true, false]:
+		if joins & (LEFT_H if to_left else RIGHT_H):
+			canvas.draw_texture_rect_region(
+				PixelLook.sheet(), Rect2(base + Vector2(-32.0 if to_left else 3.0, -rail.size.y) * s, Vector2(29, rail.size.y) * s),
+				Rect2(rail.position + Vector2(17, 0), Vector2(29, rail.size.y))
+			)
+	# The posts: the picture's middle, which repeats every 16, laid from the cell's top so that uprights in a column line up.
+	var y: float = top
+	while y < bottom:
+		var into: float = fposmod(y + 51.0, 16.0)
+		var part: float = minf(16.0 - into, bottom - y)
+		canvas.draw_texture_rect_region(
+			PixelLook.sheet(), Rect2(base + Vector2(-5, y) * s, Vector2(9, part) * s),
+			Rect2(side.position + Vector2(0, 8.0 + into), Vector2(9, part))
+		)
+		y += part
 
 
 ## A run of rail fence from `from_x` to `to_x`, its rails level with `y`: as
@@ -109,6 +162,8 @@ static func lift(buildable_id: StringName) -> float:
 	match buildable_id:
 		&"fence":
 			return 12.0
+		&"fence_v":
+			return 19.0
 		&"lantern":
 			return 40.0
 	return 0.0

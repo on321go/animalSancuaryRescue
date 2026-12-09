@@ -5,15 +5,37 @@ extends RefCounted
 
 const NAMES: Dictionary[StringName, String] = {
 	&"berry": "Berries", &"wood": "Wood", &"stone": "Stone", &"feather": "Feathers", &"mushroom": "Mushrooms",
-	&"egg": "Eggs",
+	&"egg": "Eggs", &"carrot": "Carrots",
 }
-## The order things are shown in.
+## The order things are shown in. (Carrots are not here: they have a pocket
+## of their own in the bag and take no slot.)
 const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather", &"egg"]
 ## The things that are built with, and kept in the supply shed.
 const MATERIALS: Array[StringName] = [&"wood", &"stone", &"feather"]
 ## Everything the supply shed keeps. (Mushrooms are money: they go in the
 ## purse; see GameState.purse.)
 const STORED: Array[StringName] = [&"wood", &"stone", &"feather"]
+## The carrot, a letter a pixel: k outline, o orange, d its shade, g leaf.
+const CARROT: Array[String] = [
+	"...g.g.g...",
+	"...ggggg...",
+	"....ggg....",
+	"..kkkgkkk..",
+	".koooooook.",
+	".kooooodok.",
+	".koooooook.",
+	"..koodook..",
+	"..koooook..",
+	"..koooook..",
+	"...koodk...",
+	"...koook...",
+	"....kok....",
+	"....kok....",
+	".....k.....",
+]
+const CARROT_INK: Dictionary[String, Color] = {
+	"k": Color("7a3b16"), "o": Color("f28c38"), "d": Color("d96f24"), "g": Color("4fa35a"),
+}
 
 
 static func label(item: StringName) -> String:
@@ -42,6 +64,14 @@ static func draw(canvas: CanvasItem, item: StringName, c: Vector2, s: float = 1.
 			canvas.draw_circle(c + Vector2(-9, -1) * s, 4.0 * s, grey.lightened(0.25))
 		&"egg":
 			Coop.draw_egg(canvas, c, 3.0 * maxf(1.0, roundf(s)))
+		&"carrot":
+			# A carrot in big pixels, like the egg.
+			var dot: float = 3.0 * maxf(1.0, roundf(s))
+			var corner: Vector2 = (c - Vector2(CARROT[0].length(), CARROT.size()) * dot / 2.0).round()
+			for y: int in CARROT.size():
+				for x: int in CARROT[y].length():
+					if CARROT[y][x] != ".":
+						canvas.draw_rect(Rect2(corner + Vector2(x, y) * dot, Vector2(dot, dot)), CARROT_INK[CARROT[y][x]])
 		&"mushroom":
 			# The red mushroom's pixel picture, at a whole number of times its size.
 			var region: Rect2 = PixelThings.REGIONS[&"mushroom_red"]

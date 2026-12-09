@@ -25,8 +25,8 @@ const BAG_STACK: int = 10
 ## Everything that can be built, in the order the tray shows it. Their data
 ## lives in data/buildables/<id>.tres. The shop sells the plan for each.
 const BUILDABLE_IDS: Array[StringName] = [
-	&"fence", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big", &"duck_pond",
-	&"cart_small", &"cart_big", &"garden_bed", &"coop",
+	&"fence", &"fence_v", &"path", &"lantern", &"bed", &"comfy_bed", &"pen_small", &"pen_big",
+	&"duck_pond", &"cart_small", &"cart_big", &"garden_bed", &"coop",
 ]
 ## The carts that hitch to the wagon, in the order they are built: the small
 ## cart, then its upgrade to the big one. They are not placed anywhere.
@@ -1156,6 +1156,8 @@ func harvest_bed(cell: Vector2i) -> bool:
 		return false
 	if carrots >= 0:
 		carrots += BED_CARROTS
+		# The bag bounces: the carrots show in its pocket.
+		Events.bag_changed.emit(true)
 	placed[placed_at(cell)].planted = day
 	return true
 

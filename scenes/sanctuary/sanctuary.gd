@@ -697,6 +697,7 @@ func _add_piece(buildable_id: StringName, cell: Vector2i) -> void:
 		piece.position = (Vector2(cell) + Vector2(0.5, 0.5)) * Biome.CELL
 		add_child(piece)
 		move_child(piece, _pen_nodes.size())
+	_join_fences(cell)
 
 
 func _remove_piece(cell: Vector2i) -> void:
@@ -705,6 +706,31 @@ func _remove_piece(cell: Vector2i) -> void:
 	if piece.data.blocks:
 		_biome.grid.set_point_solid(origin + cell, false)
 	piece.queue_free()
+	_join_fences(cell)
+
+
+## Tell the upright fences on a cell and round it what stands beside them, so
+## each is drawn to meet its neighbours.
+func _join_fences(around: Vector2i) -> void:
+	for cell: Vector2i in [around, around + Vector2i.UP, around + Vector2i.DOWN, around + Vector2i.LEFT, around + Vector2i.RIGHT]:
+		if piece_id(cell) != BuildIcons.FENCE_V:
+			continue
+		var joins: int = 0
+		var above: StringName = piece_id(cell + Vector2i.UP)
+		var below: StringName = piece_id(cell + Vector2i.DOWN)
+		if above == BuildIcons.FENCE:
+			joins |= BuildIcons.ABOVE_H
+		elif above == BuildIcons.FENCE_V:
+			joins |= BuildIcons.ABOVE_V
+		if below == BuildIcons.FENCE:
+			joins |= BuildIcons.BELOW_H
+		elif below == BuildIcons.FENCE_V:
+			joins |= BuildIcons.BELOW_V
+		if piece_id(cell + Vector2i.LEFT) == BuildIcons.FENCE:
+			joins |= BuildIcons.LEFT_H
+		if piece_id(cell + Vector2i.RIGHT) == BuildIcons.FENCE:
+			joins |= BuildIcons.RIGHT_H
+		_pieces[cell].joins = joins
 
 
 ## Whether every spot that matters can still be walked to with a cell blocked.

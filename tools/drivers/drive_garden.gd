@@ -7,6 +7,8 @@ extends SceneTree
 ## tap then adds 5 to the stock and the bed is planted again. The stock holds
 ## 60 at most (a full one leaves the bed ready) and never falls below 3. A
 ## bed moved keeps its crop. An older save whose farm is open gets 30.
+## Once counted, the stock shows in the bag in a pocket under the slots that
+## takes no slot ("35 of 60", amber at 3), and a harvest bounces the bag.
 ## PHASE=2: the stock, the beds and what grows in them are saved.
 var out: String = OS.get_environment("SHOTS")
 var phase: String = OS.get_environment("PHASE")
@@ -19,6 +21,14 @@ var sanc: Node2D
 var player: Node2D
 var card: Control
 var wagon: Node2D
+var bag: Control
+var bumps: int = 0
+## The carrot pocket in the bag's card: its picture's part and its count's.
+const POCKET_CARROT: Rect2 = Rect2(75, 440, 52, 52)
+const POCKET_COUNT: Rect2 = Rect2(380, 440, 150, 52)
+const INK: Color = Color("5a4a42")
+const AMBER: Color = Color("e0902a")
+const CARROT: Color = Color("f28c38")
 
 func _initialize() -> void:
 	_run()
@@ -107,6 +117,23 @@ func treat_button() -> Control:
 			return b
 	return null
 
+## The bag's card opened on its bag page; the picture of the screen with it.
+func open_bag() -> Image:
+	bag.call(&"open")
+	await wait(0.3)
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+## Whether a colour shows anywhere in a part of the bag's card.
+func in_card(seen: Image, part: Rect2, colour: Color) -> bool:
+	var corner: Vector2i = Vector2i(((bag.get(&"_panel") as Control).global_position + part.position).round())
+	for y: int in int(part.size.y):
+		for x: int in int(part.size.x):
+			var c: Color = seen.get_pixelv(corner + Vector2i(x, y))
+			if absf(c.r - colour.r) + absf(c.g - colour.g) + absf(c.b - colour.b) < 0.06:
+				return true
+	return false
+
 func next_morning() -> void:
 	state.set(&"day", int(state.get(&"day")) + 1)
 	events.emit_signal(&"day_ended", state.get(&"day"))
@@ -125,10 +152,16 @@ func _run() -> void:
 	var grid: AStarGrid2D = island.get(&"grid")
 	var origin: Vector2i = sanc.get(&"origin")
 	var BED: StringName = state.get(&"GARDEN_BED")
+	bag = find_script(main, "BagCard")
+	events.connect(&"bag_changed", func(added: bool) -> void:
+		if added:
+			bumps += 1
+	)
 	if phase == "2":
 		var title: Control = hud_card("TitleCard")
 		check(title != null, "a saved game opens behind the title card")
 		check(state.get(&"carrots") == 3, "the stock is as it was saved (%d)" % state.get(&"carrots"))
+		check(bag.call(&"pocket_line") == "3 of 60", "and the bag's pocket says so")
 		check(state.call(&"garden_beds") == 5 and beds().size() == 5, "five beds stand again (%d)" % beds().size())
 		var states: Dictionary = {}
 		for bed: Node2D in beds():
@@ -164,6 +197,12 @@ func _run() -> void:
 	check(treat_button().get(&"count") == -1, "the carrot button shows no count")
 	player.position = home
 	await wait(0.2)
+	var seen: Image = await open_bag()
+	var panel: Control = bag.get(&"_panel")
+	var plain: float = panel.size.y
+	check(plain == 470.0 and not in_card(seen, Rect2(40, 425, 520, 40), Color("e2c98f")), "the bag has no carrot pocket while carrots are endless")
+	await shot("g0_bag_endless")
+	bag.call(&"close")
 	# The farm opens with the tenth home.
 	var uid: String = state.call(&"add_rescued", state.call(&"species_by_id", "bunny"))
 	rec(uid).needs_today = []
@@ -176,6 +215,17 @@ func _run() -> void:
 	check(state.call(&"farm_open") and state.get(&"carrots") == 30, "as the farm opens the stock is 30 (%d)" % state.get(&"carrots"))
 	await wait(0.5)
 	check(party.get(&"last") == &"" and player.get(&"input_enabled"), "(no celebration in the way of this driver)")
+	seen = await open_bag()
+	check(panel.size.y == plain + 78.0 and panel.get_global_rect().end.y <= 720.0, "with the farm open the bag's card is taller, and still on the screen")
+	check(bag.call(&"pocket_line") == "30 of 60", "its pocket says 30 of 60")
+	check(in_card(seen, POCKET_CARROT, CARROT) and in_card(seen, POCKET_CARROT, Color("4fa35a")), "on the screen: a carrot in the pocket, orange with its leaves")
+	check(in_card(seen, POCKET_COUNT, INK) and not in_card(seen, POCKET_COUNT, AMBER), "and its count in dark ink")
+	check(state.call(&"slots_used") == 0 and state.call(&"can_carry", &"wood"), "the carrots take no slot")
+	await shot("g0_bag_pocket")
+	bag.call(&"show_page", &"journey")
+	await wait(0.2)
+	check(panel.size.y == plain, "the Journey page keeps its size")
+	bag.call(&"close")
 	state.set(&"tokens", 4)
 	check(state.call(&"plan_on_sale", BED) and not state.call(&"buy_plan", BED), "the plan is on sale, and 4 tokens do not buy it")
 	state.set(&"tokens", 9)
@@ -232,17 +282,30 @@ func _run() -> void:
 	check(bed_state(spots[0]) == &"ready" and bed_state(spots[1]) == &"ready" and bed_state(spots[2]) == &"empty", "the next morning both are ready; an unplanted one is still empty")
 	await wait(0.5)
 	await shot("g4_ready")
+	bumps = 0
 	await tap_bed(spots[0])
+	check(bumps == 1 and bag.call(&"pocket_line") == "35 of 60", "the bag bounces once, and its pocket says 35 of 60")
 	check(state.get(&"carrots") == 35 and bed_state(spots[0]) == &"planted", "a tap harvests 5 into the stock and the bed is planted again (%d)" % state.get(&"carrots"))
 	check(bed_at(spots[0]).get(&"_pop_text") == "+5", "with +5 floating up")
 	# Full.
 	state.set(&"carrots", 58)
 	await tap_bed(spots[1])
 	check(state.get(&"carrots") == 58 and bed_state(spots[1]) == &"ready" and bed_at(spots[1]).get(&"_pop_text") == "Full", "a stock that cannot hold 5 more leaves the bed ready")
+	check(bumps == 1, "and the bag does not bounce")
 	await shot("g5_full")
 	state.set(&"carrots", 55)
 	await tap_bed(spots[1])
 	check(state.get(&"carrots") == 60 and bed_state(spots[1]) == &"planted", "55 and 5 is 60, the most it holds")
+	# The bag's button itself, at a harvest.
+	state.set(&"carrots", 40)
+	await next_morning()
+	var satchel: Control = find_script(main, "BagButton")
+	await wait(0.6)
+	check(satchel.is_visible_in_tree() and satchel.get(&"_bump") == 0.0, "the bag's button is on the screen at the sanctuary, at rest")
+	check(state.call(&"harvest_bed", spots[0]) and satchel.get(&"_bump") == 1.0, "a harvest starts its bounce")
+	await wait(0.1)
+	await shot("g5_bounce")
+	check(state.call(&"harvest_bed", spots[1]) and state.get(&"carrots") == 50, "(both beds planted again)")
 	# Taking a bed away.
 	sanc.call(&"remove_built", spots[5])
 	check(state.call(&"garden_beds") == 5 and shed(&"wood") == 10 and bed_at(spots[5]) == null and not grid.is_point_solid(origin + spots[5]), "a bed taken away gives its wood back and frees its cell")
@@ -257,6 +320,11 @@ func _run() -> void:
 	await wait(0.4)
 	check(state.get(&"carrots") == 3 and button.get(&"count") == 3 and button.get(&"low"), "a carrot put down leaves 3, shown in amber")
 	await shot("g6_floor")
+	seen = await open_bag()
+	check(bag.call(&"pocket_line") == "3 of 60" and in_card(seen, POCKET_COUNT, AMBER) and not in_card(seen, POCKET_COUNT, INK), "in the bag the pocket says 3 of 60, in amber")
+	await shot("g6_bag_floor")
+	bag.call(&"close")
+	await wait(0.2)
 	await wait(10.5)
 	check(player.call(&"can_use", 1), "the carrot can still be used at 3")
 	await click(center(button))

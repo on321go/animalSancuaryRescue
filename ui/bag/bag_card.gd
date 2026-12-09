@@ -10,6 +10,9 @@ const SLOT: float = 150.0
 const COLUMNS: int = 3
 
 const TAB: float = 72.0
+## The carrot pocket under the slots, once carrots are counted: how much
+## taller it makes the card.
+const POCKET: float = 78.0
 
 var _panel: Control
 ## Which page shows: &"bag" or &"journey". The bag shows first at each opening.
@@ -74,10 +77,16 @@ func show_page(page: StringName) -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
-		_panel.position = ((size - PANEL_SIZE) / 2.0).round()
+		_panel.size = _extent()
+		_panel.position = ((size - _panel.size) / 2.0).round()
 		_panel.queue_redraw()
 		for tab: BaseButton in _tabs.values():
 			tab.queue_redraw()
+
+
+## The card's size: taller on the bag's page while the carrot pocket shows.
+func _extent() -> Vector2:
+	return PANEL_SIZE + Vector2(0, POCKET if _page == &"bag" and GameState.carrots >= 0 else 0.0)
 
 
 func _set_player_input(enabled: bool) -> void:
@@ -90,7 +99,7 @@ func _draw_panel() -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color("fffaf0")
 	style.set_corner_radius_all(32)
-	_panel.draw_style_box(style, Rect2(Vector2.ZERO, PANEL_SIZE))
+	_panel.draw_style_box(style, Rect2(Vector2.ZERO, _extent()))
 	var font: Font = get_theme_default_font()
 	var title: String = "Journey" if _page == &"journey" else "Bag"
 	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
@@ -124,6 +133,31 @@ func _draw_panel() -> void:
 		var badge: Vector2 = cell.end - Vector2(30, 30)
 		_panel.draw_circle(badge, 21.0, Color("e8674f") if full else Color("5a4a42"))
 		_panel.draw_string(font, badge + Vector2(-text_width / 2.0, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+	if GameState.carrots >= 0:
+		_draw_pocket(font, Rect2(left, 104.0 + 2.0 * (SLOT + 14.0), COLUMNS * SLOT + (COLUMNS - 1) * 14.0, POCKET - 14.0))
+
+
+## The carrot pocket: the stock out of what it holds. It takes no slot. Amber
+## when the stock is down to its floor, like the carrot button.
+func _draw_pocket(font: Font, pocket: Rect2) -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("f6eedb")
+	box.border_color = Color("e2c98f")
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(22)
+	_panel.draw_style_box(box, pocket)
+	var mid: float = pocket.get_center().y
+	ItemIcons.draw(_panel, &"carrot", Vector2(pocket.position.x + 40.0, mid))
+	_panel.draw_string(font, Vector2(pocket.position.x + 72.0, mid + 8.0), ItemIcons.label(&"carrot"), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("8a7a6c"))
+	var text: String = pocket_line()
+	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var low: bool = GameState.carrots <= GameState.CARROTS_FLOOR
+	_panel.draw_string(font, Vector2(pocket.end.x - 24.0 - width, mid + 11.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("e0902a") if low else Color("5a4a42"))
+
+
+## What the pocket says: '35 of 60'.
+func pocket_line() -> String:
+	return "%d of %d" % [GameState.carrots, GameState.CARROTS_MAX]
 
 
 ## A tab: a satchel for the bag, the badge for the Journey page. The one
