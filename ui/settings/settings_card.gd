@@ -1,10 +1,11 @@
 class_name SettingsCard
 extends Control
-## Settings, opened from the gear button. For now: how much help the player
-## gets finding animals. The bush always shakes; paw prints and rings are
-## two extra helpers that can be switched on for an easier game.
+## Settings, opened from the gear button: how much help the player gets
+## finding animals (the bush always shakes; paw prints and rings are two extra
+## helpers that can be switched on for an easier game), and, under Controls,
+## the joystick in place of tap to move.
 
-const PANEL_SIZE: Vector2 = Vector2(760, 470)
+const PANEL_SIZE: Vector2 = Vector2(760, 624)
 const ROW_SIZE: Vector2 = Vector2(660, 92)
 const TEST_SIZE: Vector2 = Vector2(150, 64)
 const TEST_MUSHROOMS: int = 30
@@ -12,7 +13,10 @@ const ROWS: Array[Array] = [
 	[&"", "The bush shakes", "Always on"],
 	[&"tracks", "Paw prints", "Faint tracks that hint at the way"],
 	[&"rings", "Rings", "White rings round a shaking bush"],
+	[&"joystick", "Joystick", "A stick under your left thumb. Off: tap to move"],
 ]
+## The joystick's row stands lower, under a heading of its own.
+const CONTROLS_GAP: float = 58.0
 
 var _panel: Control
 var _time: float = 0.0
@@ -40,6 +44,8 @@ func _ready() -> void:
 		var row: BaseButton = BaseButton.new()
 		row.focus_mode = Control.FOCUS_NONE
 		row.position = Vector2((PANEL_SIZE.x - ROW_SIZE.x) / 2.0, 110.0 + i * (ROW_SIZE.y + 14.0))
+		if ROWS[i][0] == &"joystick":
+			row.position.y += CONTROLS_GAP
 		row.size = ROW_SIZE
 		row.disabled = ROWS[i][0] == &""
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE if row.disabled else Control.MOUSE_FILTER_STOP
@@ -114,6 +120,7 @@ func _draw_panel() -> void:
 	var title: String = "Help finding animals"
 	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	_panel.draw_string(font, Vector2((PANEL_SIZE.x - width) / 2.0, 68), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("5a4a42"))
+	_panel.draw_string(font, Vector2(0, 110.0 + 3 * (ROW_SIZE.y + 14.0) + 38.0), "Controls", HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, 34, Color("5a4a42"))
 
 
 func _draw_row(row: BaseButton, index: int) -> void:
@@ -127,7 +134,11 @@ func _draw_row(row: BaseButton, index: int) -> void:
 	# A picture of the helper: a bush, with whatever this row adds.
 	var at: Vector2 = Vector2(58, 70)
 	var shake: float = sin(_time * 30.0) * 2.5 if fmod(_time, 2.0) < 0.6 else 0.0
-	if index == 1:
+	if helper == &"joystick":
+		# A small stick, pushed a little to one side.
+		row.draw_arc(Vector2(58, 46), 30.0, 0.0, TAU, 32, Color("8a7a6c"), 5.0, true)
+		row.draw_circle(Vector2(66, 40), 15.0, Color("8a7a6c"))
+	elif index == 1:
 		for i: int in 3:
 			PawTrail.draw_print(row, SpeciesData.Footprint.PAW, Vector2(28.0 + i * 22.0, 58.0 - i * 11.0 + (i % 2) * 12.0), -0.45, 1.0, Color(0.36, 0.3, 0.2, 0.75), 1.25)
 		row.draw_set_transform(Vector2.ZERO)

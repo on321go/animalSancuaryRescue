@@ -2,7 +2,7 @@ extends SceneTree
 ## The game is pixel art, with no other look to choose: the ground has its
 ## shader, the trees, bushes and rocks, the player and the six species are
 ## drawn from pictures, in the world and on cards, and the settings hold only
-## the three helper rows. PHASE=2 checks it is the same after a relaunch, and
+## the three helper rows and the joystick row. PHASE=2 checks it is the same after a relaunch, and
 ## that an older save that named a look still loads.
 var out: String = OS.get_environment("SHOTS")
 var phase: String = OS.get_environment("PHASE")
@@ -166,7 +166,7 @@ func _run() -> void:
 	var inside: bool = true
 	for b: Control in rows:
 		inside = inside and (settings.get(&"_panel") as Control).get_global_rect().encloses(b.get_global_rect())
-	check(rows.size() == 3 and others == 0 and inside and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has its three helper rows and nothing else, and fits the screen")
+	check(rows.size() == 4 and others == 0 and inside and screen.encloses((settings.get(&"_panel") as Control).get_global_rect()), "the settings card has its three helper rows and the joystick row and nothing else, and fits the screen")
 	await shot("p2_settings")
 	# The testing button (debug builds only) gives thirty mushrooms a tap.
 	var had: int = state.call(&"mushrooms_owned")

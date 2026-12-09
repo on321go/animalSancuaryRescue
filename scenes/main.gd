@@ -70,6 +70,10 @@ func _ready() -> void:
 	bag.pressed.connect(bag_card.open)
 	hud.add_child(bag)
 	hud.move_child(bag, 3)
+	# The joystick, under every button and card. It shows only when chosen.
+	var stick: MoveStick = MoveStick.new()
+	hud.add_child(stick)
+	hud.move_child(stick, 0)
 	Events.day_ended.connect(func(_day: int) -> void: save_game())
 	Events.pal_kept.connect(func(_uid: String) -> void: save_game())
 	Events.pal_along_changed.connect(func(_uid: String) -> void: save_game())

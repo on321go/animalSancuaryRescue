@@ -1,7 +1,9 @@
 class_name Player
 extends Node2D
 ## Tap (or click) to walk along a grid path. A controller stick or the
-## arrow keys move directly. Logic only; the look lives in the Visual child.
+## arrow keys move directly, and so does the joystick on the screen
+## (MoveStick) for players who chose it in the settings. Logic only; the look
+## lives in the Visual child.
 
 ## Holding a finger down this long switches from tap-to-walk to steering.
 const HOLD_TO_STEER_DELAY: float = 0.22
@@ -84,6 +86,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pointer_down = false
 			_steering = false
 			return
+		if MoveStick.on():
+			use_at(click.position)
+			return
 		var world_pos: Vector2 = _screen_to_world(click.position)
 		var hit: Interactable = _biome.interactable_at(world_pos) if _biome else null
 		if hit:
@@ -97,6 +102,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion and _pointer_down:
 		_pointer_screen = motion.position
+
+
+## With the joystick a tap walks over to what is under it and uses it, as
+## ever, but a tap on bare ground does nothing and a held finger never steers.
+func use_at(screen_pos: Vector2) -> void:
+	var hit: Interactable = _biome.interactable_at(_screen_to_world(screen_pos)) if _biome else null
+	if hit:
+		approach(hit)
 
 
 func _screen_to_world(screen_pos: Vector2) -> Vector2:
@@ -277,6 +290,8 @@ func _process(delta: float) -> void:
 	for action: int in _cooldowns:
 		_cooldowns[action] = maxf(0.0, _cooldowns[action] - delta)
 	var stick: Vector2 = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	if stick == Vector2.ZERO:
+		stick = MoveStick.push
 	if not input_enabled:
 		stick = Vector2.ZERO
 	var before: Vector2 = position
