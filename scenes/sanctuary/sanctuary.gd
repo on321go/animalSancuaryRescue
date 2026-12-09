@@ -279,7 +279,7 @@ func is_free_bed(cell: Vector2i) -> bool:
 	return _is_bed(cell) and GameState.sleeper_at(cell) == ""
 
 
-## Needs for a care day in a bed on a cell (see CareSystem.target_for).
+## Needs for a care round in a bed on a cell (see CareSystem.target_for).
 func _bed_target(cell: Vector2i) -> int:
 	return CareSystem.target_for(true, in_pen(cell), _pieces[cell].data.id == &"comfy_bed")
 
@@ -297,7 +297,7 @@ func _best_free_bed() -> Vector2i:
 	return best
 
 
-## Write into a record how many needs make its care day, from where it sleeps.
+## Write into a record how many needs make its care round, from where it sleeps.
 func _set_rest(record: Dictionary) -> void:
 	var bed: Vector2i = GameState.bed_of(record)
 	record.care_target = _bed_target(bed) if _is_bed(bed) else CareSystem.target_for(false, false, false)

@@ -13,7 +13,7 @@ const BAD_PATH: String = "user://save.bad.json"
 ## Bump when the shape of the save changes, and teach _migrate() the old one.
 const VERSION: int = 1
 ## Numbers that stay floats even when they happen to be whole.
-const FLOAT_KEYS: Array[String] = ["play_seconds", "day_seconds", "next_need_at"]
+const FLOAT_KEYS: Array[String] = ["play_seconds", "day_seconds", "next_need_at", "mend_until"]
 
 
 static func has_save() -> bool:

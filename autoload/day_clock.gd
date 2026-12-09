@@ -23,14 +23,6 @@ const DUSK_DARKNESS: float = 0.4
 
 ## Seconds of play since this morning.
 var day_seconds: float = 0.0
-## One entry per animal that was healing last night: { uid, advanced, ready }.
-var last_night: Array[Dictionary] = []
-
-var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-
-
-func _ready() -> void:
-	_rng.randomize()
 
 
 func _process(delta: float) -> void:
@@ -42,13 +34,11 @@ func to_save() -> Dictionary:
 
 
 func load_save(data: Dictionary) -> void:
-	last_night = []
 	day_seconds = float(data.get("day_seconds", 0.0))
 
 
 ## The first morning of a new game.
 func reset() -> void:
-	last_night = []
 	day_seconds = 0.0
 
 
@@ -86,14 +76,9 @@ func light() -> Color:
 	return DAYLIGHT
 
 
+## A night does nothing to an animal's healing: that goes by time played
+## (CareSystem.advance, from GameState).
 func sleep() -> void:
-	last_night = []
-	for record: Dictionary in GameState.animals.values():
-		if record.status == "healing":
-			var species: SpeciesData = GameState.species_by_id(record.species_id)
-			last_night.append(
-				CareSystem.end_day(record, species.care_days, GameState.play_seconds, _rng)
-			)
 	GameState.day += 1
 	GameState.refresh_requests()
 	GameState.deliver_post()

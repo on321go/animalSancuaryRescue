@@ -2,7 +2,7 @@ class_name SleepCard
 extends Control
 ## Bedtime. First asks "go to sleep?" (moon = yes, arrow = not yet) and shows
 ## who still needs something. After sleeping it becomes the Daily Care
-## Journal: one row per healing animal with its care days as dots, then a
+## Journal: one row per animal in care with its stages as dots, then a
 ## sun button to start the morning.
 
 enum Mode { ASK, JOURNAL }
@@ -116,22 +116,17 @@ func _set_player_input(enabled: bool) -> void:
 		player.input_enabled = enabled
 
 
-## One row per animal in care: its picture, then what it still needs (when
-## asking) or its care-day dots (in the journal).
+## One row per animal in care: its picture, then its stages and what it wants
+## now or that it is mending (see CareRow). The same in both modes.
 func _fill_rows() -> void:
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
-	var advanced: Dictionary = {}
-	for result: Dictionary in DayClock.last_night:
-		advanced[result.uid] = result.advanced
 	for record: Dictionary in GameState.animals.values():
 		if record.status != "healing" and record.status != "ready":
 			continue
 		var row: CareRow = CareRow.new()
 		row.record = record
-		row.show_needs = _mode == Mode.ASK
-		row.just_advanced = _mode == Mode.JOURNAL and advanced.get(record.uid, false)
 		_rows.add_child(row)
 	# Size the list for how many there are: up, then across, then scrolling.
 	var count: int = _rows.get_child_count()

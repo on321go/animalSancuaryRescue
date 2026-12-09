@@ -3,8 +3,8 @@ extends Interactable
 ## A rescued animal living at the sanctuary. It asks for one thing at a time
 ## with a picture bubble, and tapping it walks the player over to help. The
 ## waits between needs grow as it settles in (see CareSystem). Three needs
-## met in a day, shown as dots, make it a care day; colour comes back as
-## care days add up.
+## met, shown as dots, finish a stage's care round; then it mends, shown as
+## a ring that fills. Colour comes back as stages add up.
 
 const CARE_SECONDS: float = 1.6
 
@@ -62,6 +62,7 @@ func _ready() -> void:
 	add_child(_bubbles)
 	Events.brush_finished.connect(_on_brush_finished)
 	Events.adoption_completed.connect(_on_adoption_completed)
+	Events.healing_advanced.connect(_on_healing_advanced)
 	# A piece put down where it stands in the barn: it moves off at once.
 	Events.furniture_moved.connect(func(_id: StringName) -> void:
 		if _inside and not HomeRoom.barn_free().has(Vector2i(((position - HomeRoom.barn_roam().position) / Biome.CELL).floor())):
@@ -292,6 +293,17 @@ func _on_brush_finished(animal_uid: String, completed: bool) -> void:
 		refresh()
 
 
+## A stage ended while it was here to be seen: its colour steps up.
+func _on_healing_advanced(animal_uid: String, _progress: float) -> void:
+	if animal_uid != record.uid:
+		return
+	_emote(Emote.Kind.BIG_HEART)
+	if not _busy and not _riding:
+		refresh()
+	else:
+		visual.call(&"set_healing", progress())
+
+
 func _finish_care(need: String, by: Player) -> void:
 	_busy = false
 	CareSystem.clear_need(record, need, GameState.play_seconds)
@@ -341,6 +353,17 @@ func _process(delta: float) -> void:
 		_roam_tween.tween_callback(func() -> void: visual.call(&"play", _resting_animation()))
 
 
+## The mending mark: a pale disc that fills clockwise from the top as the
+## wait runs, in big pixels' colours. Shared with the card and the bedtime row.
+static func draw_mending(canvas: CanvasItem, center: Vector2, radius: float, part: float) -> void:
+	canvas.draw_circle(center, radius + 1.5, Color(1, 1, 1, 0.9))
+	canvas.draw_circle(center, radius, Color("d9d2c4"))
+	if part > 0.01:
+		# A thick arc at half the radius is a filled slice.
+		canvas.draw_arc(center, radius / 2.0, -PI / 2.0, -PI / 2.0 + TAU * part, 32, Color("ffc93f"), radius)
+	canvas.draw_arc(center, radius, 0.0, TAU, 24, Color("c9a03a"), 1.5, true)
+
+
 func _emote(kind: Emote.Kind) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
@@ -359,7 +382,10 @@ func _draw_bubbles() -> void:
 			var spark: Vector2 = Vector2(0, bob - 6.0) + Vector2.RIGHT.rotated(angle) * 24.0
 			_bubbles.draw_circle(spark, 2.5 + sin(_time * 6.0 + i) * 1.2, Color("ffe27a"))
 		return
-	# Today's care: one dot per need met, up to the daily target.
+	if CareSystem.is_mending(record):
+		draw_mending(_bubbles, Vector2(0, 32.0), 11.0, CareSystem.mend_progress(record, GameState.play_seconds))
+		return
+	# This round's care: one dot per need met, up to the target.
 	var target: int = CareSystem.daily_target(record)
 	var done: bool = CareSystem.is_cared_for(record)
 	for i: int in target:

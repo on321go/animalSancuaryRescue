@@ -362,13 +362,16 @@ func _draw_panel() -> void:
 		else:
 			Emote.draw_heart(_panel, mood, 26.0, Color("efe6d4"))
 		return
-	# Healing: one sun per care day, lit when done, then a heart for ready.
+	# Healing: one sun per stage, lit when done, then a heart for ready.
 	var days: int = _species.care_days
 	var done: int = int(_who.get("care_days_done", 0))
 	for i: int in days:
 		var sun: Vector2 = Vector2(left + 24 + i * 52.0, 392)
 		if i < done:
 			IconButton.draw_sun(_panel, sun, 0.5)
+		elif i == done and CareSystem.is_mending(_who):
+			# Mending: the next sun fills as the wait runs.
+			Resident.draw_mending(_panel, sun, 13.0, CareSystem.mend_progress(_who, GameState.play_seconds))
 		else:
 			_panel.draw_circle(sun, 13.0, Color("e6ddc9"))
 			_panel.draw_arc(sun, 13.0, 0.0, TAU, 24, Color("cdbf9f"), 2.0, true)

@@ -78,6 +78,9 @@ var day: int = 1
 ## Seconds the game has been open and running. Need timers are measured on
 ## this, so nothing happens while the game is closed.
 var play_seconds: float = 0.0
+## Seconds between looks at who has finished mending.
+const HEAL_CHECK: float = 0.5
+var _heal_wait: float = 0.0
 ## Expeditions finished so far. Varies the biome layout between trips.
 var expeditions: int = 0
 ## Waiting spots. Rescue trips stop when every bed and waiting spot is taken.
@@ -185,6 +188,23 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_seconds += delta
+	_heal_wait -= delta
+	if _heal_wait <= 0.0:
+		_heal_wait = HEAL_CHECK
+		heal()
+
+
+## Move every healing animal on with the time played, wherever the player is.
+func heal() -> void:
+	for record: Dictionary in animals.values():
+		if record.status != "healing":
+			continue
+		var needed: int = species_by_id(record.species_id).care_days
+		var result: Dictionary = CareSystem.advance(record, needed, play_seconds, _rng)
+		if result.advanced:
+			Events.healing_advanced.emit(record.uid, CareSystem.progress(record, needed))
+		if result.ready:
+			Events.animal_ready.emit(record.uid)
 
 
 # --- The bag ----------------------------------------------------------------
