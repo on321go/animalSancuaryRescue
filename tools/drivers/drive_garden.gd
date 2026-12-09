@@ -3,7 +3,8 @@ extends SceneTree
 ## endless, with no count, and the bed's plan is not sold. As the farm opens:
 ## a stock of 30, the count on the carrot button, the plan in the shop for 5
 ## Heart Tokens. A bed costs 2 wood, stands on one cell and blocks it; six
-## and no more. A tap plants an empty bed; it is ready the next morning; a
+## and no more. A tap on an empty bed opens the row of crops and a tap on the
+## carrot plants it (the other crops: drive_crops); it is ready the next morning; a
 ## tap then adds 5 to the stock and the bed is planted again. The stock holds
 ## 60 at most (a full one leaves the bed ready) and never falls below 3. A
 ## bed moved keeps its crop. An older save whose farm is open gets 30.
@@ -111,6 +112,12 @@ func tap_bed(cell: Vector2i) -> void:
 	await click(bed.get_viewport().get_canvas_transform() * (bed.global_position + (bed.get(&"pick_offset") as Vector2)))
 	await wait(3.0)
 
+## Tap a crop in the row over a bed.
+func pick(crop: StringName) -> void:
+	var row: Control = hud_card("CropRow")
+	await click(center((row.get(&"tiles") as Dictionary)[crop] as Control))
+	await wait(0.3)
+
 func treat_button() -> Control:
 	for b: Control in (find_script(main, "ActionBar").get(&"_buttons") as Array):
 		if b.get(&"action") == 1:
@@ -216,7 +223,7 @@ func _run() -> void:
 	await wait(0.5)
 	check(party.get(&"last") == &"" and player.get(&"input_enabled"), "(no celebration in the way of this driver)")
 	seen = await open_bag()
-	check(panel.size.y == plain + 78.0 and panel.get_global_rect().end.y <= 720.0, "with the farm open the bag's card is taller, and still on the screen")
+	check(panel.size.y == plain + 142.0 and panel.get_global_rect().end.y <= 720.0, "with the farm open the bag's card is taller, and still on the screen")
 	check(bag.call(&"pocket_line") == "30 of 60", "its pocket says 30 of 60")
 	check(in_card(seen, POCKET_CARROT, CARROT) and in_card(seen, POCKET_CARROT, Color("4fa35a")), "on the screen: a carrot in the pocket, orange with its leaves")
 	check(in_card(seen, POCKET_COUNT, INK) and not in_card(seen, POCKET_COUNT, AMBER), "and its count in dark ink")
@@ -266,12 +273,18 @@ func _run() -> void:
 	await wait(0.6)
 	await shot("g2_six_empty")
 	# Planting.
+	var row: Control = hud_card("CropRow")
 	await tap_bed(spots[0])
-	check(bed_state(spots[0]) == &"planted" and state.get(&"carrots") == 30, "a tap plants an empty bed, for nothing")
+	check(row.visible and bed_state(spots[0]) == &"empty", "a tap on an empty bed opens the row of crops and plants nothing yet")
+	await pick(&"carrot")
+	check(not row.visible and bed_state(spots[0]) == &"planted" and state.call(&"bed_crop", spots[0]) == &"carrot" and state.get(&"carrots") == 30, "a tap on the carrot plants the bed, for nothing")
 	await tap_bed(spots[1])
+	await pick(&"carrot")
 	check(bed_state(spots[1]) == &"planted", "and a second")
 	await tap_bed(spots[0])
-	check(bed_state(spots[0]) == &"planted" and state.get(&"carrots") == 30, "a tap on a growing bed changes nothing")
+	check(row.visible, "a tap on a growing bed opens the row again")
+	await pick(&"carrot")
+	check(not row.visible and bed_state(spots[0]) == &"planted" and state.get(&"carrots") == 30, "choosing what it already grows changes nothing")
 	await shot("g3_planted")
 	check(not state.call(&"harvest_bed", spots[0]) and not state.call(&"plant_bed", spots[0]), "a growing bed is neither harvested nor planted again")
 	# Moving keeps the crop.

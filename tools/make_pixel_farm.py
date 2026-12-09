@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Makes the farm's pictures in art/farm/pixel from the farm pack
 (craftpix-net-471853). From Plants.png: the carrot as a small sprout (a bed
-that is planted) and grown with its root showing (a bed that is ready). From
+that is planted) and grown with its root showing (a bed that is ready), and
+the strawberry, tomato and pumpkin the same way, the last two with a middle
+stage as well. From
 Houses.png: the raised hut as the coop, with its door open (by day) and shut
 (at night). Each is a box cut from the sheet, trimmed to what is drawn and
 doubled like every pack piece: a pack pixel is two of the game's.
@@ -25,6 +27,16 @@ PIECES = {
     "Plants.png": {
         "carrot_sprout": (0, 80, 16, 112),
         "carrot_ready": (32, 80, 48, 112),
+        # The other crops: a sprout, a middle stage for one that takes more
+        # than a morning, and in fruit.
+        "strawberry_sprout": (256, 80, 272, 112),
+        "strawberry_ready": (288, 80, 304, 112),
+        "tomato_sprout": (256, 0, 288, 48),
+        "tomato_mid": (288, 0, 320, 48),
+        "tomato_ready": (352, 0, 384, 48),
+        "pumpkin_sprout": (128, 48, 160, 80),
+        "pumpkin_mid": (160, 48, 192, 80),
+        "pumpkin_ready": (192, 48, 224, 80),
     },
     "Houses.png": {
         "coop_open": (229, 16, 265, 76),

@@ -5,10 +5,10 @@ extends RefCounted
 
 const NAMES: Dictionary[StringName, String] = {
 	&"berry": "Berries", &"wood": "Wood", &"stone": "Stone", &"feather": "Feathers", &"mushroom": "Mushrooms",
-	&"egg": "Eggs", &"carrot": "Carrots",
+	&"egg": "Eggs", &"carrot": "Carrots", &"strawberry": "Strawberries", &"tomato": "Tomatoes", &"pumpkin": "Pumpkins",
 }
-## The order things are shown in. (Carrots are not here: they have a pocket
-## of their own in the bag and take no slot.)
+## The order things are shown in. (Carrots and the other crops are not here:
+## they have the farm pocket in the bag and take no slot.)
 const ORDER: Array[StringName] = [&"berry", &"wood", &"stone", &"feather", &"egg"]
 ## The things that are built with, and kept in the supply shed.
 const MATERIALS: Array[StringName] = [&"wood", &"stone", &"feather"]
@@ -36,6 +36,74 @@ const CARROT: Array[String] = [
 const CARROT_INK: Dictionary[String, Color] = {
 	"k": Color("7a3b16"), "o": Color("f28c38"), "d": Color("d96f24"), "g": Color("4fa35a"),
 }
+## The other crops the same way: s a seed, h a shine.
+const STRAWBERRY: Array[String] = [
+	"....ggg....",
+	"..ggggggg..",
+	".kkgkgkgkk.",
+	"krrrrrrrrrk",
+	"krsrrrsrrrk",
+	"krrrsrrrsrk",
+	"krsrrrsrrrk",
+	".krrrsrrrk.",
+	".krsrrrsrk.",
+	"..krrsrrk..",
+	"...krrrk...",
+	"....krk....",
+	".....k.....",
+]
+const STRAWBERRY_INK: Dictionary[String, Color] = {
+	"k": Color("7a1f2a"), "r": Color("e8435a"), "s": Color("ffe08a"), "g": Color("4fa35a"),
+}
+const TOMATO: Array[String] = [
+	"....g.g....",
+	"...ggggg...",
+	"..kkgggkk..",
+	".krrrgrrrk.",
+	"krrhrrrrrrk",
+	"krhrrrrrrrk",
+	"krrrrrrrrdk",
+	"krrrrrrrddk",
+	".krrrrrddk.",
+	"..kkrrdkk..",
+	"....kkk....",
+]
+const TOMATO_INK: Dictionary[String, Color] = {
+	"k": Color("6e1c14"), "r": Color("e23b2e"), "h": Color("ff8a70"), "d": Color("b82a22"), "g": Color("4fa35a"),
+}
+const PUMPKIN: Array[String] = [
+	"......gg.....",
+	".....gg......",
+	"..kkkkgkkkk..",
+	".koodoooodok.",
+	"koodooooodook",
+	"koodooooodook",
+	"koodooooodook",
+	"koodooooodook",
+	"koodooooodook",
+	".koodooodook.",
+	"..kkkkkkkkk..",
+]
+const PUMPKIN_INK: Dictionary[String, Color] = {
+	"k": Color("7a3b16"), "o": Color("ec8a2e"), "d": Color("c9651c"), "g": Color("4fa35a"),
+}
+## Each crop's picture and its colours.
+const PIXELS: Dictionary[StringName, Array] = {
+	&"carrot": [CARROT, CARROT_INK], &"strawberry": [STRAWBERRY, STRAWBERRY_INK],
+	&"tomato": [TOMATO, TOMATO_INK], &"pumpkin": [PUMPKIN, PUMPKIN_INK],
+}
+
+
+## A crop centred on `c`, each of its drawn pixels `dot` across.
+static func draw_pixels(canvas: CanvasItem, crop: StringName, c: Vector2, dot: float) -> void:
+	var rows: Array = PIXELS[crop][0]
+	var ink: Dictionary = PIXELS[crop][1]
+	var corner: Vector2 = (c - Vector2((rows[0] as String).length(), rows.size()) * dot / 2.0).round()
+	for y: int in rows.size():
+		var row: String = rows[y]
+		for x: int in row.length():
+			if row[x] != ".":
+				canvas.draw_rect(Rect2(corner + Vector2(x, y) * dot, Vector2(dot, dot)), ink[row[x]])
 
 
 static func label(item: StringName) -> String:
@@ -64,14 +132,9 @@ static func draw(canvas: CanvasItem, item: StringName, c: Vector2, s: float = 1.
 			canvas.draw_circle(c + Vector2(-9, -1) * s, 4.0 * s, grey.lightened(0.25))
 		&"egg":
 			Coop.draw_egg(canvas, c, 3.0 * maxf(1.0, roundf(s)))
-		&"carrot":
-			# A carrot in big pixels, like the egg.
-			var dot: float = 3.0 * maxf(1.0, roundf(s))
-			var corner: Vector2 = (c - Vector2(CARROT[0].length(), CARROT.size()) * dot / 2.0).round()
-			for y: int in CARROT.size():
-				for x: int in CARROT[y].length():
-					if CARROT[y][x] != ".":
-						canvas.draw_rect(Rect2(corner + Vector2(x, y) * dot, Vector2(dot, dot)), CARROT_INK[CARROT[y][x]])
+		&"carrot", &"strawberry", &"tomato", &"pumpkin":
+			# A crop in big pixels, like the egg.
+			draw_pixels(canvas, item, c, 3.0 * maxf(1.0, roundf(s)))
 		&"mushroom":
 			# The red mushroom's pixel picture, at a whole number of times its size.
 			var region: Rect2 = PixelThings.REGIONS[&"mushroom_red"]

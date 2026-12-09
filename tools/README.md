@@ -55,8 +55,12 @@ no townsfolk or fireworks) and the banner 'Level 1!', '10 homes found', 'The far
 'Phase 1 complete!'; the keepsake on its cell beside the gate and the Journey page it opens; 'Level 3!' at thirty with no farm line; an older save owed the biggest one, once; and (PHASE=2)
 a save past 20 never celebrated: keepsake and sign at once, nothing behind the title card, the celebration when it is put away, and the save marked.
 `drive_garden.gd` checks garden beds and the carrot stock: endless carrots with no count and no plan for sale before the farm opens; 30 as it opens, the count on the carrot button, the plan on the shop's shelf (nine rows, still on the screen) for 5 Heart Tokens;
-a bed for 2 wood that blocks its cell, six and no more, no spots glowing for a seventh; a tap plants an empty bed, the next morning it is ready, a tap adds 5 and it is planted again; 60 at most, a full stock leaving the bed ready;
+a bed for 2 wood that blocks its cell, six and no more, no spots glowing for a seventh; a tap on an empty bed opens the row of crops and the carrot plants it, the next morning it is ready, a tap adds 5 and it is planted again; 60 at most, a full stock leaving the bed ready;
 never below 3, shown in amber, with the real button; a bed moved keeps its crop, one taken away gives its wood back; an older save whose farm is open gets 30 the bag's card with no carrot pocket while carrots are endless and, once they are counted, a pocket under the slots that takes no slot ('30 of 60', amber at 3, looked for on the screen), a harvest bouncing the bag's button (PHASE=2: the stock, the beds and what grows in them are saved).
+`drive_crops.gd` checks the other crops: strawberries, tomatoes and pumpkins beside carrots (`GameState.CROPS`), 1, 2 and 3 mornings, a harvest of 3, 4 and 2, sold for 1, 2 and 8 mushrooms, 20 held of each;
+the row of four over a tapped bed (`CropRow`: on the screen over its bed, each crop's picture and a sun for each morning, read from the screen), put away by a tap elsewhere with nobody walking; a growing bed's crop ringed, another crop starting it over, the same one changing nothing;
+sprouts, the middle stage from the second day and the fruit, each read from the screen as more green, then red or orange over the bed, and gone after a harvest; a harvest into the farm pocket with the bag's bounce, the same crop planted again, carrots still into their stock, a full pocket leaving the bed ready; a bed moved keeping its crop;
+the bag's second pocket row ('20 of 20', each crop in its own third, no slot taken); the store's 'Sell farm goods' tile with only a bed's plan, selling eggs and crops in one tap and keeping the carrots; an older save's beds growing carrots (PHASE=2: the pocket, each bed's crop and how far along it is are saved).
 `drive_fence.gd` checks the upright fence: its plan on the shelf under the fence's from the start for 3 Heart Tokens; a length for 2 wood that blocks its cell; by itself posts down its cell; in a pen of fences what each upright meets (`BuiltPiece.joins`),
 and on the screen the short rail that closes a corner, the column unbroken, the posts reaching the rails above and below; a neighbour taken away and built again; moved, taken away for its wood, built by a tap from the tray; a fence never turned; an older save keeping its fences and finding the plan on sale (PHASE=2: saved, meeting their neighbours again).
 `drive_coop.gd` checks the coop and its hens: no plan for sale and no 'Sell eggs' tile before the farm opens; the plan on the shop's shelf (ten rows, still on the screen) for 15 Heart Tokens;
@@ -129,11 +133,11 @@ Joey's home furniture (8 Dec 2026) is in `HOME`: 23 pieces from the four sheets 
 
 ## make_pixel_farm.py
 
-Makes the farm's pictures in `art/farm/pixel`. From the farm pack (craftpix-net-471853): out of `Plants.png` the carrot as a sprout (`carrot_sprout.png`, a planted bed) and grown with its root showing (`carrot_ready.png`, a ready bed);
+Makes the farm's pictures in `art/farm/pixel`. From the farm pack (craftpix-net-471853): out of `Plants.png` the carrot as a sprout (`carrot_sprout.png`, a planted bed) and grown with its root showing (`carrot_ready.png`, a ready bed), and the same for the strawberry, the tomato and the pumpkin (`<crop>_sprout.png`, `<crop>_ready.png`), the last two with a middle stage (`<crop>_mid.png`);
 out of `Houses.png` the raised hut as the coop, with its door open (`coop_open.png`, by day) and shut (`coop_shut.png`, at night). Each is a box cut from the sheet, trimmed and doubled like every pack piece.
 The hen (`hen.png`) is Joey's picture, `art_assets/farm/hen.png` (8 Dec 2026): read by the animals' cleaner at 13 source pixels to one, so she comes out the duckling's size (44 by 48), with her drawn mauve shadow rubbed out.
 They are files of their own, not in the picture sheet, and each is made only if its source is there, so one file is enough to remake its pieces.
-The bed's frame and soil are drawn in code (`GardenBed.draw_bed`), and so is an egg (`Coop.draw_egg`), in the packs' pixel size. Run it from the project folder: `python3 tools/make_pixel_farm.py art_assets`, then Godot `--import`.
+The bed's frame and soil are drawn in code (`GardenBed.draw_bed`), and so is an egg (`Coop.draw_egg`), in the packs' pixel size; the crops' little pictures for the row, the bag and the store are letters in `ItemIcons` (`PIXELS`). Run it from the project folder: `python3 tools/make_pixel_farm.py art_assets`, then Godot `--import`.
 
 ## make_pixel_wagon.py
 

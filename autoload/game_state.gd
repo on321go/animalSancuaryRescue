@@ -57,6 +57,16 @@ const BED_CARROTS: int = 5
 const CARROTS_START: int = 30
 const CARROTS_FLOOR: int = 3
 const CARROTS_MAX: int = 60
+## What a bed can grow. Carrots go into their stock; the others are goods the
+## shopkeeper buys, kept in the bag's farm pocket, CROP_MAX of each at most.
+const CARROT: StringName = &"carrot"
+const CROPS: Array[StringName] = [&"carrot", &"strawberry", &"tomato", &"pumpkin"]
+## The mornings each takes to grow, what a harvest gives, and the mushrooms
+## the shopkeeper pays for one.
+const CROP_MORNINGS: Dictionary[StringName, int] = {&"carrot": 1, &"strawberry": 1, &"tomato": 2, &"pumpkin": 3}
+const CROP_YIELD: Dictionary[StringName, int] = {&"carrot": BED_CARROTS, &"strawberry": 3, &"tomato": 4, &"pumpkin": 2}
+const CROP_PRICE: Dictionary[StringName, int] = {&"strawberry": 1, &"tomato": 2, &"pumpkin": 8}
+const CROP_MAX: int = 20
 
 ## The farm's coop, how many can stand at the sanctuary and the hens in each.
 ## A hen lays an egg each morning; a coop holds COOP_EGGS_MAX and then lays no
@@ -91,6 +101,8 @@ var berries: int = 0
 var carrots: int = -1
 ## Eggs collected from the coops, carried in the bag until they are sold.
 var eggs: int = 0
+## Strawberries, tomatoes and pumpkins harvested and not yet sold.
+var crops: Dictionary[StringName, int] = {}
 ## Animals given a home with a townsperson. Keeping a pal is not one.
 var homes_found: int = 0
 ## A level for every HOMES_PER_LEVEL homes found, and the phase the player is
@@ -744,6 +756,7 @@ func to_save() -> Dictionary:
 		"berries": berries,
 		"carrots": carrots,
 		"eggs": eggs,
+		"crops": _crops_to_save(),
 		"tokens": tokens,
 		"homes_found": homes_found,
 		"level": level,
@@ -800,6 +813,9 @@ func load_save(data: Dictionary) -> void:
 		# The day a garden bed was planted.
 		if piece.has("planted"):
 			placed[-1].planted = int(piece.planted)
+			# What grows in it; a bed from before other crops grows carrots.
+			if piece.has("crop") and CROPS.has(StringName(piece.crop)):
+				placed[-1].crop = String(piece.crop)
 		# A coop: the eggs waiting in it, and the day they were last counted.
 		if piece.has("laid"):
 			placed[-1].laid = int(piece.laid)
@@ -874,6 +890,10 @@ func load_save(data: Dictionary) -> void:
 	carrots = int(data.get("carrots", -1))
 	_open_carrot_stock()
 	eggs = int(data.get("eggs", 0))
+	var harvest: Dictionary = data.get("crops", {})
+	for crop: String in harvest:
+		if CROP_PRICE.has(StringName(crop)):
+			crops[StringName(crop)] = clampi(int(harvest[crop]), 0, CROP_MAX)
 	var saved_helpers: Dictionary = data.get("helpers", {})
 	for helper: String in saved_helpers:
 		if helpers.has(StringName(helper)):
@@ -894,6 +914,7 @@ func reset() -> void:
 	berries = 0
 	carrots = -1
 	eggs = 0
+	crops.clear()
 	materials.clear()
 	shed.clear()
 	cart = 0
@@ -1152,35 +1173,79 @@ func no_more(buildable_id: StringName) -> bool:
 
 
 ## A garden bed's state: &"empty", &"planted" or &"ready", or &"" where no
-## bed stands. A bed planted on any day is ready the next morning.
+## bed stands. A bed is ready once its crop's mornings have passed: carrots
+## and strawberries the next morning, whenever they were planted.
 func bed_state(cell: Vector2i) -> StringName:
 	var index: int = placed_at(cell)
 	if index < 0 or placed[index].id != String(GARDEN_BED):
 		return &""
 	if not placed[index].has("planted"):
 		return &"empty"
-	return &"ready" if day > int(placed[index].planted) else &"planted"
+	return &"ready" if day - int(placed[index].planted) >= CROP_MORNINGS[bed_crop(cell)] else &"planted"
 
 
-## Plant an empty bed. It costs nothing.
-func plant_bed(cell: Vector2i) -> bool:
-	if bed_state(cell) != &"empty":
+## What grows in a bed, or &"" in an empty one or where no bed stands.
+func bed_crop(cell: Vector2i) -> StringName:
+	var index: int = placed_at(cell)
+	if index < 0 or placed[index].id != String(GARDEN_BED) or not placed[index].has("planted"):
+		return &""
+	return StringName(placed[index].get("crop", String(CARROT)))
+
+
+## How a bed's crop looks: &"sprout" the day it is planted, &"mid" from its
+## second day if it takes more than one morning, &"ready" in fruit.
+func bed_stage(cell: Vector2i) -> StringName:
+	var state: StringName = bed_state(cell)
+	if state != &"planted":
+		return state
+	return &"mid" if day > int(placed[placed_at(cell)].planted) else &"sprout"
+
+
+## Plant a bed. It costs nothing. An empty bed takes any crop; a growing one
+## takes another crop than its own, and starts over. False otherwise.
+func plant_bed(cell: Vector2i, crop: StringName = CARROT) -> bool:
+	var state: StringName = bed_state(cell)
+	if not CROPS.has(crop) or not (state == &"empty" or (state == &"planted" and bed_crop(cell) != crop)):
 		return false
-	placed[placed_at(cell)].planted = day
+	var piece: Dictionary = placed[placed_at(cell)]
+	piece.planted = day
+	piece.crop = String(crop)
 	return true
 
 
-## Harvest a ready bed into the stock; the bed plants itself again. False,
-## and the bed stays ready, if the stock cannot hold what it gives.
+## Harvest a ready bed: carrots into the stock, anything else into the farm
+## pocket. The bed plants itself again with the same crop. False, and the
+## bed stays ready, if there is no room for what it gives.
 func harvest_bed(cell: Vector2i) -> bool:
-	if bed_state(cell) != &"ready" or carrots + BED_CARROTS > CARROTS_MAX:
+	if bed_state(cell) != &"ready":
 		return false
-	if carrots >= 0:
-		carrots += BED_CARROTS
-		# The bag bounces: the carrots show in its pocket.
+	var crop: StringName = bed_crop(cell)
+	if crop == CARROT:
+		if carrots + BED_CARROTS > CARROTS_MAX:
+			return false
+		if carrots >= 0:
+			carrots += BED_CARROTS
+	else:
+		if crop_count(crop) + CROP_YIELD[crop] > CROP_MAX:
+			return false
+		crops[crop] = crop_count(crop) + CROP_YIELD[crop]
+	# The bag bounces: the harvest shows in its pocket.
+	if crop != CARROT or carrots >= 0:
 		Events.bag_changed.emit(true)
 	placed[placed_at(cell)].planted = day
 	return true
+
+
+## How many of a crop wait in the farm pocket to be sold.
+func crop_count(crop: StringName) -> int:
+	return crops.get(crop, 0)
+
+
+func _crops_to_save() -> Dictionary:
+	var kept: Dictionary = {}
+	for crop: StringName in crops:
+		kept[String(crop)] = crops[crop]
+	return kept
 
 
 # --- The farm: coops, hens and eggs -----------------------------------------
@@ -1222,6 +1287,34 @@ func sell_eggs() -> int:
 		purse += sold * EGG_PRICE
 		Events.bag_changed.emit(true)
 	return sold
+
+
+## How many farm goods there are to sell: eggs in the bag and the crops in
+## the farm pocket. Carrots are not sold.
+func goods_count() -> int:
+	var count: int = eggs
+	for crop: StringName in crops:
+		count += crops[crop]
+	return count
+
+
+## The mushrooms the shopkeeper pays for all of them.
+func goods_value() -> int:
+	var value: int = eggs * EGG_PRICE
+	for crop: StringName in crops:
+		value += crops[crop] * CROP_PRICE[crop]
+	return value
+
+
+## Sell every egg and every crop to the shopkeeper. Returns the mushrooms paid.
+func sell_goods() -> int:
+	var paid: int = goods_value()
+	if goods_count() > 0:
+		eggs = 0
+		crops.clear()
+		purse += paid
+		Events.bag_changed.emit(true)
+	return paid
 
 
 static func level_for(homes: int) -> int:

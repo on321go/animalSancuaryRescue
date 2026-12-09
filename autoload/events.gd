@@ -53,6 +53,8 @@ signal store_opened
 signal furniture_bought(id: StringName)
 ## A closed door to a room not yet added was tapped; and a room was added.
 signal room_door_opened(room: int)
+## An empty or growing garden bed was tapped: the row of crops opens over it.
+signal crop_row_opened(bed: GardenBed)
 signal room_bought
 ## Something was bought with mushrooms at its card, so it is time to
 ## celebrate: what is "home", "room" or "furniture", and id is the piece.

@@ -10,9 +10,11 @@ const SLOT: float = 150.0
 const COLUMNS: int = 3
 
 const TAB: float = 72.0
-## The carrot pocket under the slots, once carrots are counted: how much
-## taller it makes the card.
-const POCKET: float = 78.0
+## The farm pocket under the slots, once carrots are counted: how much
+## taller it makes the card. Carrots on its first row, the crops that are
+## sold on its second.
+const POCKET: float = 142.0
+const POCKET_ROW: float = 64.0
 
 var _panel: Control
 ## Which page shows: &"bag" or &"journey". The bag shows first at each opening.
@@ -84,7 +86,7 @@ func _process(_delta: float) -> void:
 			tab.queue_redraw()
 
 
-## The card's size: taller on the bag's page while the carrot pocket shows.
+## The card's size: taller on the bag's page while the farm pocket shows.
 func _extent() -> Vector2:
 	return PANEL_SIZE + Vector2(0, POCKET if _page == &"bag" and GameState.carrots >= 0 else 0.0)
 
@@ -134,7 +136,9 @@ func _draw_panel() -> void:
 		_panel.draw_circle(badge, 21.0, Color("e8674f") if full else Color("5a4a42"))
 		_panel.draw_string(font, badge + Vector2(-text_width / 2.0, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
 	if GameState.carrots >= 0:
-		_draw_pocket(font, Rect2(left, 104.0 + 2.0 * (SLOT + 14.0), COLUMNS * SLOT + (COLUMNS - 1) * 14.0, POCKET - 14.0))
+		var pocket: Rect2 = Rect2(left, 104.0 + 2.0 * (SLOT + 14.0), COLUMNS * SLOT + (COLUMNS - 1) * 14.0, POCKET_ROW)
+		_draw_pocket(font, pocket)
+		_draw_crops(font, Rect2(pocket.position + Vector2(0, POCKET_ROW + 8.0), Vector2(pocket.size.x, POCKET_ROW - 8.0)))
 
 
 ## The carrot pocket: the stock out of what it holds. It takes no slot. Amber
@@ -153,6 +157,28 @@ func _draw_pocket(font: Font, pocket: Rect2) -> void:
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 	var low: bool = GameState.carrots <= GameState.CARROTS_FLOOR
 	_panel.draw_string(font, Vector2(pocket.end.x - 24.0 - width, mid + 11.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("e0902a") if low else Color("5a4a42"))
+
+
+## The farm pocket's second row: each crop the shopkeeper buys, out of what
+## the pocket holds of it. They take no slot either.
+func _draw_crops(font: Font, row: Rect2) -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("f6eedb")
+	box.border_color = Color("e2c98f")
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(22)
+	_panel.draw_style_box(box, row)
+	var sold: Array = GameState.CROP_PRICE.keys()
+	var part: float = row.size.x / sold.size()
+	for i: int in sold.size():
+		var x: float = row.position.x + i * part
+		ItemIcons.draw(_panel, sold[i], Vector2(x + 36.0, row.get_center().y))
+		_panel.draw_string(font, Vector2(x + 64.0, row.get_center().y + 9.0), crop_line(sold[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("5a4a42"))
+
+
+## What the pocket says of a crop: '6 of 20'.
+func crop_line(crop: StringName) -> String:
+	return "%d of %d" % [GameState.crop_count(crop), GameState.CROP_MAX]
 
 
 ## What the pocket says: '35 of 60'.

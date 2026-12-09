@@ -2,8 +2,9 @@ class_name GardenBed
 extends Interactable
 ## A garden bed's crop and the taps on it. The bed itself (a wooden frame
 ## with soil) is the built piece this is a child of, drawn by draw_bed().
-## A tap plants an empty bed; a ready one is harvested into the carrot stock
-## and plants itself again. What state it is in is GameState's business.
+## A tap on an empty bed opens the row of crops to choose from, and so does
+## a tap on a growing one; a ready one is harvested and plants itself again
+## with the same crop. What grows and how far along is GameState's business.
 
 ## One drawn pixel of the frame, in the game's pixels: the packs' size.
 const DOT: float = 2.0
@@ -13,6 +14,11 @@ const PICTURES: String = "res://art/farm/pixel/%s.png"
 const PLANTS: Array[Vector2] = [
 	Vector2(-15, -24), Vector2(1, -24), Vector2(17, -24), Vector2(-17, -8), Vector2(-1, -8), Vector2(15, -8),
 ]
+## Where the bigger crops stand: three tomato plants, two pumpkins.
+const SPOTS: Dictionary[StringName, Array] = {
+	&"tomato": [Vector2(-17, -13), Vector2(17, -13), Vector2(0, -7)],
+	&"pumpkin": [Vector2(-14, -12), Vector2(14, -6)],
+}
 const INK: Dictionary[String, Color] = {
 	"k": Color("4a3226"), "w": Color("8a5a34"), "h": Color("b07a48"), "l": Color("d6a06a"), "d": Color("6b4429"),
 	"s": Color("76482f"), "f": Color("5c3624"), "t": Color("8a573a"),
@@ -75,15 +81,17 @@ func _on_interact(by: Player) -> void:
 	match GameState.bed_state(cell):
 		&"empty":
 			by.reach(global_position, 0.5)
-			GameState.plant_bed(cell)
+			Events.crop_row_opened.emit(self)
 		&"planted":
 			_shake = 1.0
+			Events.crop_row_opened.emit(self)
 		&"ready":
 			by.reach(global_position, 0.5)
+			var crop: StringName = GameState.bed_crop(cell)
 			if GameState.harvest_bed(cell):
-				_pop_text = "+%d" % GameState.BED_CARROTS
+				_pop_text = "+%d" % GameState.CROP_YIELD[crop]
 			else:
-				# The stock holds no more: the carrots wait in the bed.
+				# There is no room for more: the crop waits in the bed.
 				_pop_text = "Full"
 			_pop = 1.0
 	queue_redraw()
@@ -104,11 +112,13 @@ func _draw() -> void:
 	_sparkling = state == &"ready"
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if state == &"planted" or state == &"ready":
-		var picture: Texture2D = _picture(&"carrot_ready" if _sparkling else &"carrot_sprout")
+		var crop: StringName = GameState.bed_crop(cell)
+		var picture: Texture2D = _picture(picture_of(crop, GameState.bed_stage(cell)))
 		var extent: Vector2 = picture.get_size()
-		for i: int in PLANTS.size():
+		var spots: Array = SPOTS.get(crop, PLANTS)
+		for i: int in spots.size():
 			var sway: float = roundf(sin(_time * 30.0 + i) * 2.0 * _shake)
-			draw_texture(picture, PLANTS[i] + Vector2(-extent.x / 2.0 + sway, -extent.y))
+			draw_texture(picture, (spots[i] as Vector2) + Vector2(roundf(-extent.x / 2.0) + sway, -extent.y))
 	if _sparkling:
 		# Three little stars that twinkle in turn over the leaves.
 		for i: int in 3:
@@ -124,6 +134,14 @@ func _draw() -> void:
 		var fade: float = minf(1.0, _pop * 3.0)
 		draw_string_outline(font, at, _pop_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color(0.29, 0.2, 0.15, fade))
 		draw_string(font, at, _pop_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.72, 0.3, fade))
+
+
+## The picture for a crop at a stage. Only a crop that takes more than one
+## morning has a middle stage.
+static func picture_of(crop: StringName, stage: StringName) -> StringName:
+	if stage == &"mid" and GameState.CROP_MORNINGS[crop] < 2:
+		stage = &"sprout"
+	return StringName("%s_%s" % [crop, stage])
 
 
 static func _picture(piece: StringName) -> Texture2D:
