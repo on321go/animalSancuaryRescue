@@ -1,7 +1,7 @@
 class_name Coop
 extends Interactable
-## A coop's own drawing, its eggs and its hens. The built piece this is a
-## child of only marks the cell. The door stands open by day and is shut at
+## A coop's own drawing, its eggs, its hens and its chicks. The built piece
+## this is a child of only marks the cell. The door stands open by day and is shut at
 ## night. Each hen lays an egg a morning; the eggs lie in front until a tap
 ## takes them into the bag. How many wait is GameState's business.
 
@@ -29,6 +29,7 @@ const DOOR: Vector2 = Vector2(4, 22)
 ## The coop's cell at the sanctuary, from its corner.
 var cell: Vector2i
 var hens: Array[Hen] = []
+var chicks: Array[Chick] = []
 
 var _sanctuary: Sanctuary
 var _biome: Biome
@@ -77,14 +78,36 @@ func _ready() -> void:
 	_night = DayClock.is_night()
 	Events.day_ended.connect(queue_redraw.unbind(1))
 	Events.morning_started.connect(queue_redraw.unbind(1))
-	# Its hens live among everyone walking about, not inside the piece.
-	for i: int in GameState.COOP_HENS:
-		var hen: Hen = Hen.make(global_position + DOOR + Vector2(i * 22 - 11, 0), _sanctuary)
+	# A morning may bring chicks, or see them grown.
+	Events.day_ended.connect(flock.unbind(1))
+	Events.morning_started.connect(flock.unbind(1))
+	flock()
+
+
+## Bring the hens and chicks walking about to what the coop has: its chicks
+## hatched, or grown into hens. They live among everyone walking about, not
+## inside the piece.
+func flock() -> void:
+	while hens.size() < GameState.coop_hens(cell):
+		var hen: Hen = Hen.make(global_position + DOOR + Vector2(hens.size() * 22 - 11, 0), _sanctuary)
 		hens.append(hen)
 		_biome.entities.add_child.call_deferred(hen)
+	var wanted: int = GameState.coop_chicks(cell)
+	while chicks.size() > wanted:
+		var grown: Chick = chicks.pop_back()
+		if is_instance_valid(grown):
+			grown.queue_free()
+	while chicks.size() < wanted:
+		var chick: Chick = Chick.make(hens[chicks.size() % GameState.COOP_HENS], _sanctuary)
+		chicks.append(chick)
+		_biome.entities.add_child.call_deferred(chick)
 
 
 func _exit_tree() -> void:
+	for chick: Chick in chicks:
+		if is_instance_valid(chick):
+			chick.queue_free()
+	chicks.clear()
 	for hen: Hen in hens:
 		if is_instance_valid(hen):
 			hen.queue_free()
@@ -126,8 +149,11 @@ func _draw() -> void:
 	var waiting: int = eggs()
 	_sparkling = waiting > 0
 	# The eggs lie in a row on the grass in front.
+	# More than six (a coop of five hens) lie in rows of five.
+	var across: int = waiting if waiting <= GameState.COOP_EGGS_MAX else 5
 	for i: int in waiting:
-		draw_egg(self, Vector2((i - (waiting - 1) / 2.0) * 15.0, 10.0))
+		var in_row: int = mini(across, waiting - (i / across) * across)
+		draw_egg(self, Vector2((i % across - (in_row - 1) / 2.0) * 15.0, 10.0 + (i / across) * 14.0))
 	if _sparkling:
 		# Two little stars that twinkle in turn over them.
 		for i: int in 2:

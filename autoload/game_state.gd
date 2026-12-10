@@ -75,6 +75,12 @@ const COOP: StringName = &"coop"
 const COOPS_MAX: int = 2
 const COOP_HENS: int = 2
 const COOP_EGGS_MAX: int = 6
+## Chicks: COOP_CHICKS hatch together CHICK_HATCH mornings after a coop is
+## built, and CHICK_GROWS mornings later they are hens. The coop then has
+## five hens, holds two eggs a hen, and hatches no more.
+const COOP_CHICKS: int = 3
+const CHICK_HATCH: int = 2
+const CHICK_GROWS: int = 7
 const EGG_PRICE: int = 2
 
 ## Waiting spots beside the first pen, for animals with no bed.
@@ -513,6 +519,8 @@ func build(buildable_id: StringName, cell: Vector2i) -> bool:
 	if buildable_id == COOP:
 		# The hens lay from the next morning.
 		placed[-1].laid = day
+		# And the count to its chicks starts.
+		placed[-1].brood = day
 	Events.buildable_placed.emit(buildable_id, cell)
 	return true
 
@@ -820,6 +828,10 @@ func load_save(data: Dictionary) -> void:
 		if piece.has("laid"):
 			placed[-1].laid = int(piece.laid)
 			placed[-1].eggs = int(piece.get("eggs", 0))
+			# The day the count to its chicks started; a coop from before
+			# chicks starts counting now (below, once the day is known).
+			if piece.has("brood"):
+				placed[-1].brood = int(piece.brood)
 		# A save from before plans were sold keeps the know-how for what it built.
 		if not data.has("plans") and not plans.has(StringName(piece.id)):
 			plans.append(StringName(piece.id))
@@ -889,6 +901,9 @@ func load_save(data: Dictionary) -> void:
 	# A save whose farm opened before carrots were counted gets its stock now.
 	carrots = int(data.get("carrots", -1))
 	_open_carrot_stock()
+	for piece: Dictionary in placed:
+		if piece.id == String(COOP) and not piece.has("brood"):
+			piece.brood = day
 	eggs = int(data.get("eggs", 0))
 	var harvest: Dictionary = data.get("crops", {})
 	for crop: String in harvest:
@@ -1251,15 +1266,46 @@ func _crops_to_save() -> Dictionary:
 # --- The farm: coops, hens and eggs -----------------------------------------
 
 
+## Mornings since the count to a coop's chicks started; -1 where no coop stands.
+func coop_age(cell: Vector2i) -> int:
+	var index: int = placed_at(cell)
+	if index < 0 or placed[index].id != String(COOP):
+		return -1
+	return maxi(0, day - int(placed[index].get("brood", day)))
+
+
+## The chicks at a coop: three from its second morning until they are grown.
+func coop_chicks(cell: Vector2i) -> int:
+	var age: int = coop_age(cell)
+	return COOP_CHICKS if age >= CHICK_HATCH and age < CHICK_HATCH + CHICK_GROWS else 0
+
+
+## The hens at a coop: two, and five once its chicks are grown.
+func coop_hens(cell: Vector2i) -> int:
+	var age: int = coop_age(cell)
+	if age < 0:
+		return 0
+	return COOP_HENS + (COOP_CHICKS if age >= CHICK_HATCH + CHICK_GROWS else 0)
+
+
+## The most eggs a coop holds: 6, and two a hen once there are five.
+func coop_eggs_max(cell: Vector2i) -> int:
+	return maxi(COOP_EGGS_MAX, coop_hens(cell) * 2)
+
+
 ## Eggs waiting in the coop on a cell; 0 where no coop stands. Each hen has
 ## laid one every morning since they were last counted, up to what it holds.
+## A chick lays from the morning it is a hen.
 func coop_eggs(cell: Vector2i) -> int:
 	var index: int = placed_at(cell)
 	if index < 0 or placed[index].id != String(COOP):
 		return 0
 	var piece: Dictionary = placed[index]
-	var mornings: int = maxi(0, day - int(piece.get("laid", day)))
-	return mini(COOP_EGGS_MAX, int(piece.get("eggs", 0)) + mornings * COOP_HENS)
+	var last: int = int(piece.get("laid", day))
+	var mornings: int = maxi(0, day - last)
+	var grown: int = int(piece.get("brood", day)) + CHICK_HATCH + CHICK_GROWS
+	var with_five: int = clampi(day - maxi(last + 1, grown) + 1, 0, mornings)
+	return mini(coop_eggs_max(cell), int(piece.get("eggs", 0)) + mornings * COOP_HENS + with_five * COOP_CHICKS)
 
 
 ## Take a coop's eggs into the bag. Returns how many went in: fewer than it
