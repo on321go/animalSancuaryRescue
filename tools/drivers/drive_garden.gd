@@ -231,7 +231,7 @@ func _run() -> void:
 	await shot("g0_bag_pocket")
 	bag.call(&"show_page", &"journey")
 	await wait(0.2)
-	check(panel.size.y == plain, "the Journey page keeps its size")
+	check(panel.size.y == plain + 204.0 and panel.get_global_rect().end.y <= 720.0, "the Journey page is taller for its checklist, whatever the farm, and still on the screen")
 	bag.call(&"close")
 	state.set(&"tokens", 4)
 	check(state.call(&"plan_on_sale", BED) and not state.call(&"buy_plan", BED), "the plan is on sale, and 4 tokens do not buy it")

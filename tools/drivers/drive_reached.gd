@@ -3,7 +3,7 @@ extends SceneTree
 ## closes, then a level's celebration (a pop of confetti, the jump, no
 ## townsfolk or fireworks) and a banner that says "Level 1!" and that the farm
 ## is open; the Farm sign stands at the first field. An undone adoption
-## celebrates nothing. The twentieth, after dark: the big one, once, with
+## celebrates nothing. The twentieth, after dark and the last of the checklist: the big one, once, with
 ## "Phase 1 complete!", and the keepsake stands at the gate; a tap on it opens
 ## the Journey page. A later level has its number and no farm line. A save
 ## from before celebrations is owed the biggest one, once. PHASE=2: a save
@@ -281,8 +281,10 @@ func _run() -> void:
 	await shot("r3_journey_10")
 	await click(Vector2(40, 700))
 	await wait(0.3)
-	# The twentieth, after dark: the big one, and only that.
+	# The twentieth, after dark, as the last of phase 1's checklist: the big
+	# one, and only that.
 	set_homes(19)
+	state.set(&"ticked", [&"mushrooms", &"home", &"furniture", &"garden"] as Array[StringName])
 	clock.set(&"day_seconds", float(clock.get(&"NIGHT_AT")) + 70.0)
 	await wait(0.5)
 	events.emit_signal(&"adopter_visited", StringName(ids[2]))
@@ -350,6 +352,8 @@ func _run() -> void:
 	var old: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)
 	old.erase("celebrated_level")
 	old.erase("celebrated_phase")
+	# The rest of its checklist is done; the homes go by its count.
+	old["ticked"] = ["mushrooms", "home", "furniture", "garden"]
 	old["homes_found"] = 12
 	old["level"] = 1
 	old["phase"] = 1

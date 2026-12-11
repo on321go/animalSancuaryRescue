@@ -56,6 +56,7 @@ func _ready() -> void:
 	hud.add_child(RoomCard.new())
 	hud.add_child(CropRow.new())
 	hud.add_child(BuyCelebration.new())
+	hud.add_child(JourneyNote.new())
 	hud.add_child(FoundPlanCard.new())
 	Events.plan_found.connect(func(_plan: StringName) -> void: save_game())
 	Events.land_bought.connect(save_game)

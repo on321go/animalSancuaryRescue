@@ -99,7 +99,6 @@ func yard_pets() -> int:
 func set_homes(n: int) -> void:
 	state.set(&"homes_found", n)
 	state.set(&"level", state.call(&"level_for", n))
-	state.set(&"phase", state.call(&"phase_for", n))
 
 func ready_animal(id: String) -> String:
 	var uid: String = state.call(&"add_rescued", state.call(&"species_by_id", id))
@@ -136,7 +135,7 @@ func _run() -> void:
 		old.erase("level")
 		old.erase("phase")
 		state.call(&"load_save", old)
-		check(state.get(&"homes_found") == 23 and state.get(&"level") == 2 and state.get(&"phase") == 2, "and one with 23 adopted is at level 2 with phase 1 behind it")
+		check(state.get(&"homes_found") == 23 and state.get(&"level") == 2 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "and one with 23 adopted is at level 2 with the homes ticked, in phase 1 until its list is done")
 		state.call(&"reset")
 		check(state.get(&"homes_found") == 0 and state.get(&"level") == 0 and state.get(&"phase") == 1, "a new game starts at nothing")
 		print("FAILS %d" % fails)
@@ -260,7 +259,11 @@ func _run() -> void:
 	await shot("c10_result_20")
 	await click(center(keep))
 	await wait(0.5)
-	check(state.get(&"homes_found") == 20 and state.get(&"level") == 2 and state.get(&"phase") == 2, "20 homes: level 2 and phase 1 is behind")
+	check(state.get(&"homes_found") == 20 and state.get(&"level") == 2 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "20 homes: level 2, the homes ticked, and phase 1 goes on until its list is done")
+	# Its 'Level 2!' banner is put away.
+	await wait(1.6)
+	await click(Vector2(120, 600))
+	await wait(0.3)
 	set_homes(9)
 	events.emit_signal(&"adopter_visited", StringName(ids[2]))
 	await wait(0.5)

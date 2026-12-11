@@ -3,7 +3,8 @@ extends Control
 ## The bag's card, the home of the menus. Two tabs along its top choose a
 ## page. The satchel: what is in the bag, a grid of slots; things of one kind
 ## stack in a slot, and a full stack spills into the next free slot. The
-## badge: the Journey page, with the level, the phase and the homes found.
+## badge: the Journey page, with the level, the phase, the homes found and
+## phase 1's checklist.
 
 const PANEL_SIZE: Vector2 = Vector2(600, 470)
 const SLOT: float = 150.0
@@ -15,6 +16,11 @@ const TAB: float = 72.0
 ## sold on its second.
 const POCKET: float = 142.0
 const POCKET_ROW: float = 64.0
+## Phase 1's checklist under the Journey page: how much taller it makes the
+## card, where its first row is and how far apart the rows are.
+const LIST: float = 204.0
+const LIST_TOP: float = 482.0
+const LIST_ROW: float = 38.0
 
 var _panel: Control
 ## Which page shows: &"bag" or &"journey". The bag shows first at each opening.
@@ -86,9 +92,12 @@ func _process(_delta: float) -> void:
 			tab.queue_redraw()
 
 
-## The card's size: taller on the bag's page while the farm pocket shows.
+## The card's size: taller on the bag's page while the farm pocket shows,
+## and on the Journey page for the checklist.
 func _extent() -> Vector2:
-	return PANEL_SIZE + Vector2(0, POCKET if _page == &"bag" and GameState.carrots >= 0 else 0.0)
+	if _page == &"journey":
+		return PANEL_SIZE + Vector2(0, LIST)
+	return PANEL_SIZE + Vector2(0, POCKET if GameState.carrots >= 0 else 0.0)
 
 
 func _set_player_input(enabled: bool) -> void:
@@ -238,6 +247,23 @@ func _draw_journey(font: Font) -> void:
 			fill.set_corner_radius_all(9)
 			_panel.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(18.0, bar.size.x * GameState.homes_found / goal), bar.size.y)))
 	_centred(font, GameState.homes_line(), Vector2(mid, 432), 24, Color("5a4a42"))
+	_panel.draw_line(Vector2(mid - 230.0, 452), Vector2(mid + 230.0, 452), Color("eadfc8"), 2.0)
+	for i: int in GameState.CHECKLIST.size():
+		var item: StringName = GameState.CHECKLIST[i]
+		var at: Vector2 = list_row(i)
+		if GameState.is_ticked(item):
+			TraitIcons.draw_tick(_panel, at, 1.1)
+		else:
+			_panel.draw_arc(at, 12.0, 0.0, TAU, 28, Color("d8ccb4"), 3.0, true)
+		_panel.draw_string(font, at + Vector2(26, 8), GameState.CHECKLIST_LABELS[item], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("5a4a42"))
+		var count: String = GameState.list_count(item)
+		var width: float = font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		_panel.draw_string(font, Vector2(mid + 230.0 - width, at.y + 7.0), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("8a7a6c"))
+
+
+## The middle of a checklist row's tick, on the card.
+func list_row(i: int) -> Vector2:
+	return Vector2(PANEL_SIZE.x / 2.0 - 218.0, LIST_TOP + i * LIST_ROW)
 
 
 func _centred(font: Font, text: String, at: Vector2, font_size: int, color: Color) -> void:

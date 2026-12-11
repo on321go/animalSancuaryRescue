@@ -90,9 +90,9 @@ func _toggle(helper: StringName) -> void:
 	GameState.set_helper(helper, not GameState.helper_on(helper))
 
 
-## Testing only: put mushrooms straight into the purse.
+## Testing only: put mushrooms straight into the purse, as if picked.
 func _give_test_mushrooms() -> void:
-	GameState.purse += TEST_MUSHROOMS
+	GameState.give_test_mushrooms(TEST_MUSHROOMS)
 
 
 func _draw_test(button: BaseButton) -> void:

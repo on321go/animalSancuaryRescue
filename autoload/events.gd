@@ -62,6 +62,8 @@ signal bought_at_card(what: StringName, id: StringName)
 ## A level was reached ("level") or a phase completed ("phase"), so it is
 ## time to celebrate. `level` is the level the player is now at.
 signal journey_reached(what: StringName, level: int)
+## One of phase 1's checklist was ticked (see GameState.CHECKLIST).
+signal list_ticked(item: StringName)
 ## The keepsake at the gate was tapped: show the Journey page in the bag.
 signal journey_requested
 ## A piece of furniture was put somewhere else in the home.

@@ -20,6 +20,17 @@ const BAG_SLOTS: int = 6
 ## Homes to find for each level, and by the end of each phase (phase 1 first).
 const HOMES_PER_LEVEL: int = 10
 const PHASE_GOALS: Array[int] = [20]
+## Phase 1's checklist, in the order the Journey page lists it. Phase 1 is
+## complete when every one is ticked, whichever comes last.
+const CHECKLIST: Array[StringName] = [&"homes", &"mushrooms", &"home", &"furniture", &"garden"]
+const CHECKLIST_LABELS: Dictionary[StringName, String] = {
+	&"homes": "Find 20 homes",
+	&"mushrooms": "Pick 30 mushrooms",
+	&"home": "Buy a home in town",
+	&"furniture": "Buy a piece of furniture",
+	&"garden": "Build and plant a garden bed",
+}
+const MUSHROOMS_GOAL: int = 30
 const BAG_STACK: int = 10
 
 ## Everything that can be built, in the order the tray shows it. Their data
@@ -120,6 +131,10 @@ var phase: int = 1
 ## ahead of these (one from before celebrations) is owed one.
 var celebrated_level: int = 0
 var celebrated_phase: int = 1
+## Mushrooms picked in all, spent or not, and the checklist's ticks. A tick
+## once earned is kept.
+var mushrooms_picked: int = 0
+var ticked: Array[StringName] = []
 var tokens: int = 0:
 	set(value):
 		tokens = max(value, 0)
@@ -270,6 +285,8 @@ func add_item(item: StringName) -> bool:
 		berries += 1
 	elif item == &"mushroom":
 		purse += 1
+		mushrooms_picked += 1
+		check_list()
 	else:
 		materials[item] = materials.get(item, 0) + 1
 	Events.bag_changed.emit(true)
@@ -577,6 +594,7 @@ func buy_home() -> bool:
 	purse -= HOME_PRICE
 	home_owned = true
 	Events.home_bought.emit()
+	check_list()
 	return true
 
 
@@ -705,6 +723,7 @@ func buy_furniture(id: StringName) -> bool:
 	furniture.append(copy)
 	home_stored.append(copy)   # it waits to be placed
 	Events.furniture_bought.emit(copy)
+	check_list()
 	return true
 
 
@@ -771,6 +790,8 @@ func to_save() -> Dictionary:
 		"phase": phase,
 		"celebrated_level": celebrated_level,
 		"celebrated_phase": celebrated_phase,
+		"mushrooms_picked": mushrooms_picked,
+		"ticked": ticked.map(func(item: StringName) -> String: return String(item)),
 		"materials": stock,
 		"purse": purse,
 		"furniture": furniture.map(func(id: StringName) -> String: return String(id)),
@@ -898,6 +919,17 @@ func load_save(data: Dictionary) -> void:
 	phase = int(data.get("phase", phase_for(homes_found)))
 	celebrated_level = int(data.get("celebrated_level", 0))
 	celebrated_phase = int(data.get("celebrated_phase", 1))
+	# A save from before the checklist counts the mushrooms it holds, and has
+	# the ticks for what it has done. One that has had phase 1's celebration
+	# stays complete; any other is in phase 1 until its list is done.
+	mushrooms_picked = int(data.get("mushrooms_picked", purse))
+	ticked.clear()
+	for item: String in data.get("ticked", []):
+		if CHECKLIST.has(StringName(item)):
+			ticked.append(StringName(item))
+	if celebrated_phase < 2:
+		phase = 1
+	_tick_list(true)
 	# A save whose farm opened before carrots were counted gets its stock now.
 	carrots = int(data.get("carrots", -1))
 	_open_carrot_stock()
@@ -923,6 +955,8 @@ func reset() -> void:
 	phase = 1
 	celebrated_level = 0
 	celebrated_phase = 1
+	mushrooms_picked = 0
+	ticked.clear()
 	play_seconds = 0.0
 	expeditions = 0
 	waiting_capacity = BASE_WAITING_CAPACITY
@@ -1105,8 +1139,8 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 	tokens += result.tokens
 	homes_found += 1
 	level = level_for(homes_found)
-	phase = phase_for(homes_found)
 	_open_carrot_stock()
+	_tick_list()
 	var reached: StringName = _mark_celebrated()
 	Events.adoption_completed.emit(animal_uid, StringName(adopter_id), result.grade)
 	if reached != &"":
@@ -1115,8 +1149,8 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 
 
 ## What is owed a celebration: "phase" when a phase has been completed since
-## the last one, else "level" when a level has been reached, else "". At 20
-## homes the phase's is the only one.
+## the last one, else "level" when a level has been reached, else "". When a
+## home found completes the phase, the phase's is the only one.
 func celebration_owed() -> StringName:
 	if phase > celebrated_phase:
 		return &"phase"
@@ -1136,6 +1170,72 @@ func celebrate_owed() -> void:
 	var owed: StringName = _mark_celebrated()
 	if owed != &"":
 		Events.journey_reached.emit(owed, level)
+
+
+# --- Phase 1's checklist ------------------------------------------------------
+
+
+## Whether a requirement is met as things stand now.
+func list_met(item: StringName) -> bool:
+	match item:
+		&"homes":
+			return homes_found >= PHASE_GOALS[0]
+		&"mushrooms":
+			return mushrooms_picked >= MUSHROOMS_GOAL
+		&"home":
+			return home_owned
+		&"furniture":
+			return not furniture.is_empty()
+		&"garden":
+			return placed.any(func(piece: Dictionary) -> bool: return piece.id == String(GARDEN_BED) and piece.has("planted"))
+	return false
+
+
+func is_ticked(item: StringName) -> bool:
+	return ticked.has(item)
+
+
+## What the Journey page says beside a requirement that is counted: '7 of 20',
+## never more than its goal. "" for the others.
+func list_count(item: StringName) -> String:
+	if item == &"homes":
+		return "%d of %d" % [mini(homes_found, PHASE_GOALS[0]), PHASE_GOALS[0]]
+	if item == &"mushrooms":
+		return "%d of %d" % [mini(mushrooms_picked, MUSHROOMS_GOAL), MUSHROOMS_GOAL]
+	return ""
+
+
+## Tick what has just been done, and complete phase 1 with the last tick.
+## `quiet` is for a save being loaded: no notes.
+func _tick_list(quiet: bool = false) -> void:
+	for item: StringName in CHECKLIST:
+		if not ticked.has(item) and list_met(item):
+			ticked.append(item)
+			if not quiet:
+				Events.list_ticked.emit(item)
+	if phase == 1 and ticked.size() == CHECKLIST.size():
+		phase = 2
+
+
+## Something on the list may have been done away from an adoption. The
+## celebration is sent a moment later, after whatever the purchase itself
+## celebrates.
+func check_list() -> void:
+	_tick_list()
+	var reached: StringName = _mark_celebrated()
+	if reached != &"":
+		_send_reached.call_deferred(reached)
+
+
+func _send_reached(what: StringName) -> void:
+	Events.journey_reached.emit(what, level)
+
+
+## Testing only: mushrooms as if picked.
+func give_test_mushrooms(count: int) -> void:
+	purse += count
+	mushrooms_picked += count
+	check_list()
 
 
 ## The farm opens at level 1; the keepsake stands at the sanctuary's gate
@@ -1225,6 +1325,7 @@ func plant_bed(cell: Vector2i, crop: StringName = CARROT) -> bool:
 	var piece: Dictionary = placed[placed_at(cell)]
 	piece.planted = day
 	piece.crop = String(crop)
+	check_list()
 	return true
 
 

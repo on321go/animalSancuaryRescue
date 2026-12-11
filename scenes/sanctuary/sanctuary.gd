@@ -169,6 +169,8 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	# Everyone is home: nobody is left sitting in the wagon.
 	GameState.travelling.clear()
 	Events.adoption_completed.connect(_on_adoption_completed)
+	# Phase 1 can be completed by something other than an adoption.
+	Events.journey_reached.connect(func(_what: StringName, _level: int) -> void: _place_journey_things())
 	Events.pal_kept.connect(_on_pal_kept)
 
 

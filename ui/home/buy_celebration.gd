@@ -49,6 +49,9 @@ var _hold: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _done: IconButton
 var _badge_level: int = 0
+## A phase completed while another celebration was still playing: it waits
+## for that one's banner to be put away.
+var _waiting: Array[int] = []
 
 
 func _ready() -> void:
@@ -89,6 +92,9 @@ func _on_bought(what: StringName, id: StringName) -> void:
 ## A level reached, or a phase completed. At a phase's end the level is one
 ## line of its banner, not a celebration of its own.
 func _on_reached(what: StringName, level: int) -> void:
+	if what == &"phase" and (_hold or banner or _banner_in >= 0.0):
+		_waiting = [level]
+		return
 	last = what
 	_time = 0.0
 	_badge_level = level
@@ -96,7 +102,7 @@ func _on_reached(what: StringName, level: int) -> void:
 		var done: int = GameState.phase - 1
 		_big()
 		title = "Phase %d complete!" % done
-		lines = ["%d homes found · Level %d" % [GameState.PHASE_GOALS[done - 1], level], "A keepsake waits at the sanctuary's gate"]
+		lines = ["%d homes found · Level %d" % [GameState.homes_found, level], "A keepsake waits at the sanctuary's gate"]
 		return
 	_hold = true
 	_pop(_player_on_screen() + Vector2(0, -60), 46)
@@ -138,6 +144,8 @@ func close_banner() -> void:
 	# With the confetti long gone nothing else would draw again, and the
 	# banner's picture would stay on the screen.
 	queue_redraw()
+	if not _waiting.is_empty():
+		_on_reached(&"phase", _waiting.pop_back())
 
 
 func _clear() -> void:
@@ -146,6 +154,7 @@ func _clear() -> void:
 	_stars.clear()
 	_rockets.clear()
 	_banner_in = -1.0
+	_waiting.clear()
 	if banner or _hold:
 		banner = true
 		close_banner()
