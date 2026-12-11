@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0 or position.distance_to(leader.position) > NEAR * 1.6:
 		_wait = randf_range(0.8, 2.4)
 		var target: Vector2 = leader.position + Vector2(randf_range(-NEAR, NEAR), randf_range(-NEAR * 0.6, NEAR * 0.6))
-		if not _sanctuary.hen_ground(target):
+		if not _sanctuary.hen_ground(target) or leader.hidden_at(target, 12.0, 0.0):
 			target = leader.position
 		_go(target)
 

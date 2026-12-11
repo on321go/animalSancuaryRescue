@@ -37,6 +37,9 @@ var _home: Vector2
 var _roam_wait: float = 2.0
 var _time: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Outside with a bear out: scared, on its bed, and not to be cared for until
+## the bear has gone. Its mending keeps running.
+var _cowering: bool = false
 
 
 func setup(animal_record: Dictionary, world_pos: Vector2, roam: Rect2) -> void:
@@ -131,8 +134,17 @@ func _resting_animation() -> StringName:
 	return &"sleep" if progress() < 0.34 else &"idle"
 
 
+## Scared of a bear that is out, and keeping to its bed.
+func is_scared() -> bool:
+	return _cowering
+
+
 func _on_interact(by: Player) -> void:
 	if _busy:
+		return
+	if _cowering:
+		# Too scared for care until the bear has gone.
+		_emote(Emote.Kind.UNSURE)
 		return
 	if _riding:
 		# In the wagon: a tap is still just a closer look. Getting out again
@@ -323,6 +335,24 @@ func _process(delta: float) -> void:
 	if not _busy and not _riding and barn_roam.has_area() and bool(record.get("barn", false)) != _inside:
 		_change_place()
 		return
+	if _cowering and (_inside or _riding or not GameState.bear_out):
+		_cowering = false
+		visual.position.x = 0.0
+		refresh()
+	if GameState.bear_out and not _busy and not _riding and not _inside:
+		# A bear is out: to its bed, and it stays there. In the barn all is calm.
+		if not _cowering:
+			_cowering = true
+			if _roam_tween:
+				_roam_tween.kill()
+			_emote(Emote.Kind.UNSURE)
+			if position.distance_to(_home) > 4.0:
+				_go_home()
+			else:
+				visual.call(&"play", _resting_animation())
+		# It trembles where it sits.
+		visual.position.x = roundf(sin(_time * 38.0) * 1.5)
+		return
 	# In the barn everyone walks about; outside, those well enough to play.
 	if _busy or _riding or not (is_playful() or _inside):
 		return
@@ -373,6 +403,8 @@ func _emote(kind: Emote.Kind) -> void:
 
 ## Picture bubbles: one per unmet need, or a sparkling heart when ready.
 func _draw_bubbles() -> void:
+	if _cowering:
+		return
 	var needs: Array = record.needs_today
 	var bob: float = sin(_time * 3.0) * 2.0
 	if record.status == "ready":

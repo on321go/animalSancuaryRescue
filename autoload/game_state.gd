@@ -36,6 +36,17 @@ const MUSHROOMS_GOAL: int = 30
 ## Phase 2's list, under 'Phase 1 complete': attacks to defend the sanctuary
 ## from, and two rows that nothing ticks yet.
 const ATTACKS_GOAL: int = 2
+## What turning a bear away pays, in Heart Tokens.
+const BEAR_REWARD: int = 3
+## The bear's ring: its parts to begin with, one more for every so many bears
+## turned away, and the most it grows to.
+const BEAR_RING: int = 6
+const BEAR_RING_EVERY: int = 2
+const BEAR_RING_MOST: int = 9
+## Seconds of play from the end of the first visit to the second, and the
+## least and most from the end of any later one to the next.
+const BEAR_SECOND_AFTER: float = 900.0
+const BEAR_RETURN: Vector2 = Vector2(1800.0, 2700.0)
 const PHASE_2_LABELS: Array[String] = [
 	"Defend the sanctuary",
 	"Learn a class",
@@ -150,6 +161,10 @@ var bear_warned: bool = false
 ## sleep ends a visit. `bear_out` once it has walked out of the woods.
 var bear_about: bool = false
 var bear_out: bool = false
+## Visits that have ended, however they ended, and the play_seconds at which
+## the next bear comes by itself (below zero: none is on its way).
+var bear_visits: int = 0
+var bear_due: float = -1.0
 ## Mushrooms picked in all, spent or not, and the checklist's ticks. A tick
 ## once earned is kept.
 var mushrooms_picked: int = 0
@@ -241,6 +256,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_seconds += delta
+	# A bear comes back by itself when its time has come, by day: one due at
+	# dusk or at night waits for the morning.
+	if bear_due >= 0.0 and play_seconds >= bear_due and not bear_about and not DayClock.is_dusk():
+		call_bear()
 	_heal_wait -= delta
 	if _heal_wait <= 0.0:
 		_heal_wait = HEAL_CHECK
@@ -813,6 +832,8 @@ func to_save() -> Dictionary:
 		"has_shovel": has_shovel,
 		"attacks_defended": attacks_defended,
 		"bear_warned": bear_warned,
+		"bear_visits": bear_visits,
+		"bear_due": bear_due,
 		"mushrooms_picked": mushrooms_picked,
 		"ticked": ticked.map(func(item: StringName) -> String: return String(item)),
 		"materials": stock,
@@ -949,6 +970,12 @@ func load_save(data: Dictionary) -> void:
 	bear_warned = bool(data.get("bear_warned", false))
 	bear_about = false
 	bear_out = false
+	bear_visits = int(data.get("bear_visits", 1 if attacks_defended > 0 else 0))
+	bear_due = float(data.get("bear_due", -1.0))
+	# Warned of a bear and none on its way (a save from before bears came
+	# back, or one left in the middle of a visit): one comes as after a first.
+	if bear_warned and bear_due < 0.0:
+		bear_due = play_seconds + BEAR_SECOND_AFTER
 	# A save from before the checklist counts the mushrooms it holds, and has
 	# the ticks for what it has done. One that has had phase 1's celebration
 	# stays complete; any other is in phase 1 until its list is done.
@@ -990,6 +1017,8 @@ func reset() -> void:
 	bear_warned = false
 	bear_about = false
 	bear_out = false
+	bear_visits = 0
+	bear_due = -1.0
 	mushrooms_picked = 0
 	ticked.clear()
 	play_seconds = 0.0
@@ -1269,31 +1298,53 @@ func _send_reached(what: StringName) -> void:
 # --- Phase 2: the bear --------------------------------------------------------
 
 
-## A bear has been spotted: the warning shows, and the bear walks out of the
-## woods once the player is next outdoors at the sanctuary. Nothing while one
-## is already about.
+## A bear has been spotted: the bear walks out of the woods once the player
+## is next outdoors at the sanctuary. The first time the warning's card shows;
+## after that a note at the top of the screen. Nothing while one is already
+## about.
 func call_bear() -> void:
 	if bear_about:
 		return
+	var first: bool = not bear_warned
 	bear_about = true
 	bear_out = false
 	bear_warned = true
-	Events.bear_spotted.emit()
+	bear_due = -1.0
+	if first:
+		Events.bear_spotted.emit()
+	else:
+		Events.journey_noted.emit("!A bear is in the woods")
+
+
+## How many parts the next bear's ring has: more as bears are turned away.
+func bear_ring() -> int:
+	return mini(BEAR_RING_MOST, BEAR_RING + attacks_defended / BEAR_RING_EVERY)
+
+
+## A visit is over, however it ended: the next bear is on its way.
+func _bear_visit_over() -> void:
+	bear_visits += 1
+	bear_due = play_seconds + (BEAR_SECOND_AFTER if bear_visits == 1 else _rng.randf_range(BEAR_RETURN.x, BEAR_RETURN.y))
 
 
 ## The bear has gone back to the woods: scared off, which counts as an attack
-## defended, or having eaten or found nothing, which does not.
+## defended and pays a few Heart Tokens, or having eaten or found nothing,
+## which does neither.
 func bear_left(scared: bool) -> void:
 	bear_about = false
 	bear_out = false
+	_bear_visit_over()
 	if scared:
 		attacks_defended += 1
+		tokens += BEAR_REWARD
+		var paid: String = " · +%d Heart Tokens" % BEAR_REWARD
 		if attacks_defended == ATTACKS_GOAL:
 			Events.journey_noted.emit("Defend the sanctuary from %d attacks" % ATTACKS_GOAL)
+			Events.journey_noted.emit("The bear ran off" + paid)
 		elif attacks_defended < ATTACKS_GOAL:
-			Events.journey_noted.emit("The bear ran off · %d of %d" % [attacks_defended, ATTACKS_GOAL])
+			Events.journey_noted.emit("The bear ran off · %d of %d%s" % [attacks_defended, ATTACKS_GOAL, paid])
 		else:
-			Events.journey_noted.emit("The bear ran off")
+			Events.journey_noted.emit("The bear ran off" + paid)
 	Events.bear_gone.emit(scared)
 
 
@@ -1303,6 +1354,7 @@ func end_bear_visit() -> void:
 	if bear_out:
 		bear_about = false
 		bear_out = false
+		_bear_visit_over()
 
 
 ## The bear ate what grew in a garden bed: the bed is left empty.

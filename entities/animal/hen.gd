@@ -9,11 +9,18 @@ const PICTURE: String = "res://art/farm/pixel/hen.png"
 ## How far from the coop she wanders, and how fast she walks.
 const ROAM: float = Biome.CELL * 3.0
 const SPEED: float = 60.0
+## How far she keeps to the side of a coop's picture and in front of its foot
+## when she would otherwise be behind it: room for a chick beside her.
+const HIDE_SIDE: float = 44.0
+const HIDE_BELOW: float = 20.0
 
 ## Where she goes in and comes out: the ground in front of her coop.
 var home: Vector2
 ## True while she is in the coop for the night.
 var inside: bool = false
+## Sent in by the barn's bell while a bear is about: she stays in the coop
+## until it has gone.
+var sheltered: bool = false
 
 var _sanctuary: Sanctuary
 var _walk: Tween
@@ -77,21 +84,34 @@ func _on_interact(by: Player) -> void:
 	add_child(emote)
 
 
+## The bell by the barn's doors, rung while a bear is about: into the coop.
+func shelter() -> void:
+	if sheltered:
+		return
+	sheltered = true
+	_held = false
+	if not inside:
+		_go(home, _set_inside.bind(true))
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_happy = maxf(0.0, _happy - delta * 0.8)
+	if sheltered and not GameState.bear_about:
+		sheltered = false
 	if inside:
-		# Out again in the morning.
-		if not DayClock.is_dusk():
+		# Out again in the morning, or when the bear has gone.
+		if not DayClock.is_dusk() and not sheltered:
 			_set_inside(false)
 		return
 	queue_redraw()
 	if _moving or _held:
 		return
-	if DayClock.is_dusk():
+	if DayClock.is_dusk() or sheltered:
 		_go(home, _set_inside.bind(true))
 		return
-	_wait -= delta
+	# Left out with a bear out she scurries about: sooner, and faster.
+	_wait -= delta * (4.0 if GameState.bear_out else 1.0)
 	if _wait <= 0.0:
 		_wait = randf_range(2.0, 5.0)
 		for _try: int in 8:
@@ -110,7 +130,20 @@ func _clear_way(target: Vector2) -> bool:
 		var at: Vector2 = position.lerp(target, float(i) / steps)
 		if _sanctuary.cell_at(at) != from_cell and not _sanctuary.hen_ground(at):
 			return false
+		if hidden_at(at, HIDE_SIDE, HIDE_BELOW):
+			return false
 	return _sanctuary.hen_ground(target)
+
+
+## True where a coop's picture would hide whoever stands at `at`, or stands
+## within `side` of there to either side or `below` in front of its foot. She
+## keeps far enough off that her chicks, close by her, are never hidden.
+func hidden_at(at: Vector2, side: float, below: float) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"coop"):
+		var coop: Coop = node as Coop
+		if coop and coop.hides(at, side, below):
+			return true
+	return false
 
 
 func _go(target: Vector2, then: Callable = Callable()) -> void:
@@ -119,7 +152,8 @@ func _go(target: Vector2, then: Callable = Callable()) -> void:
 		_facing = signf(target.x - position.x)
 	_moving = true
 	_walk = create_tween()
-	_walk.tween_property(self, "position", target, maxf(0.05, position.distance_to(target) / SPEED))
+	var speed: float = SPEED * (2.2 if GameState.bear_out and not sheltered else 1.0)
+	_walk.tween_property(self, "position", target, maxf(0.05, position.distance_to(target) / speed))
 	_walk.tween_callback(func() -> void:
 		_moving = false
 		if then.is_valid():

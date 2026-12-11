@@ -275,6 +275,13 @@ func ring_bell(indoors: bool) -> int:
 			resident.record.erase("barn")
 		else:
 			resident.record.barn = true
+	if not indoors and GameState.bear_about:
+		# While a bear is about the bell also sends the hens, and their chicks
+		# with them, into the coop.
+		for node: Node in get_tree().get_nodes_in_group(&"hen"):
+			var hen: Hen = node as Hen
+			if hen and _biome.is_ancestor_of(hen):
+				hen.shelter()
 	return called
 
 

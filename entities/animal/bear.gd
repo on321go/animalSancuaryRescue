@@ -17,8 +17,11 @@ const BACK: String = "res://art/animals/pixel/bear_back.png"
 ## How tall the bear stands in the world's pixels. The player is 90. To try
 ## another size, change this one number (Joey chooses between 130 and 180).
 const HEIGHT: float = 130.0
-## The parts of its ring, and how far a bang carries, in cells.
+## The parts of its ring to begin with (it grows as bears are turned away:
+## GameState.bear_ring), and how far a bang carries, in cells.
 const RING: int = 6
+## What each pal near adds to a bang, in parts of the ring.
+const PAL_PART: float = 1.0 / 3.0
 const REACH_CELLS: float = 5.0
 ## One part comes back for every this many seconds with no bang in range.
 const REFILL_SECONDS: float = 8.0
@@ -37,7 +40,10 @@ const CARROT_FLIGHT: float = 0.5
 ## For testing a size without changing the file: set before a bear is made.
 static var height: float = HEIGHT
 
-var nerve: int = RING
+## How many parts this bear's ring has, and how many are left. A part can be
+## partly gone: pals near add a third of a part to each bang.
+var ring: int = RING
+var nerve: float = RING
 var state: State = State.COMING
 ## What it is eating in State.EATING: &"crop", &"carrot" or &"sniff".
 var eating: StringName = &""
@@ -69,6 +75,8 @@ func setup(biome: Biome, sanctuary: Sanctuary, den: Vector2) -> void:
 	_sanctuary = sanctuary
 	_den = den
 	position = den
+	ring = GameState.bear_ring()
+	nerve = ring
 	_head_for_food()
 
 
@@ -89,15 +97,16 @@ func in_reach(from: Vector2) -> bool:
 	return position.distance_to(from) <= REACH_CELLS * Biome.CELL
 
 
-## A bang of the shovel. In range it takes one part of the ring and the bear
-## flinches a step back; with the last part it runs. False out of range.
-func hear_bang(from: Vector2) -> bool:
+## A bang of the shovel. In range it takes one part of the ring, and a third
+## of a part more for each of `pals` near, and the bear flinches a step back;
+## with the ring empty it runs. False out of range.
+func hear_bang(from: Vector2, pals: int = 0) -> bool:
 	if not is_about() or not in_reach(from):
 		return false
-	nerve -= 1
+	nerve -= 1.0 + pals * PAL_PART
 	_quiet = 0.0
-	if nerve <= 0:
-		nerve = 0
+	if nerve <= 0.001:
+		nerve = 0.0
 		_go_home(true)
 		return true
 	var away: Vector2 = (position - from).normalized() if position.distance_to(from) > 1.0 else Vector2.UP
@@ -186,7 +195,7 @@ func _process(delta: float) -> void:
 		_quiet += delta
 		if _quiet >= REFILL_SECONDS:
 			_quiet = 0.0
-			nerve = mini(RING, nerve + 1)
+			nerve = minf(ring, nerve + 1.0)
 	match state:
 		State.COMING:
 			if _advance(WALK * delta):
@@ -235,7 +244,7 @@ func _done_eating() -> void:
 
 ## Where the dot for one part of the ring is drawn, over the bear's head.
 func pip_at(part: int) -> Vector2:
-	return Vector2((part - (RING - 1) / 2.0) * 22.0, -height - 22.0)
+	return Vector2((part - (ring - 1) / 2.0) * 22.0, -height - 22.0)
 
 
 static func _picture(path: String) -> Texture2D:
@@ -263,13 +272,14 @@ func _draw() -> void:
 	if not away:
 		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.45))
 		var radius: float = wide * 0.62
-		var part: float = TAU / RING
-		for i: int in RING:
+		var part: float = TAU / ring
+		for i: int in ring:
 			var from: float = -PI / 2.0 + i * part + 0.07
-			var filled: bool = i < nerve
-			draw_arc(Vector2.ZERO, radius, from, from + part - 0.14, 14, Color("5a2a22") if filled else Color(1, 1, 1, 0.55), 13.0, true)
-			if filled:
-				draw_arc(Vector2.ZERO, radius, from + 0.03, from + part - 0.17, 14, Color("ff6a3d"), 8.0, true)
+			# How much of this part is left: a part partly gone is thinner.
+			var left: float = clampf(nerve - i, 0.0, 1.0)
+			draw_arc(Vector2.ZERO, radius, from, from + part - 0.14, 14, Color("5a2a22") if left > 0.0 else Color(1, 1, 1, 0.55), 13.0, true)
+			if left > 0.0:
+				draw_arc(Vector2.ZERO, radius, from + 0.03, from + part - 0.17, 14, Color("ff6a3d"), maxf(3.0, 8.0 * left), true)
 	var lift: float = 0.0
 	var shake: float = 0.0
 	if state == State.FLINCH:
@@ -284,10 +294,14 @@ func _draw() -> void:
 	if not away:
 		# The ring again as a row of dots over its head, where every part
 		# shows: the bear itself hides the back of the ring.
-		for i: int in RING:
+		for i: int in ring:
 			var dot: Vector2 = pip_at(i)
+			var left: float = clampf(nerve - i, 0.0, 1.0)
 			draw_circle(dot, 9.0, Color("5a2a22"))
-			draw_circle(dot, 6.0, Color("ff6a3d") if i < nerve else Color("fff7e8"))
+			# A part partly gone is a smaller dot on the empty one.
+			draw_circle(dot, 6.0, Color("ff6a3d") if left >= 1.0 else Color("fff7e8"))
+			if left > 0.0 and left < 1.0:
+				draw_circle(dot, maxf(2.5, 6.0 * left), Color("ff6a3d"))
 	if has_carrot:
 		# The carrot, flying in an arc and then lying where it landed.
 		var t: float = _carrot_flight

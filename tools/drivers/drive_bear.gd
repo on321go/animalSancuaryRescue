@@ -114,7 +114,7 @@ func stand_by(b: Node2D, cells: float) -> void:
 func ring_on_screen(b: Node2D) -> int:
 	var seen: Image = await screen()
 	var filled: int = 0
-	for i: int in 6:
+	for i: int in int(b.get(&"ring")):
 		var at: Vector2i = Vector2i(on_screen(b.position + (b.call(&"pip_at", i) as Vector2)))
 		if not Rect2i(0, 0, 1280, 720).has_point(at):
 			return -1
@@ -181,7 +181,7 @@ func _run() -> void:
 		if title:
 			title.call(&"close") if title.has_method(&"close") else title.queue_free()
 		await wait(2.5)
-		check(not warning.get(&"showing") and not state.get(&"bear_about"), "and none comes by itself")
+		check(not warning.get(&"showing") and not state.get(&"bear_about"), "and none comes at once")
 		print("FAILS %d" % fails)
 		quit(fails)
 		return
@@ -247,6 +247,14 @@ func _run() -> void:
 	seen = await screen()
 	var gold: Color = seen.get_pixelv(Vector2i((map.call(&"marker_at", shovel.position) as Vector2).round()))
 	var brown: Color = seen.get_pixelv(Vector2i(((map.call(&"marker_at", b.position) as Vector2) + Vector2(4, -1)).round()))
+	# The shovel's dot pulses beside the bear's head and its ring crosses it: read again until it is clear.
+	t = 0.0
+	while not (near(gold, Color("ffd24a"), 0.15) and near(brown, Color("8a4630"), 0.15)) and t < 2.0:
+		await wait(0.15)
+		t += 0.15
+		seen = await screen()
+		gold = seen.get_pixelv(Vector2i((map.call(&"marker_at", shovel.position) as Vector2).round()))
+		brown = seen.get_pixelv(Vector2i(((map.call(&"marker_at", b.position) as Vector2) + Vector2(4, -1)).round()))
 	check(near(gold, Color("ffd24a"), 0.15) and near(brown, Color("8a4630"), 0.15), "on the screen: the shovel's gold dot and the bear's brown head on the map (%s, %s)" % [gold.to_html(false), brown.to_html(false)])
 	await shot("b2a_map")
 	await stand(yard)
@@ -324,7 +332,7 @@ func _run() -> void:
 	await wait(0.3)
 	check(bear() == null and not state.get(&"bear_about") and state.get(&"attacks_defended") == 1, "back in the woods it is gone: one attack defended")
 	check(map.call(&"bear_world") == Vector2.INF, "and off the mini-map")
-	check(note.get(&"text") == "The bear ran off · 1 of 2", "and a note says so ('%s')" % note.get(&"text"))
+	check(note.get(&"text") == "The bear ran off · 1 of 2 · +3 Heart Tokens", "and a note says so ('%s')" % note.get(&"text"))
 	check(state.call(&"bed_state", bed) == &"planted", "the bed keeps its crop")
 	# The Journey page.
 	events.emit_signal(&"journey_requested")
@@ -345,9 +353,11 @@ func _run() -> void:
 	await shot("b8_settings")
 	await stand(yard)
 	await click(center(button))
-	await wait(0.4)
-	check(not settings.visible and warning.get(&"showing") and state.get(&"bear_about"), "it puts the settings away and gives the warning")
-	await click(center(warning.get(&"_done")))
+	t = 0.0
+	while note.get(&"text") != "A bear is in the woods" and t < 6.0:
+		await wait(0.2)
+		t += 0.2
+	check(not settings.visible and not warning.get(&"showing") and state.get(&"bear_about") and note.get(&"text") == "A bear is in the woods", "it puts the settings away and a bear is about: a note this time, not the card ('%s')" % note.get(&"text"))
 	await wait(0.6)
 	b = bear()
 	check(b != null and not shovel.visible, "the bear comes again, and no second shovel stands by the doors")
@@ -371,9 +381,7 @@ func _run() -> void:
 	# With no bed planted it sniffs about and leaves.
 	await stand(yard)
 	state.call(&"call_bear")
-	await wait(0.3)
-	await click(center(warning.get(&"_done")))
-	await wait(0.6)
+	await wait(0.9)
 	b = bear()
 	hurry(b, 2.0)
 	t = 0.0
@@ -409,9 +417,7 @@ func _run() -> void:
 	# A morning ends a visit that was out; one only warned of still comes.
 	await stand(yard)
 	state.call(&"call_bear")
-	await wait(0.3)
-	await click(center(warning.get(&"_done")))
-	await wait(0.6)
+	await wait(0.9)
 	check(bear() != null and state.get(&"bear_out"), "a bear is out again")
 	state.call(&"end_bear_visit")
 	check(not state.get(&"bear_about") and state.get(&"attacks_defended") == 2, "a morning ends its visit, nothing counted")

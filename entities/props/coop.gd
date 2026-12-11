@@ -74,7 +74,17 @@ func _init() -> void:
 	pick_radius = 50.0
 
 
+## True where this coop's picture would hide whoever stands at `at` (world
+## pixels), or within `side` of there to either side or `below` in front of
+## its foot.
+func hides(at: Vector2, side: float, below: float) -> bool:
+	var extent: Vector2 = _picture(&"coop_open").get_size()
+	var from_foot: Vector2 = at - global_position
+	return absf(from_foot.x) < extent.x / 2.0 + side and from_foot.y < below and from_foot.y > -extent.y - side
+
+
 func _ready() -> void:
+	add_to_group(&"coop")
 	_night = DayClock.is_night()
 	Events.day_ended.connect(queue_redraw.unbind(1))
 	Events.morning_started.connect(queue_redraw.unbind(1))

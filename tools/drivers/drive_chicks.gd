@@ -222,14 +222,19 @@ func _run() -> void:
 	var far: float = 0.0
 	var moved: float = 0.0
 	var starts: Array[Vector2] = []
+	var behind: bool = false
 	for chick: Node2D in chicks():
 		starts.append(chick.position)
 	for i: int in 30:
 		await wait(0.5)
 		for chick: Node2D in chicks():
 			far = maxf(far, chick.position.distance_to((chick.get(&"leader") as Node2D).position))
+			behind = behind or coop.call(&"hides", chick.position, 0.0, 0.0)
+		for one: Node2D in hens():
+			behind = behind or coop.call(&"hides", one.position, 0.0, 0.0)
 	for i: int in chicks().size():
 		moved = maxf(moved, chicks()[i].position.distance_to(starts[i]))
+	check(not behind, "and no hen or chick is ever behind the coop's picture")
 	check(far < 120.0 and moved > 10.0, "over fifteen seconds no chick is ever far from its hen, and they move about (%.0f at most, moved %.0f)" % [far, moved])
 	# On the screen.
 	for one: Node2D in hens():
@@ -237,8 +242,17 @@ func _run() -> void:
 	for chick: Node2D in chicks():
 		chick.call(&"_stop")
 		chick.set_process(false)
+	# A hen or the player standing in front of a chick hides it, as they
+	# should: they are out of the picture while it is read. The coop never
+	# hides one (the hens keep out from behind it), so it stays.
+	for one: Node2D in hens():
+		one.visible = false
+	player.visible = false
 	await wait(0.2)
 	var seen: Image = await screen()
+	for one: Node2D in hens():
+		one.visible = true
+	player.visible = true
 	var drawn: bool = true
 	for chick: Node2D in chicks():
 		drawn = drawn and down(seen, on_screen(chick, Vector2(0, -8)), 14.0) > 20 and down(before, on_screen(chick, Vector2(0, -8)), 14.0) < 5

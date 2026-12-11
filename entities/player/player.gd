@@ -289,7 +289,15 @@ func bang() -> bool:
 	visual.face(found.position.x - position.x)
 	visual.play_pose(&"bang")
 	get_tree().create_timer(bang_pause).timeout.connect(visual.end_pose.bind(&"bang"))
-	return found.hear_bang(position)
+	if not found.in_reach(position):
+		return false
+	# Each pal along and near the bear joins in, and adds to the bang.
+	var pals: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"pal"):
+		var pal: Pal = node as Pal
+		if pal and pal.join_bang(found):
+			pals += 1
+	return found.hear_bang(position, pals)
 
 
 ## Throw a carrot the bear's way: it aims itself. It costs one from the stock.

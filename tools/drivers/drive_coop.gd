@@ -314,7 +314,7 @@ func _run() -> void:
 	var out_still: bool = true
 	for one: Node2D in hens():
 		out_still = out_still and one.visible and not one.is_in_group(&"resident")
-	check(out_still, "the barn's bell leaves the hens alone")
+	check(out_still and not state.get(&"bear_about"), "with no bear about the barn's bell leaves the hens alone")
 	sanc.call(&"ring_bell", true)
 	# Dusk and night.
 	clock.set(&"day_seconds", float(clock.get(&"DUSK_AT")) + 1.0)

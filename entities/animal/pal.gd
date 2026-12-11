@@ -7,7 +7,9 @@ extends Interactable
 ## wagon, and goes through signs with them, until it is told to stay home
 ## again. While the player befriends a wild animal it hangs back out of the
 ## way. A pal is company only: it never helps find animals, and wild animals
-## take no notice of it. From its card it can also be petted, or given a berry
+## take no notice of it. A bear is the one exception: a pal along and near it
+## joins in each bang of the shovel (join_bang), and a pal at home keeps to
+## its cushion while one is out. From its card it can also be petted, or given a berry
 ## as a treat: the first of either makes it happy until the next morning,
 ## which only shows. Nothing happens if a day is skipped.
 
@@ -79,6 +81,8 @@ var held: bool = false
 ## The player is on the way over to say hello: at home it waits for them.
 var _awaited: bool = false
 var _happy_heart: float = 0.0
+## At home with a bear out: it keeps to its cushion.
+var _cowering: bool = false
 
 
 func setup(animal_record: Dictionary, biome: Biome, home_pos: Vector2, roam: Rect2) -> void:
@@ -135,6 +139,20 @@ func set_along(along: bool) -> void:
 
 func is_happy() -> bool:
 	return GameState.pal_is_happy(record)
+
+
+## The player bangs the shovel at a bear. A pal that is along and within the
+## bang's reach of the bear hops and joins in: true if it did. No commands.
+func join_bang(bear: Bear) -> bool:
+	if mode != Mode.ALONG or _busy or _caring or not bear.in_reach(position):
+		return false
+	_face(bear.position.x - position.x)
+	visual.call(&"play", &"happy")
+	get_tree().create_timer(0.6).timeout.connect(func() -> void:
+		if not _caring and not _busy:
+			_set_moving(_moving, true)
+	)
+	return true
 
 
 ## Not while it is hanging back from a wild animal.
@@ -294,6 +312,19 @@ func _process(delta: float) -> void:
 func _process_home(delta: float) -> void:
 	if held or _awaited:
 		return
+	if GameState.bear_out:
+		# A bear is out: back to its cushion, and it stays there.
+		if not _cowering:
+			_cowering = true
+			if _roam_tween:
+				_roam_tween.kill()
+			_face(_home.x - position.x)
+			visual.call(&"play", &"hop")
+			_roam_tween = create_tween()
+			_roam_tween.tween_property(self, "position", _home, maxf(0.05, position.distance_to(_home) / 220.0))
+			_roam_tween.tween_callback(func() -> void: visual.call(&"play", &"idle"))
+		return
+	_cowering = false
 	_roam_wait -= delta
 	if _roam_wait > 0.0:
 		return
