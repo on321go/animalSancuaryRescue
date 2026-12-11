@@ -8,7 +8,8 @@ extends SceneTree
 ## 'Phase 1 complete!': after 'Welcome home!' is put away when the home is
 ## the last, a moment after the pick when a mushroom is. An older save counts
 ## the mushrooms it holds and has the ticks for what it has done, with no
-## notes; one that has had the celebration stays complete; one marked past
+## notes; one that has had the celebration stays complete (after it the page
+## lists phase 1 as one ticked row and a placeholder for phase 2); one marked past
 ## phase 1 but never celebrated follows the list. PHASE=2: the ticks and the
 ## count of mushrooms picked are saved.
 var out: String = OS.get_environment("SHOTS")
@@ -104,11 +105,11 @@ func ticks() -> Array:
 	return (state.get(&"ticked") as Array).duplicate()
 
 ## The Journey page as drawn: for each row, whether a green tick shows there.
-func ticks_on_screen(bag: Control) -> Array[bool]:
+func ticks_on_screen(bag: Control, rows: int = 5) -> Array[bool]:
 	var seen: Image = await screen()
 	var panel: Control = bag.get(&"_panel")
 	var drawn: Array[bool] = []
-	for i: int in 5:
+	for i: int in rows:
 		var at: Vector2i = Vector2i((panel.global_position + (bag.call(&"list_row", i) as Vector2) + Vector2(0, -9)).round())
 		var c: Color = seen.get_pixelv(at)
 		if not near(c, GREEN) and not near(c, CREAM):
@@ -282,7 +283,9 @@ func _run() -> void:
 	check(party.get(&"last") == &"phase" and not party.get(&"banner") and party.call(&"pieces") == 0 and state.call(&"celebration_owed") == &"", "once only")
 	events.emit_signal(&"journey_requested")
 	await wait(0.4)
-	check(await ticks_on_screen(bag) == [true, true, true, true, true], "the Journey page shows all five ticked")
+	var rows: Array = bag.call(&"journey_rows")
+	check(rows.size() == 2 and rows[0] == [true, "Phase 1 complete", ""] and rows[1] == [false, "Keep the sanctuary safe", "Soon"], "the Journey page's list is now two rows: phase 1 complete, and phase 2's placeholder marked 'Soon'")
+	check(await ticks_on_screen(bag, 2) == [true, false] and panel.size.y == 560.0, "on the screen: the first ticked, the second not, on a shorter card")
 	await shot("k7_journey_done")
 	bag.call(&"close")
 	var done: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)
@@ -305,6 +308,7 @@ func _run() -> void:
 	state.call(&"load_save", done)
 	check(state.get(&"phase") == 2 and state.call(&"has_keepsake") and state.call(&"celebration_owed") == &"", "a save that has had the celebration stays complete, owed nothing")
 	check(ticks() == [&"homes", &"mushrooms", &"furniture"], "its list shows what it has done (%s)" % [ticks()])
+	check((bag.call(&"journey_rows") as Array)[0] == [true, "Phase 1 complete", "3 of 5"], "as '3 of 5' beside 'Phase 1 complete'")
 	check(note.get(&"text") == "" and (note.get(&"_next") as Array).is_empty(), "and loading it shows no note")
 	var old: Dictionary = done.duplicate(true)
 	for key: String in ["ticked", "mushrooms_picked", "celebrated_phase", "celebrated_level"]:
