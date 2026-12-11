@@ -73,6 +73,18 @@ func _ready() -> void:
 		rain.draw.connect(_draw_test_rain.bind(rain))
 		rain.pressed.connect(func() -> void: Weather.turn(not Weather.raining))
 		_panel.add_child(rain)
+		# And a bear: the warning, then the visit, whatever the phase.
+		var bear: BaseButton = BaseButton.new()
+		bear.name = "TestBear"
+		bear.focus_mode = Control.FOCUS_NONE
+		bear.size = TEST_RAIN_SIZE
+		bear.position = Vector2(108 + TEST_RAIN_SIZE.x + 10, 22)
+		bear.draw.connect(_draw_test_bear.bind(bear))
+		bear.pressed.connect(func() -> void:
+			close()
+			GameState.call_bear()
+		)
+		_panel.add_child(bear)
 	visible = false
 
 
@@ -103,6 +115,16 @@ func _draw_test(button: BaseButton) -> void:
 	var font: Font = get_theme_default_font()
 	button.draw_string(font, Vector2(0, 28), "Test: +%d" % TEST_MUSHROOMS, HORIZONTAL_ALIGNMENT_CENTER, TEST_SIZE.x, 18, Color("5a4a42"))
 	button.draw_string(font, Vector2(0, 50), "mushrooms: %d" % GameState.mushrooms_owned(), HORIZONTAL_ALIGNMENT_CENTER, TEST_SIZE.x, 15, Color("8a7a6c"))
+
+
+func _draw_test_bear(button: BaseButton) -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("f6dcd2") if GameState.bear_about else Color("f4e3c8")
+	style.set_corner_radius_all(18)
+	button.draw_style_box(style, Rect2(Vector2.ZERO, TEST_RAIN_SIZE))
+	var font: Font = get_theme_default_font()
+	button.draw_string(font, Vector2(0, 28), "Test: bear", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 16, Color("5a4a42"))
+	button.draw_string(font, Vector2(0, 50), "about" if GameState.bear_about else "call", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 15, Color("8a7a6c"))
 
 
 func _draw_test_rain(button: BaseButton) -> void:

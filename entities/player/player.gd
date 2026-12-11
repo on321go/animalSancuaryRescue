@@ -17,6 +17,14 @@ const HOLD_TO_STEER_DELAY: float = 0.22
 @export var action_cooldown: float = 10.0
 ## All actions are locked this long after any one, so reactions can be seen.
 @export var action_pause: float = 2.0
+## Seconds before the shovel can be banged again, and how long a bang holds
+## the player still.
+@export var bang_cooldown: float = 1.5
+@export var bang_pause: float = 0.5
+
+## Keys for the two bear moves' cooldowns, beside the befriending actions'.
+const BANG: int = -1
+const THROW: int = -2
 
 ## Off while a full-screen card is open.
 var input_enabled: bool = true:
@@ -233,6 +241,65 @@ func perform_action(action: TrustEncounter.Action) -> void:
 		# Too nervous (or nobody about): the food goes on the ground, a
 		# step in front of the player.
 		_biome.place_food(position + (toward - position).normalized() * Biome.CELL, action)
+
+
+# --- A bear about: Bang and Carrot ------------------------------------------
+
+
+## The bear that is about and can still be scared or fed, or null: none, or
+## the player is driving or indoors.
+func bear() -> Bear:
+	if _vehicle != null or _biome == null:
+		return null
+	var island: Island = _biome as Island
+	if island and island.indoors():
+		return null
+	for node: Node in get_tree().get_nodes_in_group(&"bear"):
+		var found: Bear = node as Bear
+		if found and found.is_about():
+			return found
+	return null
+
+
+func _bear_move_free(key: int) -> bool:
+	return input_enabled and _vehicle == null and _action_lock <= 0.0 and _cooldowns.get(key, 0.0) <= 0.0 and bear() != null
+
+
+## The shovel is needed for a bang.
+func can_bang() -> bool:
+	return GameState.has_shovel and _bear_move_free(BANG)
+
+
+func can_throw() -> bool:
+	return _bear_move_free(THROW) and not bear().has_carrot
+
+
+## 1 = just used, 0 = ready again.
+func bear_cooldown_ratio(key: int) -> float:
+	return clampf(_cooldowns.get(key, 0.0) / (bang_cooldown if key == BANG else action_cooldown), 0.0, 1.0)
+
+
+## Bang the shovel on the ground and yell. True if the bear was in range.
+func bang() -> bool:
+	var found: Bear = bear()
+	_cooldowns[BANG] = bang_cooldown
+	_action_lock = bang_pause
+	stop()
+	_steering = false
+	visual.face(found.position.x - position.x)
+	visual.play_pose(&"bang")
+	get_tree().create_timer(bang_pause).timeout.connect(visual.end_pose.bind(&"bang"))
+	return found.hear_bang(position)
+
+
+## Throw a carrot the bear's way: it aims itself. It costs one from the stock.
+func throw_carrot() -> void:
+	var found: Bear = bear()
+	_cooldowns[THROW] = action_cooldown
+	_action_lock = bang_pause
+	if found.throw_carrot(position):
+		GameState.use_carrot()
+		reach(found.position, bang_pause)
 
 
 ## Show what the player is doing for an animal, facing it.

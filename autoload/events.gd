@@ -65,6 +65,12 @@ signal journey_reached(what: StringName, level: int)
 ## One of phase 1's checklist was ticked (see GameState.CHECKLIST).
 signal list_ticked(item: StringName)
 ## The keepsake at the gate was tapped: show the Journey page in the bag.
+## Phase 2: a bear has been spotted (the warning shows); it has gone again,
+## scared off or not.
+signal bear_spotted
+signal bear_gone(scared: bool)
+## A note for the top of the screen, like a tick's.
+signal journey_noted(text: String)
 signal journey_requested
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)

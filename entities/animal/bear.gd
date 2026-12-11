@@ -1,0 +1,299 @@
+class_name Bear
+extends Node2D
+## Phase 2's first predator. It walks out of the woods above the sanctuary
+## towards the garden bed that is furthest grown, to eat what grows there. It
+## wants food, never animals, and it is never hurt: the player scares it off
+## with noise. Its nerve is a ring of parts under it, the trust ring in
+## reverse: each bang of the shovel in range takes one, and with none left it
+## turns and runs back to the woods. The parts show again as a row of dots
+## over its head. Left alone the ring fills back. A thrown
+## carrot draws it aside to eat, which buys time. Design Bible: 'Phase 2
+## opens' and what follows it.
+
+enum State { COMING, FLINCH, TO_CARROT, EATING, FLEEING, LEAVING }
+
+const ANGRY: String = "res://art/animals/pixel/bear_angry.png"
+const BACK: String = "res://art/animals/pixel/bear_back.png"
+## How tall the bear stands in the world's pixels. The player is 90. To try
+## another size, change this one number (Joey chooses between 130 and 180).
+const HEIGHT: float = 130.0
+## The parts of its ring, and how far a bang carries, in cells.
+const RING: int = 6
+const REACH_CELLS: float = 5.0
+## One part comes back for every this many seconds with no bang in range.
+const REFILL_SECONDS: float = 8.0
+const WALK: float = 40.0
+const LEAVE: float = 90.0
+const FLEE: float = 300.0
+## How long it eats at a bed or a carrot, or sniffs about with no bed planted.
+const EAT_SECONDS: float = 4.0
+## How long a bang stops it for, and how far it steps back.
+const FLINCH_SECONDS: float = 1.0
+const FLINCH_STEP: float = Biome.CELL
+## How far from the bear a thrown carrot lands, in cells.
+const CARROT_CELLS: int = 3
+const CARROT_FLIGHT: float = 0.5
+
+## For testing a size without changing the file: set before a bear is made.
+static var height: float = HEIGHT
+
+var nerve: int = RING
+var state: State = State.COMING
+## What it is eating in State.EATING: &"crop", &"carrot" or &"sniff".
+var eating: StringName = &""
+## Where a thrown carrot lies (or is flying to), and whether there is one.
+var carrot_at: Vector2
+var has_carrot: bool = false
+
+var _biome: Biome
+var _sanctuary: Sanctuary
+var _den: Vector2
+## The bed it is after, as the sanctuary's cell, or (-1, -1).
+var _bed: Vector2i = Vector2i(-1, -1)
+var _path: PackedVector2Array = PackedVector2Array()
+var _path_index: int = 0
+var _quiet: float = 0.0
+var _wait: float = 0.0
+var _flinch_to: Vector2
+var _carrot_from: Vector2
+var _carrot_flight: float = 1.0
+var _facing: float = 1.0
+var _moving: bool = false
+var _time: float = 0.0
+
+static var _pictures: Dictionary[String, Texture2D] = {}
+
+
+func setup(biome: Biome, sanctuary: Sanctuary, den: Vector2) -> void:
+	_biome = biome
+	_sanctuary = sanctuary
+	_den = den
+	position = den
+	_head_for_food()
+
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _ready() -> void:
+	add_to_group(&"bear")
+
+
+## True while it can still be scared or fed: not once it has turned to go.
+func is_about() -> bool:
+	return state != State.FLEEING and state != State.LEAVING
+
+
+func in_reach(from: Vector2) -> bool:
+	return position.distance_to(from) <= REACH_CELLS * Biome.CELL
+
+
+## A bang of the shovel. In range it takes one part of the ring and the bear
+## flinches a step back; with the last part it runs. False out of range.
+func hear_bang(from: Vector2) -> bool:
+	if not is_about() or not in_reach(from):
+		return false
+	nerve -= 1
+	_quiet = 0.0
+	if nerve <= 0:
+		nerve = 0
+		_go_home(true)
+		return true
+	var away: Vector2 = (position - from).normalized() if position.distance_to(from) > 1.0 else Vector2.UP
+	_flinch_to = position + away * FLINCH_STEP
+	if not _biome.is_walkable(_biome.world_to_cell(_flinch_to)):
+		_flinch_to = position
+	_facing = signf(from.x - position.x) if absf(from.x - position.x) > 1.0 else _facing
+	state = State.FLINCH
+	_wait = FLINCH_SECONDS
+	_moving = false
+	return true
+
+
+## A carrot thrown from `from`. It aims itself: it lands a few cells from the
+## bear, on its side away from the bed it is after, and the bear goes to it.
+## False if it already has one, or has turned to go.
+func throw_carrot(from: Vector2) -> bool:
+	if not is_about() or has_carrot:
+		return false
+	var away: Vector2 = position - _food_world()
+	away = away.normalized() if away.length() > 1.0 else Vector2.UP
+	var cell: Vector2i = _biome.nearest_walkable(_biome.world_to_cell(position + away * CARROT_CELLS * Biome.CELL))
+	carrot_at = _biome.cell_to_world(cell)
+	has_carrot = true
+	_carrot_from = from + Vector2(0, -40)
+	_carrot_flight = 0.0
+	if state != State.FLINCH:
+		_head_for_carrot()
+	return true
+
+
+## Where the food it came for is: its bed, or the middle of the yard.
+func _food_world() -> Vector2:
+	if _bed.x >= 0 and GameState.bed_state(_bed) != &"" and GameState.bed_state(_bed) != &"empty":
+		return _biome.cell_to_world(_sanctuary.origin + _bed)
+	return _biome.cell_to_world(_sanctuary.origin + _sanctuary.size_cells / 2)
+
+
+func _head_for_food() -> void:
+	_bed = GameState.bear_bed()
+	var food: Vector2 = _food_world()
+	var goal: Vector2i = _biome.approach_cell(food, position) if _bed.x >= 0 else _biome.nearest_walkable(_biome.world_to_cell(food))
+	_walk_to(_biome.cell_to_world(goal))
+	state = State.COMING
+
+
+func _head_for_carrot() -> void:
+	_walk_to(carrot_at)
+	state = State.TO_CARROT
+
+
+func _go_home(scared: bool) -> void:
+	_walk_to(_den)
+	state = State.FLEEING if scared else State.LEAVING
+	has_carrot = false
+
+
+func _walk_to(world_pos: Vector2) -> void:
+	_path = _biome.find_path(position, world_pos)
+	_path_index = 0
+
+
+## Walk along the path. True once at its end.
+func _advance(step: float) -> bool:
+	_moving = false
+	while _path_index < _path.size() and step > 0.0:
+		var to: Vector2 = _path[_path_index] - position
+		var distance: float = to.length()
+		if distance <= step:
+			position = _path[_path_index]
+			_path_index += 1
+			step -= distance
+		else:
+			position += to / distance * step
+			if absf(to.x) > 0.5:
+				_facing = signf(to.x)
+			step = 0.0
+		_moving = true
+	return _path_index >= _path.size()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_carrot_flight = minf(1.0, _carrot_flight + delta / CARROT_FLIGHT)
+	if is_about():
+		_quiet += delta
+		if _quiet >= REFILL_SECONDS:
+			_quiet = 0.0
+			nerve = mini(RING, nerve + 1)
+	match state:
+		State.COMING:
+			if _advance(WALK * delta):
+				state = State.EATING
+				eating = &"crop" if _bed.x >= 0 else &"sniff"
+				_wait = EAT_SECONDS
+		State.TO_CARROT:
+			if _advance(WALK * 1.5 * delta):
+				state = State.EATING
+				eating = &"carrot"
+				_wait = EAT_SECONDS
+		State.FLINCH:
+			position = position.move_toward(_flinch_to, 200.0 * delta)
+			_wait -= delta
+			if _wait <= 0.0:
+				if has_carrot:
+					_head_for_carrot()
+				else:
+					_head_for_food()
+		State.EATING:
+			_moving = false
+			_wait -= delta
+			if _wait <= 0.0:
+				_done_eating()
+		State.FLEEING, State.LEAVING:
+			var left: float = position.distance_to(_den)
+			modulate.a = clampf(left / (Biome.CELL * 2.0), 0.0, 1.0)
+			if _advance((FLEE if state == State.FLEEING else LEAVE) * delta):
+				GameState.bear_left(state == State.FLEEING)
+				queue_free()
+	queue_redraw()
+
+
+func _done_eating() -> void:
+	match eating:
+		&"carrot":
+			has_carrot = false
+			_head_for_food()
+		&"crop":
+			GameState.bear_eats(_bed)
+			_go_home(false)
+		_:
+			_go_home(false)
+	eating = &""
+
+
+## Where the dot for one part of the ring is drawn, over the bear's head.
+func pip_at(part: int) -> Vector2:
+	return Vector2((part - (RING - 1) / 2.0) * 22.0, -height - 22.0)
+
+
+static func _picture(path: String) -> Texture2D:
+	if not _pictures.has(path):
+		_pictures[path] = load(path)
+	return _pictures[path]
+
+
+## The size it is drawn at now, for whoever needs to read it from the screen.
+func drawn_size() -> Vector2:
+	var angry: Vector2 = _picture(ANGRY).get_size()
+	return angry * (height / angry.y)
+
+
+func _draw() -> void:
+	var away: bool = not is_about()
+	var picture: Texture2D = _picture(BACK if away else ANGRY)
+	var extent: Vector2 = picture.get_size()
+	# Both views are drawn to one scale, the side view's.
+	var scale_by: float = height / _picture(ANGRY).get_size().y
+	var wide: float = _picture(ANGRY).get_size().x * scale_by
+	# Its shadow, then the ring of its nerve.
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, wide * 0.42, Color(0, 0, 0, 0.2))
+	if not away:
+		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.45))
+		var radius: float = wide * 0.62
+		var part: float = TAU / RING
+		for i: int in RING:
+			var from: float = -PI / 2.0 + i * part + 0.07
+			var filled: bool = i < nerve
+			draw_arc(Vector2.ZERO, radius, from, from + part - 0.14, 14, Color("5a2a22") if filled else Color(1, 1, 1, 0.55), 13.0, true)
+			if filled:
+				draw_arc(Vector2.ZERO, radius, from + 0.03, from + part - 0.17, 14, Color("ff6a3d"), 8.0, true)
+	var lift: float = 0.0
+	var shake: float = 0.0
+	if state == State.FLINCH:
+		shake = roundf(sin(_time * 40.0) * 3.0)
+	elif state == State.EATING:
+		lift = -absf(sin(_time * 7.0)) * 4.0
+	elif _moving:
+		lift = absf(sin(_time * (14.0 if away else 6.0))) * 5.0
+	draw_set_transform(Vector2(shake, -roundf(lift)), 0.0, Vector2((1.0 if away else _facing) * scale_by, scale_by))
+	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), 2.0 - extent.y))
+	draw_set_transform(Vector2.ZERO)
+	if not away:
+		# The ring again as a row of dots over its head, where every part
+		# shows: the bear itself hides the back of the ring.
+		for i: int in RING:
+			var dot: Vector2 = pip_at(i)
+			draw_circle(dot, 9.0, Color("5a2a22"))
+			draw_circle(dot, 6.0, Color("ff6a3d") if i < nerve else Color("fff7e8"))
+	if has_carrot:
+		# The carrot, flying in an arc and then lying where it landed.
+		var t: float = _carrot_flight
+		var at: Vector2 = _carrot_from.lerp(carrot_at, t) + Vector2(0, -sin(t * PI) * 90.0) - position
+		draw_set_transform(at, t * TAU if t < 1.0 else 0.6)
+		draw_colored_polygon(PackedVector2Array([Vector2(-6, -9), Vector2(6, -9), Vector2(0, 14)]), Color("f28c38"))
+		draw_line(Vector2(0, -9), Vector2(-4, -17), Color("4fa35a"), 3.0, true)
+		draw_line(Vector2(0, -9), Vector2(4, -17), Color("4fa35a"), 3.0, true)
+		draw_set_transform(Vector2.ZERO)

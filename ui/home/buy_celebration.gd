@@ -133,6 +133,11 @@ func _big() -> void:
 	_banner_in = BANNER_AFTER
 
 
+## A celebration is playing or its banner is up.
+func busy() -> bool:
+	return _hold or banner or _banner_in >= 0.0
+
+
 func close_banner() -> void:
 	if not banner:
 		return
@@ -146,6 +151,9 @@ func close_banner() -> void:
 	queue_redraw()
 	if not _waiting.is_empty():
 		_on_reached(&"phase", _waiting.pop_back())
+	elif last == &"phase" and GameState.phase == 2 and not GameState.bear_warned:
+		# Phase 2 opens: the warning follows phase 1's banner.
+		GameState.call_bear()
 
 
 func _clear() -> void:

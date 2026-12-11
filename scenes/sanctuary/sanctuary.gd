@@ -24,6 +24,11 @@ var door_cell: Vector2i
 var barn_cell: Vector2i
 ## The bell by the barn's doors.
 var bell: BarnBell
+var shovel: Shovel
+## How far to the right of the barn's doors the shovel leans.
+const SHOVEL_SHIFT: float = 76.0
+## How many cells above the land owned the bear walks out of the woods.
+const DEN_CELLS: int = 8
 @export var meadow_sign_cell: Vector2i = Vector2i(1, 7)
 @export var town_sign_cell: Vector2i = Vector2i(18, 7)
 @export var board_cell: Vector2i = Vector2i(10, 4)
@@ -76,6 +81,8 @@ var _refused_time: float = 0.0
 ## Build the sanctuary into a map, with its top-left corner at a cell.
 func setup(biome: Biome, at: Vector2i) -> void:
 	_biome = biome
+	# A morning: a bear that was out last night has gone.
+	GameState.end_bear_visit()
 	origin = at
 	add_to_group(&"sanctuary")
 	position = Vector2(at * Biome.CELL)
@@ -102,6 +109,11 @@ func setup(biome: Biome, at: Vector2i) -> void:
 	bell = BarnBell.make(false, biome as Island)
 	bell.position = foot + Vector2(BELL_SHIFT, 6.0)
 	biome.entities.add_child(bell)
+	# The shovel leans on the wall beside the barn doors once a bear is
+	# warned of, until it is taken.
+	shovel = Shovel.new()
+	shovel.position = foot + Vector2(BARN_SHIFT + SHOVEL_SHIFT, 2.0)
+	biome.entities.add_child(shovel)
 	var bell_cell: Vector2i = Vector2i(floori((foot.x - position.x + BELL_SHIFT) / Biome.CELL), cottage_rect.end.y)
 	for cell: Vector2i in [door_cell + Vector2i.LEFT, door_cell, bell_cell, barn_cell + Vector2i.LEFT, barn_cell]:
 		_reserved[cell] = true
@@ -785,7 +797,27 @@ func _refresh_open_cells() -> void:
 	_overlay.queue_redraw()
 
 
+## Where a bear walks out of the woods: above the middle of the land owned.
+func den_cell() -> Vector2i:
+	var bounds: Rect2i = GameState.land_bounds()
+	return _biome.nearest_walkable(origin + Vector2i(bounds.position.x + bounds.size.x / 2, bounds.position.y - DEN_CELLS))
+
+
+## A bear warned of walks out once the player is outdoors on the sanctuary's
+## land, on foot, with no card up.
+func _send_bear() -> void:
+	var player: Player = _biome.player
+	if player == null or not player.input_enabled or player.is_driving() or not contains(player.position):
+		return
+	GameState.bear_out = true
+	var bear: Bear = Bear.new()
+	_biome.entities.add_child(bear)
+	bear.setup(_biome, self, _biome.cell_to_world(den_cell()))
+
+
 func _process(delta: float) -> void:
+	if GameState.bear_about and not GameState.bear_out:
+		_send_bear()
 	if _refused_time > 0.0:
 		_refused_time -= delta
 		_overlay.queue_redraw()

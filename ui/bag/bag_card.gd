@@ -21,8 +21,6 @@ const POCKET_ROW: float = 64.0
 const LIST_TOP: float = 482.0
 const LIST_ROW: float = 38.0
 const LIST_EDGE: float = 14.0
-## Phase 2's row, until phase 2 has a list of its own: a placeholder.
-const PHASE_2_ROW: String = "Keep the sanctuary safe"
 
 var _panel: Control
 ## Which page shows: &"bag" or &"journey". The bag shows first at each opening.
@@ -262,14 +260,17 @@ func _draw_journey(font: Font) -> void:
 ## The page's rows, each [ticked, what it says, its count or ""]. In phase 1,
 ## its checklist. After it, phase 1 as one ticked row (with how many of its
 ## list were done, if not all: a save from before the list) and phase 2's
-## placeholder.
+## list: attacks defended, counted, and two rows nothing ticks yet.
 func journey_rows() -> Array[Array]:
 	var rows: Array[Array] = []
 	if GameState.phase > 1:
 		var all: int = GameState.CHECKLIST.size()
 		var done: int = GameState.ticked.size()
 		rows.append([true, "Phase 1 complete", "" if done >= all else "%d of %d" % [done, all]])
-		rows.append([false, PHASE_2_ROW, "Soon"])
+		var defended: int = mini(GameState.attacks_defended, GameState.ATTACKS_GOAL)
+		rows.append([defended >= GameState.ATTACKS_GOAL, GameState.PHASE_2_LABELS[0], "%d of %d attacks" % [defended, GameState.ATTACKS_GOAL]])
+		for i: int in range(1, GameState.PHASE_2_LABELS.size()):
+			rows.append([false, GameState.PHASE_2_LABELS[i], "Soon"])
 		return rows
 	for item: StringName in GameState.CHECKLIST:
 		rows.append([GameState.is_ticked(item), GameState.CHECKLIST_LABELS[item], GameState.list_count(item)])

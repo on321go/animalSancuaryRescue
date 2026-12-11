@@ -129,7 +129,7 @@ func screen_of(world: Vector2) -> Vector2:
 func rows(settings: Control) -> Array[Control]:
 	var res: Array[Control] = []
 	for c: Node in (settings.get(&"_panel") as Control).get_children():
-		if c is BaseButton and not (c is IconButton) and c.name != &"TestMushrooms" and c.name != &"TestRain":
+		if c is BaseButton and not (c is IconButton) and c.name != &"TestMushrooms" and c.name != &"TestRain" and c.name != &"TestBear":
 			res.append(c)
 	return res
 

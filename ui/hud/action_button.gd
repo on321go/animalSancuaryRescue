@@ -3,6 +3,11 @@ extends BaseButton
 ## Big round picture button for the trust encounter. No text needed.
 
 var action: TrustEncounter.Action = TrustEncounter.Action.WAIT
+## &"bang" draws the shovel in place of the action's picture: a bear's button.
+var icon: StringName = &"":
+	set(value):
+		icon = value
+		queue_redraw()
 ## Pulses a ring to suggest "try this one".
 var hinting: bool = false:
 	set(value):
@@ -67,7 +72,18 @@ func _draw() -> void:
 	draw_circle(center + (Vector2(0, 3) if pressed_now else Vector2.ZERO), radius, fill)
 	var c: Vector2 = center + (Vector2(0, 3) if pressed_now else Vector2.ZERO)
 	var ink: Color = Color("5a4a42")
-	match action:
+	if icon == &"bang":
+		# A shovel coming down, and the noise it makes.
+		draw_set_transform(c + Vector2(-4, 4), 0.5)
+		draw_line(Vector2(0, -40), Vector2(0, 10), Color("8a5a34"), 8.0, true)
+		draw_line(Vector2(-9, -40), Vector2(9, -40), Color("8a5a34"), 7.0, true)
+		draw_colored_polygon(PackedVector2Array([Vector2(-15, 8), Vector2(15, 8), Vector2(13, 30), Vector2(0, 40), Vector2(-13, 30)]), Color("8f9aa6"))
+		draw_set_transform(Vector2.ZERO)
+		for i: int in 3:
+			var angle: float = -PI * 0.55 + i * 0.45
+			var from: Vector2 = c + Vector2(-30, 26) + Vector2.RIGHT.rotated(angle + PI * 0.75) * 16.0
+			draw_line(from, from + Vector2.RIGHT.rotated(angle + PI * 0.75) * 12.0, Color("e0902a"), 4.5, true)
+	match action if icon == &"" else -1:
 		TrustEncounter.Action.WAIT:
 			# A calm face with closed eyes: sit quietly.
 			draw_circle(c, 28.0, Color("f6d2b0"))

@@ -33,6 +33,14 @@ const CHECKLIST_LABELS: Dictionary[StringName, String] = {
 	&"garden": "Build and plant a garden bed",
 }
 const MUSHROOMS_GOAL: int = 30
+## Phase 2's list, under 'Phase 1 complete': attacks to defend the sanctuary
+## from, and two rows that nothing ticks yet.
+const ATTACKS_GOAL: int = 2
+const PHASE_2_LABELS: Array[String] = [
+	"Defend the sanctuary",
+	"Learn a class",
+	"Find the Wolf Den and Bear Cave",
+]
 const BAG_STACK: int = 10
 
 ## Everything that can be built, in the order the tray shows it. Their data
@@ -133,6 +141,15 @@ var phase: int = 1
 ## ahead of these (one from before celebrations) is owed one.
 var celebrated_level: int = 1
 var celebrated_phase: int = 1
+## Phase 2. The shovel by the barn doors has been taken; attacks turned away;
+## the first warning of a bear has been given.
+var has_shovel: bool = false
+var attacks_defended: int = 0
+var bear_warned: bool = false
+## A bear is about: warned of, and until it has left. Not saved: a night's
+## sleep ends a visit. `bear_out` once it has walked out of the woods.
+var bear_about: bool = false
+var bear_out: bool = false
 ## Mushrooms picked in all, spent or not, and the checklist's ticks. A tick
 ## once earned is kept.
 var mushrooms_picked: int = 0
@@ -793,6 +810,9 @@ func to_save() -> Dictionary:
 		"celebrated_level": celebrated_level,
 		"levels_from_one": true,
 		"celebrated_phase": celebrated_phase,
+		"has_shovel": has_shovel,
+		"attacks_defended": attacks_defended,
+		"bear_warned": bear_warned,
 		"mushrooms_picked": mushrooms_picked,
 		"ticked": ticked.map(func(item: StringName) -> String: return String(item)),
 		"materials": stock,
@@ -924,6 +944,11 @@ func load_save(data: Dictionary) -> void:
 	phase = int(data.get("phase", phase_for(homes_found)))
 	celebrated_level = int(data.get("celebrated_level", 0)) + (0 if data.has("levels_from_one") else 1)
 	celebrated_phase = int(data.get("celebrated_phase", 1))
+	has_shovel = bool(data.get("has_shovel", false))
+	attacks_defended = int(data.get("attacks_defended", 0))
+	bear_warned = bool(data.get("bear_warned", false))
+	bear_about = false
+	bear_out = false
 	# A save from before the checklist counts the mushrooms it holds, and has
 	# the ticks for what it has done. One that has had phase 1's celebration
 	# stays complete; any other is in phase 1 until its list is done.
@@ -960,6 +985,11 @@ func reset() -> void:
 	phase = 1
 	celebrated_level = 1
 	celebrated_phase = 1
+	has_shovel = false
+	attacks_defended = 0
+	bear_warned = false
+	bear_about = false
+	bear_out = false
 	mushrooms_picked = 0
 	ticked.clear()
 	play_seconds = 0.0
@@ -1234,6 +1264,69 @@ func check_list() -> void:
 
 func _send_reached(what: StringName) -> void:
 	Events.journey_reached.emit(what, level)
+
+
+# --- Phase 2: the bear --------------------------------------------------------
+
+
+## A bear has been spotted: the warning shows, and the bear walks out of the
+## woods once the player is next outdoors at the sanctuary. Nothing while one
+## is already about.
+func call_bear() -> void:
+	if bear_about:
+		return
+	bear_about = true
+	bear_out = false
+	bear_warned = true
+	Events.bear_spotted.emit()
+
+
+## The bear has gone back to the woods: scared off, which counts as an attack
+## defended, or having eaten or found nothing, which does not.
+func bear_left(scared: bool) -> void:
+	bear_about = false
+	bear_out = false
+	if scared:
+		attacks_defended += 1
+		if attacks_defended == ATTACKS_GOAL:
+			Events.journey_noted.emit("Defend the sanctuary from %d attacks" % ATTACKS_GOAL)
+		elif attacks_defended < ATTACKS_GOAL:
+			Events.journey_noted.emit("The bear ran off · %d of %d" % [attacks_defended, ATTACKS_GOAL])
+		else:
+			Events.journey_noted.emit("The bear ran off")
+	Events.bear_gone.emit(scared)
+
+
+## The world was built again (a morning): a bear that was out has gone, and
+## nothing is counted. One only warned of still comes.
+func end_bear_visit() -> void:
+	if bear_out:
+		bear_about = false
+		bear_out = false
+
+
+## The bear ate what grew in a garden bed: the bed is left empty.
+func bear_eats(cell: Vector2i) -> void:
+	var index: int = placed_at(cell)
+	if index >= 0 and placed[index].id == String(GARDEN_BED):
+		placed[index].erase("planted")
+		placed[index].erase("crop")
+
+
+## The garden bed a bear would go for: the one furthest grown, or (-1, -1)
+## with none planted.
+func bear_bed() -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_grown: float = -1.0
+	for piece: Dictionary in placed:
+		if piece.id != String(GARDEN_BED) or not piece.has("planted"):
+			continue
+		var cell: Vector2i = Vector2i(int(piece.x), int(piece.y))
+		var grown: float = minf(1.0, float(day - int(piece.planted)) / CROP_MORNINGS[bed_crop(cell)])
+		if grown > best_grown:
+			best_grown = grown
+			best = cell
+	return best
 
 
 ## Testing only: mushrooms as if picked.

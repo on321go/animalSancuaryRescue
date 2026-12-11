@@ -4,7 +4,8 @@ extends Node2D
 ## mid-step (both facing right), facing the viewer and facing away. Keep
 ## set_motion(), face() and play_pose() so player.gd does not change.
 ## Poses: "" (standing), "sit", "offer" (holding out a carrot), "offer_berry",
-## "reach" (an empty hand held out), "hum".
+## "reach" (an empty hand held out), "hum", "bang" (the shovel thumped on the
+## ground, with a yell).
 
 var _facing: float = 1.0
 var _moving: bool = false
@@ -95,6 +96,18 @@ func _draw() -> void:
 		BerryBush.draw_berry(self, hand + Vector2(6 * _facing, -5), 5.5)
 		BerryBush.draw_berry(self, hand + Vector2(12 * _facing, 2), 5.0)
 		BerryBush.draw_berry(self, hand + Vector2(3 * _facing, 4), 5.0)
+	elif _pose == &"bang":
+		# The shovel comes down on the ground twice, and the noise rings out.
+		var thump: float = absf(sin(_pose_time * TAU * 2.0))
+		draw_set_transform(Vector2(30 * _facing, 4.0 - thump * 22.0), -0.12 * _facing, Vector2(0.75, 0.75))
+		PixelLook.draw(self, &"barn_shovel", Vector2.ZERO, 0.0)
+		draw_set_transform(Vector2.ZERO)
+		var loud: float = clampf(_pose_time / 0.5, 0.0, 1.0)
+		for i: int in 3:
+			var from: float = -PI / 2.0 + (i - 1) * 0.7 + (0.0 if _facing > 0.0 else 0.0)
+			var out: Vector2 = Vector2(30 * _facing, -2) + Vector2.RIGHT.rotated(from) * (34.0 + loud * 40.0)
+			draw_line(out, out + Vector2.RIGHT.rotated(from) * 16.0, Color(ink, 1.0 - loud), 4.0, true)
+		draw_arc(Vector2(30 * _facing, 0), 20.0 + loud * 60.0, PI, TAU, 20, Color(1.0, 0.8, 0.25, 0.9 * (1.0 - loud)), 5.0, true)
 	elif _pose == &"hum":
 		var head: Vector2 = Vector2(0, -66)
 		for i: int in 3:

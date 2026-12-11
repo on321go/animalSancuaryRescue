@@ -21,6 +21,7 @@ func _ready() -> void:
 	Events.list_ticked.connect(func(item: StringName) -> void:
 		_next.append(GameState.CHECKLIST_LABELS[item])
 	)
+	Events.journey_noted.connect(func(words: String) -> void: _next.append(words))
 
 
 ## Where the note is drawn while one is up.

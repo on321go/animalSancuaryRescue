@@ -3,9 +3,15 @@ extends Control
 ## The things the player can do for a wild animal, always on screen while on
 ## foot: sit quietly, put down a carrot, hum, and offer a foraged berry.
 ## The player decides what is usable (Player.can_use()); this only draws it.
+## While a bear is about, two buttons take their place wherever the player
+## stands outdoors: Bang (the shovel) and Carrot (thrown the bear's way).
 
 var _buttons: Array[ActionButton] = []
 var _row: HBoxContainer
+var _bear_row: HBoxContainer
+## The two bear buttons, for whoever needs to find them: Bang, then Carrot.
+var bang_button: ActionButton
+var throw_button: ActionButton
 
 
 func _ready() -> void:
@@ -34,15 +40,33 @@ func _ready() -> void:
 		button.pressed.connect(_on_pressed.bind(button))
 		_row.add_child(button)
 		_buttons.append(button)
+	_bear_row = _row.duplicate(0) as HBoxContainer
+	for child: Node in _bear_row.get_children():
+		child.free()
+	add_child(_bear_row)
+	bang_button = ActionButton.new()
+	bang_button.icon = &"bang"
+	throw_button = ActionButton.new()
+	throw_button.action = TrustEncounter.Action.TREAT
+	for button: ActionButton in [bang_button, throw_button]:
+		button.custom_minimum_size = Vector2(108, 108)
+		_bear_row.add_child(button)
+	bang_button.pressed.connect(_on_bear_pressed.bind(true))
+	throw_button.pressed.connect(_on_bear_pressed.bind(false))
+	_bear_row.visible = false
 
 
 func _process(_delta: float) -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	_bear_row.visible = player != null and player.input_enabled and player.bear() != null
+	if _bear_row.visible:
+		_show_bear_row(player)
 	_row.visible = (
 		player != null
 		and player.input_enabled
 		and not player.is_driving()
 		and player.actions_allowed()
+		and not _bear_row.visible
 	)
 	if not _row.visible:
 		return
@@ -67,6 +91,32 @@ func _process(_delta: float) -> void:
 			and animal.trust_encounter.last_reaction == TrustEncounter.Reaction.UNSURE
 			and button.action == animal.trust_encounter.preferred
 		)
+
+
+func _show_bear_row(player: Player) -> void:
+	bang_button.cooldown = player.bear_cooldown_ratio(Player.BANG)
+	throw_button.cooldown = player.bear_cooldown_ratio(Player.THROW)
+	throw_button.count = GameState.carrots
+	throw_button.low = GameState.carrots <= GameState.CARROTS_FLOOR
+	for pair: Array in [[bang_button, player.can_bang()], [throw_button, player.can_throw()]]:
+		var button: ActionButton = pair[0]
+		var locked: bool = not pair[1]
+		if button.disabled != locked:
+			button.disabled = locked
+			button.queue_redraw()
+		button.modulate.a = 0.5 if locked else 1.0
+	# Ring Bang while the bear is close enough to hear it.
+	bang_button.hinting = GameState.has_shovel and player.bear().in_reach(player.position)
+
+
+func _on_bear_pressed(bang: bool) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player == null:
+		return
+	if bang and player.can_bang():
+		player.bang()
+	elif not bang and player.can_throw():
+		player.throw_carrot()
 
 
 func _on_pressed(button: ActionButton) -> void:

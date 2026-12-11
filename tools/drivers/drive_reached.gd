@@ -307,7 +307,12 @@ func _run() -> void:
 	var done: Control = party.get(&"_done")
 	await click(done.get_global_rect().get_center())
 	await wait(0.3)
-	check(not party.get(&"banner") and player.get(&"input_enabled"), "the tick puts it away")
+	# Phase 2 opens: the bear's warning follows (drive_bear checks the visit).
+	var warning: Control = hud_card("BearWarning")
+	check(not party.get(&"banner") and warning.get(&"showing") and not player.get(&"input_enabled"), "the tick puts it away, and the bear's warning follows")
+	warning.call(&"close")
+	state.set(&"bear_about", false)
+	check(player.get(&"input_enabled"), "that put away, the player can walk")
 	await wait(4.5)
 	check(party.get(&"last") == &"phase" and not party.get(&"banner") and party.call(&"pieces") == 0, "there is no second celebration for level 3")
 	check(state.get(&"celebrated_level") == 3 and state.get(&"celebrated_phase") == 2, "both are marked as celebrated")
