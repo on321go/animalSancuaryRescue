@@ -217,7 +217,7 @@ func _run() -> void:
 	state.set(&"homes_found", 9)
 	var adopter: String = (state.get(&"requests") as Dictionary).keys()[0]
 	# The level's celebration is drive_reached's business: mark it as had.
-	state.set(&"celebrated_level", 1)
+	state.set(&"celebrated_level", 2)
 	state.call(&"adopt", uid, adopter)
 	check(state.call(&"farm_open") and state.get(&"carrots") == 30, "as the farm opens the stock is 30 (%d)" % state.get(&"carrots"))
 	await wait(0.5)

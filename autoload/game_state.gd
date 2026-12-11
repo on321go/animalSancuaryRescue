@@ -19,6 +19,8 @@ const WISH_UNASKED: float = 4.0
 const BAG_SLOTS: int = 6
 ## Homes to find for each level, and by the end of each phase (phase 1 first).
 const HOMES_PER_LEVEL: int = 10
+## A new game is level 1; the farm opens at level 2, with the tenth home.
+const FARM_LEVEL: int = 2
 const PHASE_GOALS: Array[int] = [20]
 ## Phase 1's checklist, in the order the Journey page lists it. Phase 1 is
 ## complete when every one is ticked, whichever comes last.
@@ -125,11 +127,11 @@ var homes_found: int = 0
 ## A level for every HOMES_PER_LEVEL homes found, and the phase the player is
 ## in: 1 until the first of PHASE_GOALS is met. Saved, so that a later build
 ## can tell a level just reached from one reached before.
-var level: int = 0
+var level: int = 1
 var phase: int = 1
 ## The level and the phase that have had their celebration. A save that is
 ## ahead of these (one from before celebrations) is owed one.
-var celebrated_level: int = 0
+var celebrated_level: int = 1
 var celebrated_phase: int = 1
 ## Mushrooms picked in all, spent or not, and the checklist's ticks. A tick
 ## once earned is kept.
@@ -789,6 +791,7 @@ func to_save() -> Dictionary:
 		"level": level,
 		"phase": phase,
 		"celebrated_level": celebrated_level,
+		"levels_from_one": true,
 		"celebrated_phase": celebrated_phase,
 		"mushrooms_picked": mushrooms_picked,
 		"ticked": ticked.map(func(item: StringName) -> String: return String(item)),
@@ -915,9 +918,11 @@ func load_save(data: Dictionary) -> void:
 	tokens = int(data.get("tokens", 0))
 	# A save from before homes were counted starts from the animals adopted.
 	homes_found = int(data.get("homes_found", animals_with_status(&"adopted").size()))
-	level = int(data.get("level", level_for(homes_found)))
+	# Levels go by the homes found. A save from when they started at 0 has
+	# had the celebrations it had: each is one higher now.
+	level = level_for(homes_found)
 	phase = int(data.get("phase", phase_for(homes_found)))
-	celebrated_level = int(data.get("celebrated_level", 0))
+	celebrated_level = int(data.get("celebrated_level", 0)) + (0 if data.has("levels_from_one") else 1)
 	celebrated_phase = int(data.get("celebrated_phase", 1))
 	# A save from before the checklist counts the mushrooms it holds, and has
 	# the ticks for what it has done. One that has had phase 1's celebration
@@ -951,9 +956,9 @@ func load_save(data: Dictionary) -> void:
 func reset() -> void:
 	day = 1
 	homes_found = 0
-	level = 0
+	level = 1
 	phase = 1
-	celebrated_level = 0
+	celebrated_level = 1
 	celebrated_phase = 1
 	mushrooms_picked = 0
 	ticked.clear()
@@ -1238,10 +1243,10 @@ func give_test_mushrooms(count: int) -> void:
 	check_list()
 
 
-## The farm opens at level 1; the keepsake stands at the sanctuary's gate
+## The farm opens at level 2; the keepsake stands at the sanctuary's gate
 ## once phase 1 is complete.
 func farm_open() -> bool:
-	return level >= 1
+	return level >= FARM_LEVEL
 
 
 func has_keepsake() -> bool:
@@ -1465,7 +1470,7 @@ func sell_goods() -> int:
 
 
 static func level_for(homes: int) -> int:
-	return homes / HOMES_PER_LEVEL
+	return 1 + homes / HOMES_PER_LEVEL
 
 
 ## 1 until the first goal is met, 2 until the second, and so on.

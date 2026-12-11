@@ -1,7 +1,7 @@
 extends SceneTree
 ## The journey's celebrations. The tenth home: nothing until the result
 ## closes, then a level's celebration (a pop of confetti, the jump, no
-## townsfolk or fireworks) and a banner that says "Level 1!" and that the farm
+## townsfolk or fireworks) and a banner that says "Level 2!" and that the farm
 ## is open; the Farm sign stands at the first field. An undone adoption
 ## celebrates nothing. The twentieth, after dark and the last of the checklist: the big one, once, with
 ## "Phase 1 complete!", and the keepsake stands at the gate; a tap on it opens
@@ -173,9 +173,9 @@ func _run() -> void:
 		check(hud_card("TitleCard") == null or hud_card("TitleCard").is_queued_for_deletion(), "the title card is put away")
 		check(party.get(&"last") == &"phase" and party.call(&"pieces") >= 80, "and the phase's celebration plays (%d pieces)" % party.call(&"pieces"))
 		check(await banner_up(party, 4.0) and party.get(&"title") == "Phase 1 complete!", "with its banner")
-		check(state.get(&"celebrated_level") == 2 and state.get(&"celebrated_phase") == 2 and state.call(&"celebration_owed") == &"", "nothing more is owed")
+		check(state.get(&"celebrated_level") == 3 and state.get(&"celebrated_phase") == 2 and state.call(&"celebration_owed") == &"", "nothing more is owed")
 		var saved: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("user://save.json")) as Dictionary).game
-		check(int(saved.celebrated_level) == 2 and int(saved.celebrated_phase) == 2, "and the save file says so")
+		check(int(saved.celebrated_level) == 3 and int(saved.celebrated_phase) == 2, "and the save file says so")
 		await click(Vector2(120, 600))
 		await wait(0.3)
 		check(not party.get(&"banner") and player.get(&"input_enabled"), "a tap puts the banner away")
@@ -240,14 +240,14 @@ func _run() -> void:
 	check(req_card.call(&"_homes_text") == "10 of 20 homes found" and party.get(&"last") == &"" and party.call(&"pieces") == 0, "while the tenth result shows, nothing plays yet")
 	await click(center(undo))
 	await wait(0.6)
-	check(state.get(&"homes_found") == 9 and state.get(&"level") == 0 and party.get(&"last") == &"" and party.call(&"pieces") == 0 and props("FarmSign").is_empty(), "undone, the tenth celebrates nothing and opens nothing")
+	check(state.get(&"homes_found") == 9 and state.get(&"level") == 1 and party.get(&"last") == &"" and party.call(&"pieces") == 0 and props("FarmSign").is_empty(), "undone, the tenth celebrates nothing and opens nothing")
 	tiles = req_card.get(&"_tiles")
 	await click((tiles[0] as Control).get_global_rect().get_center())
 	await wait(0.4)
 	party.set(&"cheered", 0)
 	await click(center(keep))
 	await wait(0.25)
-	check(state.get(&"homes_found") == 10 and state.get(&"level") == 1 and not req_card.visible, "the tick makes it 10 and level 1")
+	check(state.get(&"homes_found") == 10 and state.get(&"level") == 2 and not req_card.visible, "the tick makes it 10 and level 2")
 	check(party.get(&"last") == &"level" and party.call(&"pieces") >= 30 and party.call(&"pieces") < 80, "the level's celebration starts as the result closes: a pop of confetti (%d)" % party.call(&"pieces"))
 	check(int(party.get(&"cheered")) == 0 and not party.get(&"fireworks") and (party.get(&"_sparks") as Array).is_empty(), "with no townsfolk cheering and no fireworks")
 	check(not player.get(&"input_enabled") and not party.get(&"banner"), "the player is held for the moment, the banner not up yet")
@@ -260,11 +260,11 @@ func _run() -> void:
 	check(highest < -15.0, "the player jumps (%.0f)" % highest)
 	check(await banner_up(party, 3.0), "then the banner comes up")
 	var lines: Array = party.get(&"lines")
-	check(party.get(&"title") == "Level 1!" and lines[0] == "10 homes found" and lines[1] == "The farm is open", "it reads 'Level 1!', '10 homes found', 'The farm is open'")
+	check(party.get(&"title") == "Level 2!" and lines[0] == "10 homes found" and lines[1] == "The farm is open", "it reads 'Level 2!', '10 homes found', 'The farm is open'")
 	await wait(0.5)
 	await shot("r2_level_banner")
 	check(state.call(&"farm_open") and props("FarmSign").size() == 1 and props("Keepsake").is_empty(), "the farm is open: the Farm sign stands, and no keepsake yet")
-	check(state.get(&"celebrated_level") == 1 and state.call(&"celebration_owed") == &"", "the level is marked as celebrated")
+	check(state.get(&"celebrated_level") == 2 and state.call(&"celebration_owed") == &"", "the level is marked as celebrated")
 	# Long enough for every piece of confetti to be gone: nothing else is drawing.
 	await wait(2.0)
 	check(party.call(&"pieces") == 0 and await panel_on_screen(), "the banner is still up with the confetti gone")
@@ -294,14 +294,14 @@ func _run() -> void:
 	await wait(0.5)
 	await click(center(keep))
 	await wait(1.3)
-	check(state.get(&"homes_found") == 20 and state.get(&"level") == 2 and state.get(&"phase") == 2, "the twentieth home is level 2 and the end of phase 1")
+	check(state.get(&"homes_found") == 20 and state.get(&"level") == 3 and state.get(&"phase") == 2, "the twentieth home is level 3 and the end of phase 1")
 	check(party.get(&"last") == &"phase" and party.call(&"pieces") >= 80, "the big celebration plays (%d pieces)" % party.call(&"pieces"))
 	check(int(party.get(&"cheered")) >= 2, "townsfolk near by cheer (%d)" % party.get(&"cheered"))
 	check(party.get(&"fireworks") and (party.get(&"_sparks") as Array).size() > 20, "with fireworks after dark (%d sparks)" % (party.get(&"_sparks") as Array).size())
 	await shot("r4_phase_night")
 	check(await banner_up(party, 3.0), "then its banner comes up")
 	lines = party.get(&"lines")
-	check(party.get(&"title") == "Phase 1 complete!" and lines[0] == "20 homes found · Level 2" and lines[1] == "A keepsake waits at the sanctuary's gate", "it reads 'Phase 1 complete!', '20 homes found · Level 2' and where the keepsake is")
+	check(party.get(&"title") == "Phase 1 complete!" and lines[0] == "20 homes found · Level 3" and lines[1] == "A keepsake waits at the sanctuary's gate", "it reads 'Phase 1 complete!', '20 homes found · Level 3' and where the keepsake is")
 	await wait(0.5)
 	await shot("r5_phase_banner")
 	var done: Control = party.get(&"_done")
@@ -309,8 +309,8 @@ func _run() -> void:
 	await wait(0.3)
 	check(not party.get(&"banner") and player.get(&"input_enabled"), "the tick puts it away")
 	await wait(4.5)
-	check(party.get(&"last") == &"phase" and not party.get(&"banner") and party.call(&"pieces") == 0, "there is no second celebration for level 2")
-	check(state.get(&"celebrated_level") == 2 and state.get(&"celebrated_phase") == 2, "both are marked as celebrated")
+	check(party.get(&"last") == &"phase" and not party.get(&"banner") and party.call(&"pieces") == 0, "there is no second celebration for level 3")
+	check(state.get(&"celebrated_level") == 3 and state.get(&"celebrated_phase") == 2, "both are marked as celebrated")
 	# The keepsake at the gate.
 	clock.set(&"day_seconds", 60.0)
 	var keeps: Array[Node2D] = props("Keepsake")
@@ -341,10 +341,10 @@ func _run() -> void:
 	state.call(&"adopt", late, ids[3])
 	await wait(0.3)
 	lines = party.get(&"lines")
-	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 3!" and lines[0] == "30 homes found" and lines[1] == "", "the thirtieth home is 'Level 3!', '30 homes found', with no farm line")
+	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 4!" and lines[0] == "30 homes found" and lines[1] == "", "the thirtieth home is 'Level 4!', '30 homes found', with no farm line")
 	check(await banner_up(party, 3.0), "with its banner")
 	await wait(0.4)
-	await shot("r9_level_3")
+	await shot("r9_level_4")
 	await click(Vector2(120, 600))
 	await wait(0.3)
 	check(props("Keepsake").size() == 1, "there is still one keepsake")
@@ -352,6 +352,7 @@ func _run() -> void:
 	var old: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)
 	old.erase("celebrated_level")
 	old.erase("celebrated_phase")
+	old.erase("levels_from_one")
 	# The rest of its checklist is done; the homes go by its count.
 	old["ticked"] = ["mushrooms", "home", "furniture", "garden"]
 	old["homes_found"] = 12
@@ -362,7 +363,7 @@ func _run() -> void:
 	party.set(&"last", &"")
 	state.call(&"celebrate_owed")
 	await wait(0.2)
-	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 1!", "and gets 'Level 1!'")
+	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 2!", "and gets 'Level 2!'")
 	check(await banner_up(party, 3.0), "with its banner")
 	await click(Vector2(120, 600))
 	await wait(0.3)
@@ -380,6 +381,12 @@ func _run() -> void:
 	old["phase"] = 1
 	state.call(&"load_save", old)
 	check(state.call(&"celebration_owed") == &"", "and one at 7 homes is owed nothing")
+	# A save from when levels started at 0 that had its 'Level 1!' at 10 homes.
+	old["homes_found"] = 12
+	old["celebrated_level"] = 1
+	state.call(&"load_save", old)
+	check(state.get(&"level") == 2 and state.get(&"celebrated_level") == 2 and state.call(&"celebration_owed") == &"", "a save from when levels started at 0, celebrated at 10 homes, is level 2 now and owed nothing")
+	old.erase("celebrated_level")
 	# Left for PHASE=2: past 20 and never celebrated.
 	old["homes_found"] = 23
 	old["level"] = 2

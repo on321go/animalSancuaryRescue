@@ -226,8 +226,6 @@ func _draw_journey(font: Font) -> void:
 	var mid: float = PANEL_SIZE.x / 2.0
 	Badge.draw(_panel, Vector2(mid, 196), 4, GameState.level)
 	var level: String = "Level %d" % GameState.level
-	if GameState.level == 0:
-		level = "First level at %d homes" % GameState.HOMES_PER_LEVEL
 	_centred(font, level, Vector2(mid, 322), 30, Color("5a4a42"))
 	var phase: String = "Phase %d" % GameState.phase
 	if GameState.farm_open():

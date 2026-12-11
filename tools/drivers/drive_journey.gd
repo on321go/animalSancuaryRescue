@@ -117,7 +117,7 @@ func _run() -> void:
 	wagon = main.get_tree().get_first_node_in_group(&"wagon")
 	var ids: Array = state.get(&"ADOPTER_IDS")
 	if phase == "2":
-		check(state.get(&"homes_found") == 10 and state.get(&"level") == 1 and state.get(&"phase") == 1, "after a relaunch the count, the level and the phase are back (%d, %d, %d)" % [state.get(&"homes_found"), state.get(&"level"), state.get(&"phase")])
+		check(state.get(&"homes_found") == 10 and state.get(&"level") == 2 and state.get(&"phase") == 1, "after a relaunch the count, the level and the phase are back (%d, %d, %d)" % [state.get(&"homes_found"), state.get(&"level"), state.get(&"phase")])
 		# A save from before homes were counted: the count is who was adopted.
 		var old: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)
 		old.erase("homes_found")
@@ -126,7 +126,7 @@ func _run() -> void:
 		var adopted: int = (state.call(&"animals_with_status", &"adopted") as Array).size()
 		var pals: int = (state.call(&"pals") as Array).size()
 		state.call(&"load_save", old)
-		check(adopted == 3 and pals == 1 and state.get(&"homes_found") == 3 and state.get(&"level") == 0 and state.get(&"phase") == 1, "an older save counts its %d adopted animals and not its %d pal (%d)" % [adopted, pals, state.get(&"homes_found")])
+		check(adopted == 3 and pals == 1 and state.get(&"homes_found") == 3 and state.get(&"level") == 1 and state.get(&"phase") == 1, "an older save counts its %d adopted animals and not its %d pal (%d)" % [adopted, pals, state.get(&"homes_found")])
 		for i: int in 20:
 			var uid: String = ready_animal("bunny")
 			rec(uid).status = "adopted"
@@ -135,18 +135,18 @@ func _run() -> void:
 		old.erase("level")
 		old.erase("phase")
 		state.call(&"load_save", old)
-		check(state.get(&"homes_found") == 23 and state.get(&"level") == 2 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "and one with 23 adopted is at level 2 with the homes ticked, in phase 1 until its list is done")
+		check(state.get(&"homes_found") == 23 and state.get(&"level") == 3 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "and one with 23 adopted is at level 3 with the homes ticked, in phase 1 until its list is done")
 		state.call(&"reset")
-		check(state.get(&"homes_found") == 0 and state.get(&"level") == 0 and state.get(&"phase") == 1, "a new game starts at nothing")
+		check(state.get(&"homes_found") == 0 and state.get(&"level") == 1 and state.get(&"phase") == 1, "a new game starts at level 1 with nothing found")
 		print("FAILS %d" % fails)
 		quit(fails)
 		return
 	var req_card: Control = find_script(main, "RequestCard")
 	var bag_card: Control = find_script(main, "BagCard")
-	check(state.get(&"homes_found") == 0 and state.get(&"level") == 0 and state.get(&"phase") == 1, "a new game has no homes found, no level, phase 1")
+	check(state.get(&"homes_found") == 0 and state.get(&"level") == 1 and state.get(&"phase") == 1, "a new game has no homes found, level 1, phase 1")
 	check(state.call(&"homes_line") == "0 of 20 homes found", "the line reads '0 of 20 homes found'")
 	# The numbers.
-	check(state.call(&"level_for", 9) == 0 and state.call(&"level_for", 10) == 1 and state.call(&"level_for", 19) == 1 and state.call(&"level_for", 20) == 2 and state.call(&"level_for", 37) == 3, "a level every 10 homes")
+	check(state.call(&"level_for", 0) == 1 and state.call(&"level_for", 9) == 1 and state.call(&"level_for", 10) == 2 and state.call(&"level_for", 19) == 2 and state.call(&"level_for", 20) == 3 and state.call(&"level_for", 37) == 4, "level 1 from the start and a level every 10 homes")
 	check(state.call(&"phase_for", 19) == 1 and state.call(&"phase_for", 20) == 2 and state.call(&"phase_for", 55) == 2, "phase 1 until 20 homes")
 	set_homes(7)
 	check(state.call(&"homes_line") == "7 of 20 homes found", "7 reads '7 of 20 homes found'")
@@ -207,7 +207,7 @@ func _run() -> void:
 	await wait(0.4)
 	await click(center(keep))
 	await wait(0.5)
-	check(state.get(&"homes_found") == 7 and state.get(&"level") == 0 and state.get(&"phase") == 1, "the tick makes it 7")
+	check(state.get(&"homes_found") == 7 and state.get(&"level") == 1 and state.get(&"phase") == 1, "the tick makes it 7")
 	# The bag: two tabs, the bag first.
 	var bag_button: Control = find_script(main, "BagButton")
 	await click(center(bag_button))
@@ -248,7 +248,7 @@ func _run() -> void:
 	check(bag_card.get(&"_page") == &"bag", "opened again, the bag shows first")
 	await click(Vector2(40, 700))
 	await wait(0.3)
-	# The tenth home is level 1; the twentieth is the end of phase 1.
+	# The tenth home is level 2; the twentieth is the end of phase 1.
 	set_homes(19)
 	events.emit_signal(&"adopter_visited", StringName(ids[1]))
 	await wait(0.5)
@@ -259,8 +259,8 @@ func _run() -> void:
 	await shot("c10_result_20")
 	await click(center(keep))
 	await wait(0.5)
-	check(state.get(&"homes_found") == 20 and state.get(&"level") == 2 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "20 homes: level 2, the homes ticked, and phase 1 goes on until its list is done")
-	# Its 'Level 2!' banner is put away.
+	check(state.get(&"homes_found") == 20 and state.get(&"level") == 3 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "20 homes: level 3, the homes ticked, and phase 1 goes on until its list is done")
+	# Its 'Level 3!' banner is put away.
 	await wait(1.6)
 	await click(Vector2(120, 600))
 	await wait(0.3)
@@ -272,7 +272,7 @@ func _run() -> void:
 	await wait(0.4)
 	await click(Vector2(40, 700))
 	await wait(0.5)
-	check(state.get(&"homes_found") == 10 and state.get(&"level") == 1 and state.get(&"phase") == 1, "the tenth home is level 1")
+	check(state.get(&"homes_found") == 10 and state.get(&"level") == 2 and state.get(&"phase") == 1, "the tenth home is level 2")
 	main.call(&"save_game")
 	print("FAILS %d" % fails)
 	quit(fails)

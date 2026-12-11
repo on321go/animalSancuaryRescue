@@ -108,7 +108,7 @@ func _on_reached(what: StringName, level: int) -> void:
 	_pop(_player_on_screen() + Vector2(0, -60), 46)
 	_jump(2)
 	title = "Level %d!" % level
-	lines = ["%d homes found" % (level * GameState.HOMES_PER_LEVEL), "The farm is open" if level == 1 else ""]
+	lines = ["%d homes found" % ((level - 1) * GameState.HOMES_PER_LEVEL), "The farm is open" if level == GameState.FARM_LEVEL else ""]
 	_banner_in = LEVEL_BANNER_AFTER
 
 

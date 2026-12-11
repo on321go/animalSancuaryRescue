@@ -173,7 +173,7 @@ func _run() -> void:
 	rec(uid).status = "ready"
 	state.set(&"homes_found", 9)
 	var adopter: String = (state.get(&"requests") as Dictionary).keys()[0]
-	state.set(&"celebrated_level", 1)
+	state.set(&"celebrated_level", 2)
 	state.call(&"adopt", uid, adopter)
 	await wait(0.5)
 	check(state.call(&"farm_open") and party.get(&"last") == &"" and player.get(&"input_enabled"), "the farm is open (no celebration in the way of this driver)")

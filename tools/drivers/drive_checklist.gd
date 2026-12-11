@@ -4,7 +4,7 @@ extends SceneTree
 ## built and planted. Each is ticked once and kept; a tick shows a small note
 ## at the top of the screen (read from the screen) and a tick on the Journey
 ## page (read from the screen). The twentieth home with the list not done is
-## 'Level 2!' and phase 1 goes on. The last tick, whichever it is, plays
+## 'Level 3!' and phase 1 goes on. The last tick, whichever it is, plays
 ## 'Phase 1 complete!': after 'Welcome home!' is put away when the home is
 ## the last, a moment after the pick when a mushroom is. An older save counts
 ## the mushrooms it holds and has the ticks for what it has done, with no
@@ -227,18 +227,18 @@ func _run() -> void:
 	player.get("camera").call(&"reset_smoothing")
 	await wait(0.5)
 	state.set(&"homes_found", 19)
-	state.set(&"level", 1)
-	state.set(&"celebrated_level", 1)
+	state.set(&"level", 2)
+	state.set(&"celebrated_level", 2)
 	state.call(&"_open_carrot_stock")
 	adopt_one(0)
 	await wait(0.3)
-	check(state.get(&"homes_found") == 20 and state.get(&"level") == 2 and state.get(&"phase") == 1 and ticks().has(&"homes"), "the twentieth home ticks the homes; level 2, and still phase 1")
-	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 2!" and (party.get(&"lines") as Array)[0] == "20 homes found", "it is celebrated as 'Level 2!', '20 homes found'")
+	check(state.get(&"homes_found") == 20 and state.get(&"level") == 3 and state.get(&"phase") == 1 and ticks().has(&"homes"), "the twentieth home ticks the homes; level 3, and still phase 1")
+	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 3!" and (party.get(&"lines") as Array)[0] == "20 homes found", "it is celebrated as 'Level 3!', '20 homes found'")
 	check(note.get(&"text") == "Find 20 homes", "with the note 'Find 20 homes'")
 	check(await banner_up(party, 3.0), "the level's banner comes up")
 	await wait(0.4)
 	check(await note_on_screen(note) and not (note.call(&"note_rect") as Rect2).intersects(Rect2(380, 145, 520, 430)), "the note is on the screen above the banner, not over it")
-	await shot("k3_level2_and_note")
+	await shot("k3_level3_and_note")
 	check(not state.call(&"has_keepsake") and props("Keepsake").is_empty(), "there is no keepsake yet")
 	await click(Vector2(120, 600))
 	await wait(0.4)
@@ -271,7 +271,7 @@ func _run() -> void:
 	check(party.get(&"last") == &"phase" and party.call(&"pieces") >= 80 and not player.get(&"input_enabled"), "put away, the phase's celebration plays (%d pieces)" % party.call(&"pieces"))
 	check(await banner_up(party, 4.0), "then its banner")
 	var lines: Array = party.get(&"lines")
-	check(party.get(&"title") == "Phase 1 complete!" and lines[0] == "22 homes found · Level 2", "it reads 'Phase 1 complete!', '22 homes found · Level 2'")
+	check(party.get(&"title") == "Phase 1 complete!" and lines[0] == "22 homes found · Level 3" and state.get(&"level") >= 3, "it reads 'Phase 1 complete!', '22 homes found · Level 3': phase 2 begins at level 3")
 	await wait(0.4)
 	var seen: Image = await screen()
 	check(near(seen.get_pixel(420, 300), CREAM), "its panel is on the screen")
@@ -311,7 +311,7 @@ func _run() -> void:
 	check((bag.call(&"journey_rows") as Array)[0] == [true, "Phase 1 complete", "3 of 5"], "as '3 of 5' beside 'Phase 1 complete'")
 	check(note.get(&"text") == "" and (note.get(&"_next") as Array).is_empty(), "and loading it shows no note")
 	var old: Dictionary = done.duplicate(true)
-	for key: String in ["ticked", "mushrooms_picked", "celebrated_phase", "celebrated_level"]:
+	for key: String in ["ticked", "mushrooms_picked", "celebrated_phase", "celebrated_level", "levels_from_one"]:
 		old.erase(key)
 	old["purse"] = 12
 	old["home_owned"] = true
