@@ -217,6 +217,8 @@ func _run() -> void:
 	check(warning.get(&"showing") and state.get(&"bear_about") and state.get(&"bear_warned") and not player.get(&"input_enabled"), "put away, the warning follows and the player is held still")
 	check(near(seen.get_pixelv(Vector2i(panel.position + Vector2(panel.size.x - 40, 100))), CREAM) and Rect2(0, 0, 1280, 720).encloses(panel), "on the screen: its card, whole")
 	check(bear() == null, "no bear walks out while the warning is up")
+	var map: Control = hud_card("MiniMap")
+	check(map.call(&"bear_world") == island.call(&"cell_to_world", sanc.call(&"den_cell")) and map.call(&"shovel_world") == shovel.position, "the mini-map marks the woods the bear will come from, and the shovel")
 	await shot("b1_warning")
 	await click(center(warning.get(&"_done")))
 	await wait(0.6)
@@ -239,6 +241,15 @@ func _run() -> void:
 	check(bear_row.visible and not (bar.get(&"_row") as Control).visible and bang.disabled and not throw.disabled, "Bang and Carrot are on the bar at the sanctuary, Bang faded with no shovel")
 	seen = await screen()
 	check(near(seen.get_pixelv(Vector2i(center(throw) + Vector2(-30, 30))), Color("fff7e8")) and Rect2(0, 0, 1280, 720).encloses(bear_row.get_global_rect()), "on the screen: the two buttons, in the bar's place")
+	check(map.call(&"bear_world") == b.position, "the mini-map's bear is where the bear walks")
+	# The player's own dot would cover the shovel's from the yard: read it from further off.
+	await stand(yard + Vector2(30.0 * CELL, 0))
+	seen = await screen()
+	var gold: Color = seen.get_pixelv(Vector2i((map.call(&"marker_at", shovel.position) as Vector2).round()))
+	var brown: Color = seen.get_pixelv(Vector2i(((map.call(&"marker_at", b.position) as Vector2) + Vector2(4, -1)).round()))
+	check(near(gold, Color("ffd24a"), 0.15) and near(brown, Color("8a4630"), 0.15), "on the screen: the shovel's gold dot and the bear's brown head on the map (%s, %s)" % [gold.to_html(false), brown.to_html(false)])
+	await shot("b2a_map")
+	await stand(yard)
 	await shot("b2_shovel_and_bar")
 	await click(on_screen(shovel.position + Vector2(0, -46)))
 	t = 0.0
@@ -247,6 +258,7 @@ func _run() -> void:
 		t += 0.2
 	await wait(0.5)
 	check(state.get(&"has_shovel") and not shovel.visible and note.get(&"text") == "You have the shovel", "a tap takes it: the player has the shovel, it is gone from the wall, and a note says so")
+	check(map.call(&"shovel_world") == Vector2.INF, "and its dot leaves the mini-map")
 	check(b.position.distance_to(bed_world) < far - 20.0 and b.get(&"state") == 0, "meanwhile the bear has come closer to the bed (%d of %d px left)" % [int(b.position.distance_to(bed_world)), int(far)])
 	# A bang out of range does nothing.
 	check(not b.call(&"in_reach", player.position), "the bear is still more than five cells off")
@@ -311,6 +323,7 @@ func _run() -> void:
 		t += 0.2
 	await wait(0.3)
 	check(bear() == null and not state.get(&"bear_about") and state.get(&"attacks_defended") == 1, "back in the woods it is gone: one attack defended")
+	check(map.call(&"bear_world") == Vector2.INF, "and off the mini-map")
 	check(note.get(&"text") == "The bear ran off · 1 of 2", "and a note says so ('%s')" % note.get(&"text"))
 	check(state.call(&"bed_state", bed) == &"planted", "the bed keeps its crop")
 	# The Journey page.

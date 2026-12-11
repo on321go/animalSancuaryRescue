@@ -3,7 +3,9 @@ extends Control
 ## A small map of the whole island in the top right corner, under the day
 ## dial, with a marker for the player and one for the wagon, so a wagon left
 ## behind can be found again. It shows the lie of the land only: never where
-## animals are hiding.
+## animals are hiding. While a bear is about it is marked too, where it walks
+## or, before it is out, where it will come from; and so is the shovel while
+## it waits by the barn doors.
 
 ## Width on screen, in pixels. The height follows the island's shape.
 const WIDTH: float = 244.0
@@ -55,6 +57,50 @@ func marker_at(world_pos: Vector2) -> Vector2:
 	return area.position + share.clamp(Vector2.ZERO, Vector2.ONE) * area.size
 
 
+## Where the bear is in the world while one is about, else Vector2.INF: the
+## bear itself once it is out, before that the place in the woods it comes from.
+func bear_world() -> Vector2:
+	if not GameState.bear_about or not is_instance_valid(_island) or _island.sanctuary == null:
+		return Vector2.INF
+	for node: Node in get_tree().get_nodes_in_group(&"bear"):
+		var bear: Bear = node as Bear
+		if bear and not bear.is_queued_for_deletion():
+			return bear.position
+	return _island.cell_to_world(_island.sanctuary.den_cell())
+
+
+## Where the shovel waits to be taken, else Vector2.INF.
+func shovel_world() -> Vector2:
+	if not is_instance_valid(_island) or _island.sanctuary == null:
+		return Vector2.INF
+	var shovel: Shovel = _island.sanctuary.shovel
+	return shovel.position if shovel and shovel.is_there() else Vector2.INF
+
+
+func _draw_bear_and_shovel() -> void:
+	var beat: float = fmod(_time, 1.6) / 1.6
+	var bear: Vector2 = bear_world()
+	if bear != Vector2.INF:
+		# A brown bear's head; fainter while it is still in the woods.
+		var head: Vector2 = marker_at(bear)
+		var out: float = 1.0 if GameState.bear_out else 0.6
+		draw_arc(head, 8.0 + beat * 10.0, 0.0, TAU, 24, Color(0.9, 0.3, 0.2, 0.9 * (1.0 - beat)), 2.0, true)
+		for ear: float in [-5.0, 5.0]:
+			draw_circle(head + Vector2(ear, -5.0), 4.0, Color("3a1f1a", out))
+		draw_circle(head, 7.5, Color("3a1f1a", out))
+		for ear: float in [-5.0, 5.0]:
+			draw_circle(head + Vector2(ear, -5.0), 2.2, Color("8a4630", out))
+		draw_circle(head, 5.5, Color("8a4630", out))
+		draw_circle(head + Vector2(0, 2.0), 2.4, Color("e0b089", out))
+	var shovel: Vector2 = shovel_world()
+	if shovel != Vector2.INF:
+		# A gold dot that pulses, over the bear's head where the two meet.
+		var at: Vector2 = marker_at(shovel)
+		draw_arc(at, 5.0 + beat * 8.0, 0.0, TAU, 20, Color(1.0, 0.8, 0.25, 1.0 - beat), 2.0, true)
+		draw_circle(at, 5.5, Color("5a4a42"))
+		draw_circle(at, 3.5, Color("ffd24a"))
+
+
 func _draw() -> void:
 	if _picture == null or not is_instance_valid(_island):
 		return
@@ -71,6 +117,7 @@ func _draw() -> void:
 		var parked: Vector2 = marker_at(_island.wagon.position)
 		draw_rect(Rect2(parked - Vector2(7, 5), Vector2(14, 10)), Color("243b6b"))
 		draw_rect(Rect2(parked - Vector2(5, 3), Vector2(10, 6)), Color("5fd0e6"))
+	_draw_bear_and_shovel()
 	# The player: a red dot with a white edge and a slow ring, on top.
 	# Indoors, the dot stays at the home's front door.
 	var indoors_at: Vector2i = _island.town.shop_cell if _island.in_shop() else (_island.sanctuary.door_cell if _island.home_room.current_room() == HomeRoom.SANCTUARY else (_island.sanctuary.barn_cell if _island.in_barn() else _island.town.home_door_cell))
