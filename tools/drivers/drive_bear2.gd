@@ -6,8 +6,8 @@ extends SceneTree
 ## their beds, scared, and cannot be cared for; a pal at home keeps to its
 ## cushion. The bell by the barn's doors then also sends hens and chicks into
 ## the coop, and the animals it calls into the barn are calm. A pal along and
-## near the bear adds a third of a part to a bang (the part partly gone read
-## from the screen as a smaller dot), so five bangs empty a ring of six.
+## near the bear adds nothing to a bang since the Call button (drive_call):
+## six bangs empty a ring of six.
 ## Turning it away pays 3 Heart Tokens, said in its note. The hens come out
 ## when it has gone. The next comes by itself: 15 minutes of play after the
 ## first visit ends, 30 to 45 after a later one, by day only. A ring of seven
@@ -354,19 +354,20 @@ func _run() -> void:
 	hungry.call(&"interact", player)
 	await wait(2.4)
 	check(not (rec(cared[1]).needs_today as Array).has("hungry"), "in the barn the hungry one is fed as usual")
-	# A pal along adds a third of a part to a bang.
+	# A pal along hops with a bang and adds nothing to it (since the Call
+	# button: what a pal takes, it takes by charging; see drive_call).
 	b.position = island.call(&"cell_to_world", island.call(&"nearest_walkable", island.call(&"world_to_cell", yard + Vector2(4.0 * CELL, 0))))
 	b.call(&"_head_for_food")
 	await bang_at(b, bang, along)
-	check(absf(float(b.get(&"nerve")) - (6.0 - 4.0 / 3.0)) < 0.01, "with a pal near, a bang takes a part and a third (%.2f left)" % float(b.get(&"nerve")))
+	check(float(b.get(&"nerve")) == 5.0, "with a pal near, a bang still takes one whole part (%.2f left)" % float(b.get(&"nerve")))
 	var read: Array[int] = await dots(b)
-	check(read == [4, 1, 1], "on the screen: four dots whole, one smaller, one empty (%s)" % str(read))
+	check(read == [5, 0, 1], "on the screen: five dots whole, one empty (%s)" % str(read))
 	await shot("c5_pal_bang")
 	var bangs: int = 1
 	while b.get(&"state") != 4 and bangs < 8:
 		await bang_at(b, bang, along)
 		bangs += 1
-	check(bangs == 5 and b.get(&"state") == 4, "five bangs with one pal empty a ring of six, and the bear runs (%d)" % bangs)
+	check(bangs == 6 and b.get(&"state") == 4, "six bangs empty a ring of six, pal or no pal, and the bear runs (%d)" % bangs)
 	await until(func() -> bool: return bear() == null, 15.0)
 	await wait(0.4)
 	check(state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "turned away: one attack defended and 3 Heart Tokens paid")

@@ -7,13 +7,18 @@ extends Interactable
 ## wagon, and goes through signs with them, until it is told to stay home
 ## again. While the player befriends a wild animal it hangs back out of the
 ## way. A pal is company only: it never helps find animals, and wild animals
-## take no notice of it. A bear is the one exception: a pal along and near it
-## joins in each bang of the shovel (join_bang), and a pal at home keeps to
-## its cushion while one is out. From its card it can also be petted, or given a berry
+## take no notice of it. A bear or a wolf is the one exception: called by the
+## player (the Call button), every pal charges it in turn, along or at home
+## (charge), and each one's noise takes a part of its ring. A pal along and
+## near it also hops with each bang of the shovel, for show (join_bang), and
+## a pal at home keeps to its cushion while one is out. From its card it can also be petted, or given a berry
 ## as a treat: the first of either makes it happy until the next morning,
 ## which only shows. Nothing happens if a day is skipped.
 
 enum Mode { HOME, ALONG, GOING_HOME }
+## A charge, step by step: waiting its turn, running at the predator, making
+## its noise, and (a pal from home) trotting back to its cushion.
+enum Charge { NONE, WAIT, OUT, NOISE, BACK }
 
 ## Where each pal walks relative to the player, in cells, so three do not
 ## pile up on one spot.
@@ -45,6 +50,15 @@ const HAPPY_BOUNCE: float = 1.7
 ## For a pet or a treat it steps up this far to one side of the player
 ## (pixels), where the player's hand reaches.
 const CARE_REACH: float = 58.0
+
+## A charge: how fast it runs at the predator, how short of it it stops
+## (cells), how long its noise lasts and when in it the part goes, and how
+## long it keeps trying to reach a predator before giving up.
+const CHARGE_SPEED: float = 520.0
+const CHARGE_SHORT_CELLS: float = 1.5
+const NOISE_SECONDS: float = 0.8
+const NOISE_LANDS: float = 0.2
+const CHARGE_LONGEST: float = 6.0
 
 @export var follow_speed: float = 300.0
 ## When it has fallen a few cells behind.
@@ -83,6 +97,12 @@ var _awaited: bool = false
 var _happy_heart: float = 0.0
 ## At home with a bear out: it keeps to its cushion.
 var _cowering: bool = false
+## Where it is in a charge, the predator charged, and the step's clock.
+var charging: Charge = Charge.NONE
+var _prey: Bear
+var _charge_time: float = 0.0
+var _charge_think: float = 0.0
+var _noise_made: bool = false
 
 
 func setup(animal_record: Dictionary, biome: Biome, home_pos: Vector2, roam: Rect2) -> void:
@@ -142,7 +162,8 @@ func is_happy() -> bool:
 
 
 ## The player bangs the shovel at a bear. A pal that is along and within the
-## bang's reach of the bear hops and joins in: true if it did. No commands.
+## bang's reach of the bear hops with it: true if it did. Only for show: the
+## help a pal gives is its charge.
 func join_bang(bear: Bear) -> bool:
 	if mode != Mode.ALONG or _busy or _caring or not bear.in_reach(position):
 		return false
@@ -155,9 +176,138 @@ func join_bang(bear: Bear) -> bool:
 	return true
 
 
-## Not while it is hanging back from a wild animal.
+## Whether it would answer a call: not while it is being petted or fed, is
+## busy with something else, or is charging already.
+func can_charge() -> bool:
+	return charging == Charge.NONE and not _busy and not _caring and mode != Mode.GOING_HOME
+
+
+## Called by the player: after `wait` seconds (its turn) it runs at the
+## predator, stops short, bounces and makes its noise, which takes a part of
+## the ring, then goes back to the player's side or to its cushion.
+func charge(bear: Bear, wait: float) -> void:
+	if not can_charge():
+		return
+	if _roam_tween:
+		_roam_tween.kill()
+	_stop()
+	_hanging = false
+	held = false
+	_awaited = false
+	_busy = true
+	_prey = bear
+	charging = Charge.WAIT
+	_charge_time = wait
+	_face(bear.position.x - position.x)
+	visual.call(&"play", &"idle")
+
+
+func _process_charge(delta: float) -> void:
+	_charge_time -= delta
+	var prey_about: bool = is_instance_valid(_prey) and _prey.is_about()
+	match charging:
+		Charge.WAIT:
+			if _charge_time > 0.0:
+				return
+			if not prey_about:
+				_charge_back()
+				return
+			charging = Charge.OUT
+			_charge_time = CHARGE_LONGEST
+			_charge_think = 0.0
+			_speed = CHARGE_SPEED
+			visual.call(&"play", &"hop")
+			_puff(_prey.position.x - position.x)
+		Charge.OUT:
+			if not prey_about or _charge_time <= 0.0:
+				_charge_back()
+				return
+			var short: float = CHARGE_SHORT_CELLS * Biome.CELL
+			if position.distance_to(_prey.position) <= short + 8.0:
+				_begin_noise()
+				return
+			_charge_think -= delta
+			if _charge_think <= 0.0 or _path_index >= _path.size():
+				# The predator walks on: aim again for the near side of it.
+				_charge_think = 0.3
+				var toward: Vector2 = (position - _prey.position).normalized()
+				var spot: Vector2i = _biome.nearest_walkable(_biome.world_to_cell(_prey.position + toward * short))
+				_path = _biome.find_path(position, _biome.cell_to_world(spot))
+				if _path.size() > 1:
+					_path.remove_at(0)
+				_path_index = 0
+				if _path.is_empty():
+					# As near as it can get: it makes its noise from here.
+					_begin_noise()
+					return
+			_advance(delta)
+		Charge.NOISE:
+			if not _noise_made and _charge_time <= NOISE_SECONDS - NOISE_LANDS:
+				_noise_made = true
+				if prey_about:
+					_prey.hear_charge(position)
+			if _charge_time <= 0.0:
+				_charge_back()
+		Charge.BACK:
+			if not _advance(delta) or _charge_time <= 0.0:
+				position = _home
+				_end_charge()
+
+
+func _begin_noise() -> void:
+	charging = Charge.NOISE
+	_charge_time = NOISE_SECONDS
+	_noise_made = false
+	_stop()
+	_face(_prey.position.x - position.x)
+	_puff(_prey.position.x - position.x)
+	visual.call(&"play", &"happy")
+	var shock: OnceFx = OnceFx.new()
+	shock.kind = OnceFx.Kind.SHOCK
+	shock.position = Vector2(0, -AnimalVisualPlaceholder.top(species) * 0.5)
+	add_child(shock)
+
+
+## Its noise is made, or the predator has gone: a pal along is the player's
+## again at once, and a pal from home trots back to its cushion.
+func _charge_back() -> void:
+	_prey = null
+	_stop()
+	if mode == Mode.ALONG:
+		_end_charge()
+		_think = 0.0
+		return
+	charging = Charge.BACK
+	_charge_time = CHARGE_LONGEST
+	_speed = catch_up_speed
+	_path = _biome.find_path(position, _home)
+	if _path.size() > 1:
+		_path.remove_at(0)
+	_path.append(_home)
+	_path_index = 0
+	visual.call(&"play", &"hop")
+
+
+func _end_charge() -> void:
+	charging = Charge.NONE
+	_prey = null
+	_busy = false
+	_stop()
+	_set_moving(false, true)
+
+
+## Dust at its heels, flying out behind the way it runs.
+func _puff(direction_x: float) -> void:
+	var dust: OnceFx = OnceFx.new()
+	dust.kind = OnceFx.Kind.DUST
+	dust.flipped = direction_x < 0.0
+	dust.position = position
+	get_parent().add_child(dust)
+
+
+## Not while it is hanging back from a wild animal, or charging a predator.
 func can_be_cared_for() -> bool:
-	return not _hanging
+	return not _hanging and charging == Charge.NONE
 
 
 ## Petted from its card: always hearts, and the first pet or treat of the
@@ -290,6 +440,9 @@ func _rest() -> void:
 
 
 func _process(delta: float) -> void:
+	if charging != Charge.NONE:
+		_process_charge(delta)
+		return
 	if _busy:
 		return
 	if not _hanging and is_happy():
@@ -444,6 +597,8 @@ func _place_cell(player: Player, lead: Vector2 = Vector2.ZERO) -> Vector2i:
 ## The player has gone through a sign: this pal goes with them.
 func travel_with_player() -> void:
 	if mode == Mode.ALONG and _biome.player:
+		if charging != Charge.NONE:
+			_end_charge()
 		_turn_up_beside_player()
 
 

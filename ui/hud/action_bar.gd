@@ -3,15 +3,17 @@ extends Control
 ## The things the player can do for a wild animal, always on screen while on
 ## foot: sit quietly, put down a carrot, hum, and offer a foraged berry.
 ## The player decides what is usable (Player.can_use()); this only draws it.
-## While a bear is about, two buttons take their place wherever the player
-## stands outdoors: Bang (the shovel) and Carrot (thrown the bear's way).
+## While a bear is about, three buttons take their place wherever the player
+## stands outdoors: Bang (the shovel), Carrot (thrown the bear's way) and
+## Call (the pals charge it in turn).
 
 var _buttons: Array[ActionButton] = []
 var _row: HBoxContainer
 var _bear_row: HBoxContainer
-## The two bear buttons, for whoever needs to find them: Bang, then Carrot.
+## The bear buttons, for whoever needs to find them: Bang, Carrot, then Call.
 var bang_button: ActionButton
 var throw_button: ActionButton
+var call_button: ActionButton
 
 
 func _ready() -> void:
@@ -48,11 +50,14 @@ func _ready() -> void:
 	bang_button.icon = &"bang"
 	throw_button = ActionButton.new()
 	throw_button.action = TrustEncounter.Action.TREAT
-	for button: ActionButton in [bang_button, throw_button]:
+	call_button = ActionButton.new()
+	call_button.icon = &"call"
+	for button: ActionButton in [bang_button, throw_button, call_button]:
 		button.custom_minimum_size = Vector2(108, 108)
 		_bear_row.add_child(button)
 	bang_button.pressed.connect(_on_bear_pressed.bind(true))
 	throw_button.pressed.connect(_on_bear_pressed.bind(false))
+	call_button.pressed.connect(_on_call_pressed)
 	_bear_row.visible = false
 
 
@@ -105,7 +110,10 @@ func _show_bear_row(player: Player) -> void:
 	if wolf:
 		throw_button.count = GameState.eggs
 		throw_button.low = false
-	for pair: Array in [[bang_button, player.can_bang()], [throw_button, player.can_lay() if wolf else player.can_throw()]]:
+	# Call: its badge counts the player's pals, grey with none.
+	call_button.cooldown = player.bear_cooldown_ratio(Player.CALL)
+	call_button.count = GameState.pals().size()
+	for pair: Array in [[bang_button, player.can_bang()], [throw_button, player.can_lay() if wolf else player.can_throw()], [call_button, player.can_call()]]:
 		var button: ActionButton = pair[0]
 		var locked: bool = not pair[1]
 		if button.disabled != locked:
@@ -127,6 +135,12 @@ func _on_bear_pressed(bang: bool) -> void:
 			player.lay_lure()
 	elif not bang and player.can_throw():
 		player.throw_carrot()
+
+
+func _on_call_pressed() -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player and player.can_call():
+		player.call_pals()
 
 
 func _on_pressed(button: ActionButton) -> void:

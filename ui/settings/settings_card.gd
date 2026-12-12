@@ -114,6 +114,19 @@ func _ready() -> void:
 			GameState.call_wolf()
 		)
 		_panel.add_child(wolf)
+		# And a pal: a healed animal kept at once, while a spot is free, so
+		# the Call button can be tried without a rescue.
+		var pal: BaseButton = BaseButton.new()
+		pal.name = "TestPal"
+		pal.focus_mode = Control.FOCUS_NONE
+		pal.size = TEST_HALF_SIZE
+		pal.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 2.0, 22)
+		pal.draw.connect(_draw_test_pal.bind(pal))
+		pal.pressed.connect(func() -> void:
+			GameState.give_test_pal()
+			pal.queue_redraw()
+		)
+		_panel.add_child(pal)
 	visible = false
 
 
@@ -153,6 +166,11 @@ func _draw_test_bear(button: BaseButton) -> void:
 func _draw_test_wolf(button: BaseButton) -> void:
 	var word: String = "about" if GameState.bear_about else ("no coop" if GameState.built_count(GameState.COOP) == 0 else "call")
 	_draw_test_half(button, "Wolf: " + word, Color("dcdde8") if GameState.wolf_about else Color("f4e3c8"))
+
+
+func _draw_test_pal(button: BaseButton) -> void:
+	var free: int = GameState.pal_spots_free()
+	_draw_test_half(button, "Pal: +1" if free > 0 else "Pals: full", Color("f4e3c8") if free > 0 else Color("e9e4d8"))
 
 
 func _draw_test_half(button: BaseButton, words: String, fill: Color) -> void:

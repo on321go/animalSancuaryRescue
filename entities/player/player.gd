@@ -21,10 +21,15 @@ const HOLD_TO_STEER_DELAY: float = 0.22
 ## the player still.
 @export var bang_cooldown: float = 1.5
 @export var bang_pause: float = 0.5
+## Seconds before the pals can be called again, and the seconds between one
+## pal setting off and the next.
+@export var call_cooldown: float = 12.0
+@export var call_gap: float = 0.5
 
 ## Keys for the two bear moves' cooldowns, beside the befriending actions'.
 const BANG: int = -1
 const THROW: int = -2
+const CALL: int = -3
 
 ## Off while a full-screen card is open.
 var input_enabled: bool = true:
@@ -274,8 +279,50 @@ func can_throw() -> bool:
 	return _bear_move_free(THROW) and not bear().has_carrot
 
 
+## The pals that would answer a call just now, in the order they go.
+func pals_to_call() -> Array[Pal]:
+	var found: Array[Pal] = []
+	for node: Node in get_tree().get_nodes_in_group(&"pal"):
+		var pal: Pal = node as Pal
+		if pal and not pal.is_queued_for_deletion() and pal.can_charge():
+			found.append(pal)
+	found.sort_custom(func(a: Pal, b: Pal) -> bool: return int(a.record.get("pal_spot", 0)) < int(b.record.get("pal_spot", 0)))
+	return found
+
+
+## True while any pal is still charging from the last call.
+func pals_charging() -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"pal"):
+		var pal: Pal = node as Pal
+		if pal and pal.charging != Pal.Charge.NONE:
+			return true
+	return false
+
+
+## The pals can be called at a bear or a wolf that is out, from anywhere
+## outdoors on foot: they run to it. It does not hold the player still.
+func can_call() -> bool:
+	return input_enabled and _vehicle == null and _cooldowns.get(CALL, 0.0) <= 0.0 and bear() != null and not pals_charging() and not pals_to_call().is_empty()
+
+
+## Call the pals: each in turn charges the bear and makes its noise, which
+## takes a part of its ring. Returns how many set off.
+func call_pals() -> int:
+	var found: Bear = bear()
+	var pals: Array[Pal] = pals_to_call()
+	if found == null or pals.is_empty():
+		return 0
+	_cooldowns[CALL] = call_cooldown
+	visual.face(found.position.x - position.x)
+	for i: int in pals.size():
+		pals[i].charge(found, i * call_gap)
+	return pals.size()
+
+
 ## 1 = just used, 0 = ready again.
 func bear_cooldown_ratio(key: int) -> float:
+	if key == CALL:
+		return clampf(_cooldowns.get(key, 0.0) / call_cooldown, 0.0, 1.0)
 	return clampf(_cooldowns.get(key, 0.0) / (bang_cooldown if key == BANG or GameState.wolf_about else action_cooldown), 0.0, 1.0)
 
 
@@ -291,13 +338,13 @@ func bang() -> bool:
 	get_tree().create_timer(bang_pause).timeout.connect(visual.end_pose.bind(&"bang"))
 	if not found.in_reach(position):
 		return false
-	# Each pal along and near the bear joins in, and adds to the bang.
-	var pals: int = 0
+	# Each pal along and near the bear hops with the bang, for show: what a
+	# pal takes off the ring, it takes by charging when called.
 	for node: Node in get_tree().get_nodes_in_group(&"pal"):
 		var pal: Pal = node as Pal
-		if pal and pal.join_bang(found):
-			pals += 1
-	return found.hear_bang(position, pals)
+		if pal:
+			pal.join_bang(found)
+	return found.hear_bang(position)
 
 
 ## Throw a carrot the bear's way: it aims itself. It costs one from the stock.

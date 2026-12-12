@@ -4,6 +4,7 @@ extends BaseButton
 
 var action: TrustEncounter.Action = TrustEncounter.Action.WAIT
 ## &"bang" draws the shovel in place of the action's picture: a bear's button.
+## &"lure" draws an egg on the ground, and &"call" a paw: the pals' button.
 var icon: StringName = &"":
 	set(value):
 		icon = value
@@ -89,6 +90,14 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 28, Color("e0b23a"), 5.0, true)
 		draw_set_transform(Vector2.ZERO)
 		Coop.draw_egg(self, c + Vector2(0, -2), 6.0)
+	if icon == &"call":
+		# A paw print: the pals' button.
+		var paw: Color = Color("8a5a34")
+		draw_set_transform(c + Vector2(0, 14), 0.0, Vector2(1.0, 0.85))
+		draw_circle(Vector2.ZERO, 19.0, paw)
+		draw_set_transform(Vector2.ZERO)
+		for toe: Vector2 in [Vector2(-25, -6), Vector2(-10, -22), Vector2(10, -22), Vector2(25, -6)]:
+			draw_circle(c + toe, 8.5, paw)
 	match action if icon == &"" else -1:
 		TrustEncounter.Action.WAIT:
 			# A calm face with closed eyes: sit quietly.

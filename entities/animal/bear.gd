@@ -4,8 +4,9 @@ extends Node2D
 ## towards the garden bed that is furthest grown, to eat what grows there. It
 ## wants food, never animals, and it is never hurt: the player scares it off
 ## with noise. Its nerve is a ring of parts under it, the trust ring in
-## reverse: each bang of the shovel in range takes one, and with none left it
-## turns and runs back to the woods. The parts show again as a row of dots
+## reverse: each bang of the shovel in range takes one, and so does each pal
+## that charges it when called (hear_charge), and with none left it turns and
+## runs back to the woods. The parts show again as a row of dots
 ## over its head. Left alone the ring fills back. A thrown
 ## carrot draws it aside to eat, which buys time. Design Bible: 'Phase 2
 ## opens' and what follows it.
@@ -20,8 +21,6 @@ const HEIGHT: float = 130.0
 ## The parts of its ring to begin with (it grows as bears are turned away:
 ## GameState.bear_ring), and how far a bang carries, in cells.
 const RING: int = 6
-## What each pal near adds to a bang, in parts of the ring.
-const PAL_PART: float = 1.0 / 3.0
 const REACH_CELLS: float = 5.0
 ## One part comes back for every this many seconds with no bang in range.
 const REFILL_SECONDS: float = 8.0
@@ -40,8 +39,8 @@ const CARROT_FLIGHT: float = 0.5
 ## For testing a size without changing the file: set before a bear is made.
 static var height: float = HEIGHT
 
-## How many parts this bear's ring has, and how many are left. A part can be
-## partly gone: pals near add a third of a part to each bang.
+## How many parts this bear's ring has, and how many are left. Bangs and
+## pals' charges take whole parts; a part partly gone would show thinner.
 var ring: int = RING
 var nerve: float = RING
 var state: State = State.COMING
@@ -142,13 +141,26 @@ func in_reach(from: Vector2) -> bool:
 	return position.distance_to(from) <= REACH_CELLS * Biome.CELL
 
 
-## A bang of the shovel. In range it takes one part of the ring, and a third
-## of a part more for each of `pals` near, and the bear flinches a step back;
-## with the ring empty it runs. False out of range.
-func hear_bang(from: Vector2, pals: int = 0) -> bool:
+## A bang of the shovel. In range it takes one part of the ring and the bear
+## flinches a step back; with the ring empty it runs. False out of range.
+func hear_bang(from: Vector2) -> bool:
 	if not is_about() or not in_reach(from):
 		return false
-	nerve -= 1.0 + pals * PAL_PART
+	return _noise(from)
+
+
+## A pal called by the player has charged up and made its noise at `from`:
+## one part of the ring, like a bang, and the flinch is away from the pal.
+## The pal has run up to it, so there is no range. False once it has turned
+## to go.
+func hear_charge(from: Vector2) -> bool:
+	if not is_about():
+		return false
+	return _noise(from)
+
+
+func _noise(from: Vector2) -> bool:
+	nerve -= 1.0
 	_quiet = 0.0
 	if nerve <= 0.001:
 		nerve = 0.0

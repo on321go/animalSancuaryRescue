@@ -1908,6 +1908,17 @@ func keep_as_pal(animal_uid: String) -> bool:
 	return true
 
 
+## Testing only (the settings' button in a debug build): a healed animal of
+## a kind picked at random, kept as a pal at once. False with no spot free.
+func give_test_pal() -> bool:
+	if pal_spots_free() <= 0:
+		return false
+	var uid: String = add_rescued(species_by_id(SPECIES_IDS[_rng.randi_range(0, SPECIES_IDS.size() - 1)]))
+	animals[uid].needs_today = []
+	animals[uid].status = "ready"
+	return keep_as_pal(uid)
+
+
 ## Give a visual the look of one particular animal.
 func dress(visual: Node, record: Dictionary) -> void:
 	if record.has("coat") and visual.has_method(&"set_coat"):

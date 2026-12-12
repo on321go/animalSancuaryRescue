@@ -374,19 +374,21 @@ func _run() -> void:
 	var mark: Color = seen.get_pixelv(Vector2i(((map.call(&"marker_at", w.position) as Vector2) + Vector2(4, -1)).round()))
 	check(near(mark, Color("8c8fa3"), 0.2), "on the screen: the mini-map marks it with a grey head (%s)" % mark.to_html(false))
 	await shot("w4_map")
-	# Scared off: with a pal near, three bangs empty a ring of four.
+	# Scared off: four bangs empty a ring of four, a pal near adding nothing
+	# (since the Call button; see drive_call).
 	await stand(yard)
 	put(w, yard + Vector2(4.0 * CELL, 0))
 	await bang_at(w, bang, along)
-	check(absf(float(w.get(&"nerve")) - (3.0 - 1.0 / 3.0)) < 0.01, "a bang with a pal near takes a part and a third (%.2f left)" % float(w.get(&"nerve")))
+	check(float(w.get(&"nerve")) == 3.0, "a bang with a pal near takes one whole part (%.2f left)" % float(w.get(&"nerve")))
 	var before: Vector2 = w.position
 	await wait(1.2)
 	var read: Array[int] = await dots(w)
-	check(read == [2, 1, 1], "on the screen: two dots whole, one partly gone, one empty (%s)" % str(read))
+	check(read == [3, 0, 1], "on the screen: three dots whole, one empty (%s)" % str(read))
 	await shot("w5_ring")
 	await bang_at(w, bang, along)
 	await bang_at(w, bang, along)
-	check(w.get(&"turned_away") and not w.call(&"is_about") and not w.get(&"fed"), "three bangs and it turns and runs")
+	await bang_at(w, bang, along)
+	check(w.get(&"turned_away") and not w.call(&"is_about") and not w.get(&"fed"), "four bangs and it turns and runs")
 	var tokens: int = state.get(&"tokens")
 	await until(func() -> bool: return not state.get(&"bear_about"), 30.0)
 	played = state.get(&"play_seconds")
