@@ -275,14 +275,36 @@ func ring_bell(indoors: bool) -> int:
 			resident.record.erase("barn")
 		else:
 			resident.record.barn = true
-	if not indoors and GameState.bear_about:
-		# While a bear is about the bell also sends the hens, and their chicks
-		# with them, into the coop.
+	if not indoors and (GameState.bear_about or Weather.storm_near()):
+		# While a bear is about, or a storm is warned of or here, the bell
+		# also sends the hens, and their chicks with them, into the coop.
 		for node: Node in get_tree().get_nodes_in_group(&"hen"):
 			var hen: Hen = node as Hen
 			if hen and _biome.is_ancestor_of(hen):
 				hen.shelter()
 	return called
+
+
+## How many are under a roof for a storm: animals in care called into the
+## barn or riding in the wagon, and hens in the coop or sent there by the
+## bell. -1 with any one of them left outside.
+func under_a_roof() -> int:
+	var count: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		var resident: Resident = node as Resident
+		if resident == null or resident.is_queued_for_deletion():
+			continue
+		if not (resident.is_riding() or bool(resident.record.get("barn", false))):
+			return -1
+		count += 1
+	for node: Node in get_tree().get_nodes_in_group(&"hen"):
+		var hen: Hen = node as Hen
+		if hen == null or hen.is_queued_for_deletion():
+			continue
+		if not (hen.inside or hen.sheltered):
+			return -1
+		count += 1
+	return count
 
 
 # --- Beds -------------------------------------------------------------------

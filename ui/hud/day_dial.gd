@@ -20,6 +20,36 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## How much of the dial's cloud is a storm's: 1 while one is warned of,
+## else as much as the storm is here.
+static func storm_mark() -> float:
+	return 1.0 if Weather.warn_left > 0.0 else Weather.storm_amount
+
+
+## The weather's cloud in squares of `px`, eight wide: pale with three drops
+## for rain (`rain` is how much they show), slate with a yellow bolt as
+## `dark` goes to 1. Shared with the storm's card.
+static func draw_cloud(canvas: CanvasItem, corner: Vector2, px: float, seen: float, dark: float, rain: float) -> void:
+	var cloud: Color = Color(0.93, 0.95, 1.0).lerp(Color(0.4, 0.42, 0.55), dark)
+	var under: Color = Color(0.72, 0.77, 0.88).lerp(Color(0.24, 0.25, 0.36), dark)
+	cloud.a = seen
+	under.a = seen
+	canvas.draw_rect(Rect2(corner + Vector2(2, 0) * px, Vector2(3, 1) * px), cloud)
+	canvas.draw_rect(Rect2(corner + Vector2(1, 1) * px, Vector2(6, 1) * px), cloud)
+	canvas.draw_rect(Rect2(corner + Vector2(0, 2) * px, Vector2(8, 1) * px), cloud)
+	canvas.draw_rect(Rect2(corner + Vector2(0, 3) * px, Vector2(8, 1) * px), under)
+	for drop: int in 3:
+		# The bolt takes the middle drop's place.
+		if drop == 1 and dark > 0.5:
+			continue
+		canvas.draw_rect(Rect2(corner + Vector2(1.0 + drop * 2.4, 4.8) * px, Vector2(px, px)), Color(0.6, 0.78, 1.0, rain))
+	if dark > 0.5:
+		# The bolt: three squares stepping down from the cloud's middle.
+		var bolt: Color = Color(1.0, 0.86, 0.25, seen)
+		for step: Vector2 in [Vector2(4, 4), Vector2(3, 5), Vector2(4, 6), Vector2(3, 7)]:
+			canvas.draw_rect(Rect2(corner + step * px, Vector2(px, px)), bolt)
+
+
 func _draw() -> void:
 	var center: Vector2 = Vector2(size.x - 92.0, 86.0)
 	var radius: float = 54.0
@@ -33,17 +63,15 @@ func _draw() -> void:
 	else:
 		draw_circle(at, 17.0, Color(1, 1, 1, 0.85))
 		IconButton.draw_sun(self, at, 0.36)
-	# A small cloud over the sun or moon while it rains, with three drops.
-	if Weather.amount > 0.0:
-		var cloud: Color = Color(0.93, 0.95, 1.0, Weather.amount)
-		var under: Color = Color(0.72, 0.77, 0.88, Weather.amount)
-		var corner: Vector2 = at + Vector2(-16, -4)
-		draw_rect(Rect2(corner + Vector2(10, 0), Vector2(15, 5)), cloud)
-		draw_rect(Rect2(corner + Vector2(5, 5), Vector2(30, 5)), cloud)
-		draw_rect(Rect2(corner + Vector2(0, 10), Vector2(40, 5)), cloud)
-		draw_rect(Rect2(corner + Vector2(0, 15), Vector2(40, 5)), under)
-		for drop: int in 3:
-			draw_rect(Rect2(corner + Vector2(5 + drop * 12, 24), Vector2(5, 5)), Color(0.6, 0.78, 1.0, Weather.amount))
+	# A small cloud over the sun or moon while it rains, with three drops. A
+	# storm warned of or here makes it a dark cloud with a bolt, there at
+	# once and pulsing until the storm breaks.
+	var dark: float = storm_mark()
+	var seen: float = maxf(Weather.amount, dark)
+	if seen > 0.0:
+		if Weather.warn_left > 0.0:
+			seen *= 0.7 + 0.3 * sin(_time * 6.0)
+		draw_cloud(self, at + Vector2(-16, -4), 5.0, seen, dark, Weather.amount)
 	# No fireflies across the screen while the player is indoors.
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
 	if DayClock.is_dusk() and not (island and island.indoors()):

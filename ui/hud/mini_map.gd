@@ -77,6 +77,14 @@ func shovel_world() -> Vector2:
 	return shovel.position if shovel and shovel.is_there() else Vector2.INF
 
 
+## Where the bell by the barn's doors is while a storm is warned of, else
+## Vector2.INF.
+func bell_world() -> Vector2:
+	if Weather.warn_left <= 0.0 or not is_instance_valid(_island) or _island.sanctuary == null or _island.sanctuary.bell == null:
+		return Vector2.INF
+	return _island.sanctuary.bell.position
+
+
 func _draw_bear_and_shovel() -> void:
 	var beat: float = fmod(_time, 1.6) / 1.6
 	var bear: Vector2 = bear_world()
@@ -105,6 +113,13 @@ func _draw_bear_and_shovel() -> void:
 				draw_circle(head + Vector2(ear, -5.0), 2.2, Color("8a4630", out))
 			draw_circle(head, 5.5, Color("8a4630", out))
 			draw_circle(head + Vector2(0, 2.0), 2.4, Color("e0b089", out))
+	var bell: Vector2 = bell_world()
+	if bell != Vector2.INF:
+		# The bell to ring before the storm breaks: the shovel's gold dot.
+		var ring_at: Vector2 = marker_at(bell)
+		draw_arc(ring_at, 5.0 + beat * 8.0, 0.0, TAU, 20, Color(1.0, 0.8, 0.25, 1.0 - beat), 2.0, true)
+		draw_circle(ring_at, 5.5, Color("5a4a42"))
+		draw_circle(ring_at, 3.5, Color("ffd24a"))
 	var shovel: Vector2 = shovel_world()
 	if shovel != Vector2.INF:
 		# A gold dot that pulses, over the bear's head where the two meet.

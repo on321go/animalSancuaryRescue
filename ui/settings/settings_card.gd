@@ -69,11 +69,25 @@ func _ready() -> void:
 		var rain: BaseButton = BaseButton.new()
 		rain.name = "TestRain"
 		rain.focus_mode = Control.FOCUS_NONE
-		rain.size = TEST_RAIN_SIZE
+		# Rain's and the storm's buttons share one place, one over the other.
+		rain.size = TEST_HALF_SIZE
 		rain.position = Vector2(108, 22)
 		rain.draw.connect(_draw_test_rain.bind(rain))
 		rain.pressed.connect(func() -> void: Weather.turn(not Weather.raining))
 		_panel.add_child(rain)
+		# And a storm: its warning, then the storm a minute on, whatever the
+		# phase.
+		var storm: BaseButton = BaseButton.new()
+		storm.name = "TestStorm"
+		storm.focus_mode = Control.FOCUS_NONE
+		storm.size = TEST_HALF_SIZE
+		storm.position = Vector2(108, 22 + TEST_HALF_SIZE.y + 4)
+		storm.draw.connect(_draw_test_storm.bind(storm))
+		storm.pressed.connect(func() -> void:
+			close()
+			Weather.call_storm()
+		)
+		_panel.add_child(storm)
 		# And a bear: the warning, then the visit, whatever the phase.
 		var bear: BaseButton = BaseButton.new()
 		bear.name = "TestBear"
@@ -150,13 +164,12 @@ func _draw_test_half(button: BaseButton, words: String, fill: Color) -> void:
 
 
 func _draw_test_rain(button: BaseButton) -> void:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color("dfe9f6") if Weather.raining else Color("f4e3c8")
-	style.set_corner_radius_all(18)
-	button.draw_style_box(style, Rect2(Vector2.ZERO, TEST_RAIN_SIZE))
-	var font: Font = get_theme_default_font()
-	button.draw_string(font, Vector2(0, 28), "Test: rain", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 16, Color("5a4a42"))
-	button.draw_string(font, Vector2(0, 50), "on" if Weather.raining else "off", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 15, Color("8a7a6c"))
+	_draw_test_half(button, "Rain: " + ("on" if Weather.raining else "off"), Color("dfe9f6") if Weather.raining else Color("f4e3c8"))
+
+
+func _draw_test_storm(button: BaseButton) -> void:
+	var word: String = "on" if Weather.storm else ("coming" if Weather.warn_left > 0.0 else "call")
+	_draw_test_half(button, "Storm: " + word, Color("cfd2e4") if Weather.storm_near() else Color("f4e3c8"))
 
 
 func _process(delta: float) -> void:

@@ -158,8 +158,8 @@ func _run() -> void:
 	for c: Node in (settings.get(&"_panel") as Control).get_children():
 		if c.name == &"TestMushrooms":
 			test_button = c
-		elif c.name == &"TestRain" or c.name == &"TestBear":
-			# The other testing buttons of a debug build: rain on or off, and a bear.
+		elif String(c.name).begins_with("Test"):
+			# The other testing buttons of a debug build: rain, a storm, a bear, a wolf.
 			pass
 		elif c is BaseButton and not (c is IconButton):
 			rows.append(c)

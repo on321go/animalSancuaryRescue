@@ -12,6 +12,10 @@ const FALL: float = 1150.0
 const INK: Color = Color(0.9, 0.95, 1.0, 0.8)
 ## How much of its strength a streak keeps at full night.
 const NIGHT_KEEPS: float = 0.55
+## A storm has this many times the streaks, falling this much faster, and
+## each leans two pixels left for three down.
+const STORM_COUNT: float = 1.9
+const STORM_FALL: float = 1.25
 
 var _time: float = 0.0
 
@@ -48,15 +52,19 @@ func _draw() -> void:
 	var px: float = 2.0 * Player.view_zoom(stretch)
 	var ink: Color = INK
 	ink.a *= lerpf(1.0, NIGHT_KEEPS, DayClock.darkness())
+	var storm: float = Weather.storm_amount
+	# In a storm the rain is driven: more of a lean.
+	var lean: float = 2.0 if storm > 0.5 else 1.0
 	var drop: float = size.y + px * 24.0
-	var across: float = size.x + drop / 3.0
-	var count: int = int(COUNT * amount * size.x * size.y / (1280.0 * 720.0))
+	var across: float = size.x + drop * lean / 3.0
+	var count: int = int(COUNT * lerpf(1.0, STORM_COUNT, storm) * amount * size.x * size.y / (1280.0 * 720.0))
+	var fall: float = FALL * lerpf(1.0, STORM_FALL, storm)
 	for i: int in count:
-		var y: float = fposmod(chance(i, 1.0) * drop + _time * FALL * (0.85 + 0.3 * chance(i, 2.0)), drop) - px * 12.0
-		var x: float = chance(i, 3.0) * across - y / 3.0
+		var y: float = fposmod(chance(i, 1.0) * drop + _time * fall * (0.85 + 0.3 * chance(i, 2.0)), drop) - px * 12.0
+		var x: float = chance(i, 3.0) * across - y * lean / 3.0
 		var at: Vector2 = (Vector2(x, y) / px).floor() * px
 		var colour: Color = ink
 		colour.a *= 0.55 + 0.45 * chance(i, 4.0)
 		# Four steps, each a pixel wide and three tall, leaning left.
 		for step: int in 4:
-			draw_rect(Rect2(at + Vector2(-step * px, step * 3.0 * px), Vector2(px, 3.0 * px)), colour)
+			draw_rect(Rect2(at + Vector2(-step * px * lean, step * 3.0 * px), Vector2(px * lean, 3.0 * px)), colour)

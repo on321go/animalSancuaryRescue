@@ -40,6 +40,9 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Outside with a bear out: scared, on its bed, and not to be cared for until
 ## the bear has gone. Its mending keeps running.
 var _cowering: bool = false
+## Outside in a storm: on its bed under a shelter bubble, wanting a roof. It
+## can still be cared for, and its mending keeps running.
+var _huddling: bool = false
 
 
 func setup(animal_record: Dictionary, world_pos: Vector2, roam: Rect2) -> void:
@@ -137,6 +140,11 @@ func _resting_animation() -> StringName:
 ## Scared of a bear that is out, and keeping to its bed.
 func is_scared() -> bool:
 	return _cowering
+
+
+## Left outside in a storm, keeping to its bed and wanting a roof.
+func is_huddling() -> bool:
+	return _huddling
 
 
 func _on_interact(by: Player) -> void:
@@ -353,6 +361,19 @@ func _process(delta: float) -> void:
 		# It trembles where it sits.
 		visual.position.x = roundf(sin(_time * 38.0) * 1.5)
 		return
+	if _riding or _inside or not Weather.storm:
+		_huddling = false
+	elif not _busy:
+		# A storm: to its bed, and it stays there until the bell or the end.
+		if not _huddling:
+			_huddling = true
+			if _roam_tween:
+				_roam_tween.kill()
+			if position.distance_to(_home) > 4.0:
+				_go_home()
+			else:
+				visual.call(&"play", _resting_animation())
+		return
 	# In the barn everyone walks about; outside, those well enough to play.
 	if _busy or _riding or not (is_playful() or _inside):
 		return
@@ -394,6 +415,15 @@ static func draw_mending(canvas: CanvasItem, center: Vector2, radius: float, par
 	canvas.draw_arc(center, radius, 0.0, TAU, 24, Color("c9a03a"), 1.5, true)
 
 
+## The shelter bubble: a little house, for an animal that wants a roof.
+static func draw_shelter(canvas: CanvasItem, center: Vector2) -> void:
+	canvas.draw_circle(center + Vector2(0, 2), 18.0, Color(0, 0, 0, 0.12))
+	canvas.draw_circle(center, 18.0, Color(1, 1, 1, 0.97))
+	canvas.draw_rect(Rect2(center + Vector2(-8, -1), Vector2(16, 11)), Color("f2dfb4"))
+	canvas.draw_rect(Rect2(center + Vector2(-2, 3), Vector2(5, 7)), Color("8a5a34"))
+	canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-12, -1), center + Vector2(0, -12), center + Vector2(12, -1)]), Color("c8553d"))
+
+
 func _emote(kind: Emote.Kind) -> void:
 	var emote: Emote = Emote.new()
 	emote.kind = kind
@@ -407,6 +437,8 @@ func _draw_bubbles() -> void:
 		return
 	var needs: Array = record.needs_today
 	var bob: float = sin(_time * 3.0) * 2.0
+	if _huddling:
+		draw_shelter(_bubbles, Vector2(0, bob - 46.0))
 	if record.status == "ready":
 		Emote.draw_heart(_bubbles, Vector2(0, bob - 4.0), 20.0, Color("ff6f8f"))
 		for i: int in 4:

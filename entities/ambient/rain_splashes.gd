@@ -35,7 +35,8 @@ func _draw() -> void:
 		return
 	var view: Rect2 = (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(16.0)
 	var middle: Vector2 = view.get_center()
-	for i: int in int(COUNT * amount):
+	# A storm lands half as many again.
+	for i: int in int(COUNT * amount * (1.0 + 0.5 * Weather.storm_amount)):
 		var clock: float = _time + chance(i, 0.5) * EVERY
 		var turn: float = floorf(clock / EVERY)
 		var age: float = clock - turn * EVERY

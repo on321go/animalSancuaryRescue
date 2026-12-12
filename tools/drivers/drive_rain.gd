@@ -183,7 +183,7 @@ func _run() -> void:
 	weather.call(&"load_save", {"raining": false, "seconds_left": 77.0})
 	check(not weather.get(&"raining") and weather.get(&"amount") == 0.0 and weather.get(&"seconds_left") == 77.0, "a saved dry spell comes back with its time left")
 	var saved: Dictionary = weather.call(&"to_save")
-	check(saved.size() == 2 and saved.raining == false and saved.seconds_left == 77.0, "what is saved: raining and the seconds left")
+	check(saved.size() == 7 and saved.raining == false and saved.seconds_left == 77.0 and saved.storm == false, "what is saved: raining, the seconds left, and five of the storm's (drive_storm)")
 
 	# In the world.
 	rain(false)

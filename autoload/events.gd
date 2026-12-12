@@ -72,6 +72,10 @@ signal bear_gone(scared: bool)
 ## A wolf has howled for the first time (its card shows). It leaving is
 ## bear_gone too.
 signal wolf_spotted
+## A storm is warned of for the first time (its card shows), and a storm has
+## broken.
+signal storm_spotted
+signal storm_broke
 ## A note for the top of the screen, like a tick's.
 signal journey_noted(text: String)
 signal journey_requested

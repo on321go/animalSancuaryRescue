@@ -18,8 +18,8 @@ const HIDE_BELOW: float = 20.0
 var home: Vector2
 ## True while she is in the coop for the night.
 var inside: bool = false
-## Sent in by the barn's bell while a bear is about: she stays in the coop
-## until it has gone.
+## Sent in by the barn's bell while a bear is about, or a storm is warned of
+## or here: she stays in the coop until it has gone.
 var sheltered: bool = false
 
 var _sanctuary: Sanctuary
@@ -84,7 +84,8 @@ func _on_interact(by: Player) -> void:
 	add_child(emote)
 
 
-## The bell by the barn's doors, rung while a bear is about: into the coop.
+## The bell by the barn's doors, rung while a bear is about or a storm is
+## warned of or here: into the coop.
 func shelter() -> void:
 	if sheltered:
 		return
@@ -97,7 +98,7 @@ func shelter() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_happy = maxf(0.0, _happy - delta * 0.8)
-	if sheltered and not GameState.bear_about:
+	if sheltered and not (GameState.bear_about or Weather.storm_near()):
 		sheltered = false
 	if inside:
 		# Out again in the morning, or when the bear has gone.
@@ -110,8 +111,9 @@ func _process(delta: float) -> void:
 	if DayClock.is_dusk() or sheltered:
 		_go(home, _set_inside.bind(true))
 		return
-	# Left out with a bear out she scurries about: sooner, and faster.
-	_wait -= delta * (4.0 if GameState.bear_out else 1.0)
+	# Left out with a bear out, or in a storm, she scurries about: sooner,
+	# and faster.
+	_wait -= delta * (4.0 if GameState.bear_out or Weather.storm else 1.0)
 	if _wait <= 0.0:
 		_wait = randf_range(2.0, 5.0)
 		for _try: int in 8:
@@ -152,7 +154,7 @@ func _go(target: Vector2, then: Callable = Callable()) -> void:
 		_facing = signf(target.x - position.x)
 	_moving = true
 	_walk = create_tween()
-	var speed: float = SPEED * (2.2 if GameState.bear_out and not sheltered else 1.0)
+	var speed: float = SPEED * (2.2 if (GameState.bear_out or Weather.storm) and not sheltered else 1.0)
 	_walk.tween_property(self, "position", target, maxf(0.05, position.distance_to(target) / speed))
 	_walk.tween_callback(func() -> void:
 		_moving = false

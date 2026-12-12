@@ -286,12 +286,13 @@ func _process(delta: float) -> void:
 	play_seconds += delta
 	# A bear comes back by itself when its time has come, by day: one due at
 	# dusk or at night waits for the morning.
-	if bear_due >= 0.0 and play_seconds >= bear_due and not bear_about and not DayClock.is_dusk():
+	# Neither a bear nor a wolf comes while a storm is warned of or here.
+	if bear_due >= 0.0 and play_seconds >= bear_due and not bear_about and not DayClock.is_dusk() and not Weather.storm_near():
 		call_bear()
 	# A wolf whose time has come arrives with the howl as a dusk begins,
 	# never while a bear is about.
 	var dusk: bool = DayClock.is_dusk()
-	if dusk and not _dusk_seen and DayClock.day_seconds < DayClock.DUSK_AT + 5.0 and wolf_due >= 0.0 and play_seconds >= wolf_due:
+	if dusk and not _dusk_seen and DayClock.day_seconds < DayClock.DUSK_AT + 5.0 and wolf_due >= 0.0 and play_seconds >= wolf_due and not Weather.storm_near():
 		call_wolf()
 	_dusk_seen = dusk
 	_heal_wait -= delta
@@ -1380,6 +1381,8 @@ func _bear_visit_over() -> void:
 	# The first bear has been faced: a wolf may come, after a while.
 	if wolf_due < 0.0 and wolf_visits == 0:
 		wolf_due = play_seconds + WOLF_FIRST_AFTER
+	# And storms.
+	Weather.bear_faced()
 
 
 ## The bear has gone back to the woods: scared off, which counts as an attack

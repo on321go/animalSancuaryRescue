@@ -81,6 +81,16 @@ func _ready() -> void:
 	var rain: RainStreaks = RainStreaks.new()
 	hud.add_child(rain)
 	hud.move_child(rain, 0)
+	# A storm's lightning and gusts: over the world and under the HUD, on a
+	# layer of their own that the day's light does not dim.
+	var sky: CanvasLayer = CanvasLayer.new()
+	sky.name = &"Sky"
+	sky.layer = 1
+	sky.follow_viewport_enabled = true
+	add_child(sky)
+	sky.add_child(StormFx.new())
+	hud.layer = 2
+	Events.storm_broke.connect(save_game)
 	Events.day_ended.connect(func(_day: int) -> void: save_game())
 	Events.pal_kept.connect(func(_uid: String) -> void: save_game())
 	Events.pal_along_changed.connect(func(_uid: String) -> void: save_game())
