@@ -418,7 +418,9 @@ func _run() -> void:
 	played = state.get(&"play_seconds")
 	check(state.get(&"bear_visits") == 2 and state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "a bear that leaves by itself is a visit over, not counted and not paid")
 	check(due - played >= 1799.0 and due - played <= 2700.0, "and the next is due in 30 to 45 minutes of play (%d s)" % int(due - played))
-	# Due at dusk, it waits for the morning.
+	# Due at dusk, it waits for the morning. (No wolf in this driver: one
+	# would howl as this dusk begins, the first bear's visit long over.)
+	state.set(&"wolf_due", -1.0)
 	await stand(yard + Vector2(40.0 * CELL, 0))
 	clock.set(&"day_seconds", float(clock.get(&"DUSK_AT")) + 1.0)
 	state.set(&"play_seconds", due + 1.0)

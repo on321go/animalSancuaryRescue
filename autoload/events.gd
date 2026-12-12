@@ -69,6 +69,9 @@ signal list_ticked(item: StringName)
 ## scared off or not.
 signal bear_spotted
 signal bear_gone(scared: bool)
+## A wolf has howled for the first time (its card shows). It leaving is
+## bear_gone too.
+signal wolf_spotted
 ## A note for the top of the screen, like a tick's.
 signal journey_noted(text: String)
 signal journey_requested

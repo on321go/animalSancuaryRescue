@@ -276,7 +276,7 @@ func can_throw() -> bool:
 
 ## 1 = just used, 0 = ready again.
 func bear_cooldown_ratio(key: int) -> float:
-	return clampf(_cooldowns.get(key, 0.0) / (bang_cooldown if key == BANG else action_cooldown), 0.0, 1.0)
+	return clampf(_cooldowns.get(key, 0.0) / (bang_cooldown if key == BANG or GameState.wolf_about else action_cooldown), 0.0, 1.0)
 
 
 ## Bang the shovel on the ground and yell. True if the bear was in range.
@@ -308,6 +308,33 @@ func throw_carrot() -> void:
 	if found.throw_carrot(position):
 		GameState.use_carrot()
 		reach(found.position, bang_pause)
+
+
+## A wolf is about and the player is outdoors on foot: food can be laid for
+## it from the howl on, before it has walked out.
+func wolf_time() -> bool:
+	if not GameState.wolf_about or _vehicle != null or _biome == null:
+		return false
+	var island: Island = _biome as Island
+	return not (island and island.indoors())
+
+
+func can_lay() -> bool:
+	return wolf_time() and input_enabled and _action_lock <= 0.0 and _cooldowns.get(THROW, 0.0) <= 0.0 and GameState.can_lay_lure()
+
+
+## Lay an egg from the bag on the ground at the player's feet, as a lure.
+func lay_lure() -> void:
+	if not GameState.lay_lure():
+		return
+	_cooldowns[THROW] = bang_cooldown
+	_action_lock = bang_pause
+	stop()
+	_steering = false
+	var lure: Lure = Lure.new()
+	lure.position = position + Vector2(0, 6)
+	_biome.entities.add_child(lure)
+	reach(lure.position, bang_pause)
 
 
 ## Show what the player is doing for an animal, facing it.

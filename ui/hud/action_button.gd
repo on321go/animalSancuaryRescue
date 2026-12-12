@@ -83,6 +83,12 @@ func _draw() -> void:
 			var angle: float = -PI * 0.55 + i * 0.45
 			var from: Vector2 = c + Vector2(-30, 26) + Vector2.RIGHT.rotated(angle + PI * 0.75) * 16.0
 			draw_line(from, from + Vector2.RIGHT.rotated(angle + PI * 0.75) * 12.0, Color("e0902a"), 4.5, true)
+	if icon == &"lure":
+		# An egg laid on the ground, with the ring it lies in.
+		draw_set_transform(c + Vector2(0, 26), 0.0, Vector2(1.0, 0.4))
+		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 28, Color("e0b23a"), 5.0, true)
+		draw_set_transform(Vector2.ZERO)
+		Coop.draw_egg(self, c + Vector2(0, -2), 6.0)
 	match action if icon == &"" else -1:
 		TrustEncounter.Action.WAIT:
 			# A calm face with closed eyes: sit quietly.

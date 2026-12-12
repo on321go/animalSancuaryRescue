@@ -10,6 +10,7 @@ const ROW_SIZE: Vector2 = Vector2(660, 92)
 const TEST_SIZE: Vector2 = Vector2(150, 64)
 const TEST_MUSHROOMS: int = 30
 const TEST_RAIN_SIZE: Vector2 = Vector2(88, 64)
+const TEST_HALF_SIZE: Vector2 = Vector2(88, 30)
 const ROWS: Array[Array] = [
 	[&"", "The bush shakes", "Always on"],
 	[&"tracks", "Paw prints", "Faint tracks that hint at the way"],
@@ -77,7 +78,8 @@ func _ready() -> void:
 		var bear: BaseButton = BaseButton.new()
 		bear.name = "TestBear"
 		bear.focus_mode = Control.FOCUS_NONE
-		bear.size = TEST_RAIN_SIZE
+		# The bear's and the wolf's buttons share one place, one over the other.
+		bear.size = TEST_HALF_SIZE
 		bear.position = Vector2(108 + TEST_RAIN_SIZE.x + 10, 22)
 		bear.draw.connect(_draw_test_bear.bind(bear))
 		bear.pressed.connect(func() -> void:
@@ -85,6 +87,19 @@ func _ready() -> void:
 			GameState.call_bear()
 		)
 		_panel.add_child(bear)
+		# And a wolf: the howl, then the visit, whatever the time of day. It
+		# needs a coop, as a wolf always does.
+		var wolf: BaseButton = BaseButton.new()
+		wolf.name = "TestWolf"
+		wolf.focus_mode = Control.FOCUS_NONE
+		wolf.size = TEST_HALF_SIZE
+		wolf.position = Vector2(108 + TEST_RAIN_SIZE.x + 10, 22 + TEST_HALF_SIZE.y + 4)
+		wolf.draw.connect(_draw_test_wolf.bind(wolf))
+		wolf.pressed.connect(func() -> void:
+			close()
+			GameState.call_wolf()
+		)
+		_panel.add_child(wolf)
 	visible = false
 
 
@@ -118,13 +133,20 @@ func _draw_test(button: BaseButton) -> void:
 
 
 func _draw_test_bear(button: BaseButton) -> void:
+	_draw_test_half(button, "Bear: " + ("about" if GameState.bear_about else "call"), Color("f6dcd2") if GameState.bear_about and not GameState.wolf_about else Color("f4e3c8"))
+
+
+func _draw_test_wolf(button: BaseButton) -> void:
+	var word: String = "about" if GameState.bear_about else ("no coop" if GameState.built_count(GameState.COOP) == 0 else "call")
+	_draw_test_half(button, "Wolf: " + word, Color("dcdde8") if GameState.wolf_about else Color("f4e3c8"))
+
+
+func _draw_test_half(button: BaseButton, words: String, fill: Color) -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color("f6dcd2") if GameState.bear_about else Color("f4e3c8")
-	style.set_corner_radius_all(18)
-	button.draw_style_box(style, Rect2(Vector2.ZERO, TEST_RAIN_SIZE))
-	var font: Font = get_theme_default_font()
-	button.draw_string(font, Vector2(0, 28), "Test: bear", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 16, Color("5a4a42"))
-	button.draw_string(font, Vector2(0, 50), "about" if GameState.bear_about else "call", HORIZONTAL_ALIGNMENT_CENTER, TEST_RAIN_SIZE.x, 15, Color("8a7a6c"))
+	style.bg_color = fill
+	style.set_corner_radius_all(12)
+	button.draw_style_box(style, Rect2(Vector2.ZERO, TEST_HALF_SIZE))
+	button.draw_string(get_theme_default_font(), Vector2(0, 21), words, HORIZONTAL_ALIGNMENT_CENTER, TEST_HALF_SIZE.x, 14, Color("5a4a42"))
 
 
 func _draw_test_rain(button: BaseButton) -> void:

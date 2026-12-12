@@ -3,7 +3,7 @@ extends Control
 ## A small map of the whole island in the top right corner, under the day
 ## dial, with a marker for the player and one for the wagon, so a wagon left
 ## behind can be found again. It shows the lie of the land only: never where
-## animals are hiding. While a bear is about it is marked too, where it walks
+## animals are hiding. While a bear (or a wolf, with its own head) is about it is marked too, where it walks
 ## or, before it is out, where it will come from; and so is the shovel while
 ## it waits by the barn doors.
 
@@ -85,13 +85,26 @@ func _draw_bear_and_shovel() -> void:
 		var head: Vector2 = marker_at(bear)
 		var out: float = 1.0 if GameState.bear_out else 0.6
 		draw_arc(head, 8.0 + beat * 10.0, 0.0, TAU, 24, Color(0.9, 0.3, 0.2, 0.9 * (1.0 - beat)), 2.0, true)
-		for ear: float in [-5.0, 5.0]:
-			draw_circle(head + Vector2(ear, -5.0), 4.0, Color("3a1f1a", out))
-		draw_circle(head, 7.5, Color("3a1f1a", out))
-		for ear: float in [-5.0, 5.0]:
-			draw_circle(head + Vector2(ear, -5.0), 2.2, Color("8a4630", out))
-		draw_circle(head, 5.5, Color("8a4630", out))
-		draw_circle(head + Vector2(0, 2.0), 2.4, Color("e0b089", out))
+		if GameState.wolf_about:
+			# A wolf: a grey head with pointed ears and a pale muzzle.
+			for layer: Array in [[1.0, Color("23232e", out)], [0.66, Color("8c8fa3", out)]]:
+				var by: float = layer[0]
+				for ear: float in [-1.0, 1.0]:
+					draw_primitive(PackedVector2Array([
+						head + Vector2(ear * 7.5 * by, -2.0),
+						head + Vector2(ear * 6.5 * by, -3.0 - 9.0 * by),
+						head + Vector2(ear * 0.5, -5.0 * by - 1.0),
+					]), PackedColorArray([layer[1], layer[1], layer[1]]), PackedVector2Array())
+				draw_circle(head, 7.5 * by + (0.5 if by < 1.0 else 0.0), layer[1])
+			draw_circle(head + Vector2(0, 2.5), 2.6, Color("eeeaf2", out))
+		else:
+			for ear: float in [-5.0, 5.0]:
+				draw_circle(head + Vector2(ear, -5.0), 4.0, Color("3a1f1a", out))
+			draw_circle(head, 7.5, Color("3a1f1a", out))
+			for ear: float in [-5.0, 5.0]:
+				draw_circle(head + Vector2(ear, -5.0), 2.2, Color("8a4630", out))
+			draw_circle(head, 5.5, Color("8a4630", out))
+			draw_circle(head + Vector2(0, 2.0), 2.4, Color("e0b089", out))
 	var shovel: Vector2 = shovel_world()
 	if shovel != Vector2.INF:
 		# A gold dot that pulses, over the bear's head where the two meet.

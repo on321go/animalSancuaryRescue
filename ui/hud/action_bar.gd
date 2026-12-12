@@ -58,7 +58,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
-	_bear_row.visible = player != null and player.input_enabled and player.bear() != null
+	_bear_row.visible = player != null and player.input_enabled and (player.bear() != null or player.wolf_time())
 	if _bear_row.visible:
 		_show_bear_row(player)
 	_row.visible = (
@@ -98,7 +98,14 @@ func _show_bear_row(player: Player) -> void:
 	throw_button.cooldown = player.bear_cooldown_ratio(Player.THROW)
 	throw_button.count = GameState.carrots
 	throw_button.low = GameState.carrots <= GameState.CARROTS_FLOOR
-	for pair: Array in [[bang_button, player.can_bang()], [throw_button, player.can_throw()]]:
+	# A wolf takes no carrots: the second button lays an egg down for it.
+	var wolf: bool = GameState.wolf_about
+	if (throw_button.icon == &"lure") != wolf:
+		throw_button.icon = &"lure" if wolf else &""
+	if wolf:
+		throw_button.count = GameState.eggs
+		throw_button.low = false
+	for pair: Array in [[bang_button, player.can_bang()], [throw_button, player.can_lay() if wolf else player.can_throw()]]:
 		var button: ActionButton = pair[0]
 		var locked: bool = not pair[1]
 		if button.disabled != locked:
@@ -106,7 +113,7 @@ func _show_bear_row(player: Player) -> void:
 			button.queue_redraw()
 		button.modulate.a = 0.5 if locked else 1.0
 	# Ring Bang while the bear is close enough to hear it.
-	bang_button.hinting = GameState.has_shovel and player.bear().in_reach(player.position)
+	bang_button.hinting = GameState.has_shovel and player.bear() != null and player.bear().in_reach(player.position)
 
 
 func _on_bear_pressed(bang: bool) -> void:
@@ -115,6 +122,9 @@ func _on_bear_pressed(bang: bool) -> void:
 		return
 	if bang and player.can_bang():
 		player.bang()
+	elif not bang and GameState.wolf_about:
+		if player.can_lay():
+			player.lay_lure()
 	elif not bang and player.can_throw():
 		player.throw_carrot()
 

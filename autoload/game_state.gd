@@ -47,6 +47,20 @@ const BEAR_RING_MOST: int = 9
 ## least and most from the end of any later one to the next.
 const BEAR_SECOND_AFTER: float = 900.0
 const BEAR_RETURN: Vector2 = Vector2(1800.0, 2700.0)
+## The wolf's ring: its parts to begin with and the most it grows to, one
+## more for every BEAR_RING_EVERY predators turned away, like the bear's.
+const WOLF_RING: int = 4
+const WOLF_RING_MOST: int = 6
+## Seconds of play from the end of the first bear visit before a wolf may
+## come, and the least and most from the end of a wolf's visit before the
+## next may. It comes as the next dusk after that begins.
+const WOLF_FIRST_AFTER: float = 600.0
+const WOLF_RETURN: Vector2 = Vector2(1200.0, 1800.0)
+## Seconds from the howl before the wolf walks out: time to lay food.
+const WOLF_LEAD: float = 20.0
+## The most eggs a wolf takes from a coop, and the most lures out at once.
+const WOLF_TAKES: int = 3
+const LURES_MOST: int = 3
 const PHASE_2_LABELS: Array[String] = [
 	"Defend the sanctuary",
 	"Learn a class",
@@ -158,9 +172,22 @@ var has_shovel: bool = false
 var attacks_defended: int = 0
 var bear_warned: bool = false
 ## A bear is about: warned of, and until it has left. Not saved: a night's
-## sleep ends a visit. `bear_out` once it has walked out of the woods.
+## sleep ends a visit. `bear_out` once it has walked out of the woods. Both
+## are true for a wolf as well (`wolf_about` says which), so whoever keeps
+## clear of a bear keeps clear of a wolf.
 var bear_about: bool = false
 var bear_out: bool = false
+var wolf_about: bool = false
+## The first howl's card has been shown; wolf visits over; the time played
+## after which the next wolf comes with a dusk (below zero: none is on its
+## way); when the wolf about now howled. The first three are saved.
+var wolf_warned: bool = false
+var wolf_visits: int = 0
+var wolf_due: float = -1.0
+var wolf_howled: float = 0.0
+## Eggs laid down as lures and not yet eaten or taken back: they are still
+## the player's, and are saved with the eggs in the bag.
+var lures_out: int = 0
 ## Visits that have ended, however they ended, and the play_seconds at which
 ## the next bear comes by itself (below zero: none is on its way).
 var bear_visits: int = 0
@@ -245,6 +272,7 @@ var _next_animal_number: int = 1
 ## Species ids still to turn up before any repeats.
 var _species_bag: Array[StringName] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _dusk_seen: bool = false
 
 
 func _ready() -> void:
@@ -260,6 +288,12 @@ func _process(delta: float) -> void:
 	# dusk or at night waits for the morning.
 	if bear_due >= 0.0 and play_seconds >= bear_due and not bear_about and not DayClock.is_dusk():
 		call_bear()
+	# A wolf whose time has come arrives with the howl as a dusk begins,
+	# never while a bear is about.
+	var dusk: bool = DayClock.is_dusk()
+	if dusk and not _dusk_seen and DayClock.day_seconds < DayClock.DUSK_AT + 5.0 and wolf_due >= 0.0 and play_seconds >= wolf_due:
+		call_wolf()
+	_dusk_seen = dusk
 	_heal_wait -= delta
 	if _heal_wait <= 0.0:
 		_heal_wait = HEAL_CHECK
@@ -820,7 +854,7 @@ func to_save() -> Dictionary:
 		"waiting_capacity": waiting_capacity,
 		"berries": berries,
 		"carrots": carrots,
-		"eggs": eggs,
+		"eggs": eggs + lures_out,
 		"crops": _crops_to_save(),
 		"tokens": tokens,
 		"homes_found": homes_found,
@@ -834,6 +868,9 @@ func to_save() -> Dictionary:
 		"bear_warned": bear_warned,
 		"bear_visits": bear_visits,
 		"bear_due": bear_due,
+		"wolf_warned": wolf_warned,
+		"wolf_visits": wolf_visits,
+		"wolf_due": wolf_due,
 		"mushrooms_picked": mushrooms_picked,
 		"ticked": ticked.map(func(item: StringName) -> String: return String(item)),
 		"materials": stock,
@@ -976,6 +1013,16 @@ func load_save(data: Dictionary) -> void:
 	# back, or one left in the middle of a visit): one comes as after a first.
 	if bear_warned and bear_due < 0.0:
 		bear_due = play_seconds + BEAR_SECOND_AFTER
+	wolf_about = false
+	lures_out = 0
+	wolf_warned = bool(data.get("wolf_warned", false))
+	wolf_visits = int(data.get("wolf_visits", 0))
+	wolf_due = float(data.get("wolf_due", -1.0))
+	# A bear has been faced and no wolf is on its way (a save from before
+	# wolves, or one left in the middle of a wolf's visit): one may come
+	# after a while.
+	if bear_visits > 0 and wolf_due < 0.0:
+		wolf_due = play_seconds + WOLF_FIRST_AFTER
 	# A save from before the checklist counts the mushrooms it holds, and has
 	# the ticks for what it has done. One that has had phase 1's celebration
 	# stays complete; any other is in phase 1 until its list is done.
@@ -1019,6 +1066,11 @@ func reset() -> void:
 	bear_out = false
 	bear_visits = 0
 	bear_due = -1.0
+	wolf_about = false
+	wolf_warned = false
+	wolf_visits = 0
+	wolf_due = -1.0
+	lures_out = 0
 	mushrooms_picked = 0
 	ticked.clear()
 	play_seconds = 0.0
@@ -1325,6 +1377,9 @@ func bear_ring() -> int:
 func _bear_visit_over() -> void:
 	bear_visits += 1
 	bear_due = play_seconds + (BEAR_SECOND_AFTER if bear_visits == 1 else _rng.randf_range(BEAR_RETURN.x, BEAR_RETURN.y))
+	# The first bear has been faced: a wolf may come, after a while.
+	if wolf_due < 0.0 and wolf_visits == 0:
+		wolf_due = play_seconds + WOLF_FIRST_AFTER
 
 
 ## The bear has gone back to the woods: scared off, which counts as an attack
@@ -1335,26 +1390,138 @@ func bear_left(scared: bool) -> void:
 	bear_out = false
 	_bear_visit_over()
 	if scared:
-		attacks_defended += 1
-		tokens += BEAR_REWARD
-		var paid: String = " · +%d Heart Tokens" % BEAR_REWARD
-		if attacks_defended == ATTACKS_GOAL:
-			Events.journey_noted.emit("Defend the sanctuary from %d attacks" % ATTACKS_GOAL)
-			Events.journey_noted.emit("The bear ran off" + paid)
-		elif attacks_defended < ATTACKS_GOAL:
-			Events.journey_noted.emit("The bear ran off · %d of %d%s" % [attacks_defended, ATTACKS_GOAL, paid])
-		else:
-			Events.journey_noted.emit("The bear ran off" + paid)
+		_turned_away("The bear ran off")
 	Events.bear_gone.emit(scared)
+
+
+## A predator was turned away: it counts as an attack defended, pays a few
+## Heart Tokens, and a note says so in `words`.
+func _turned_away(words: String) -> void:
+	attacks_defended += 1
+	tokens += BEAR_REWARD
+	var paid: String = " · +%d Heart Tokens" % BEAR_REWARD
+	if attacks_defended == ATTACKS_GOAL:
+		Events.journey_noted.emit("Defend the sanctuary from %d attacks" % ATTACKS_GOAL)
+		Events.journey_noted.emit(words + paid)
+	elif attacks_defended < ATTACKS_GOAL:
+		Events.journey_noted.emit("%s · %d of %d%s" % [words, attacks_defended, ATTACKS_GOAL, paid])
+	else:
+		Events.journey_noted.emit(words + paid)
 
 
 ## The world was built again (a morning): a bear that was out has gone, and
 ## nothing is counted. One only warned of still comes.
 func end_bear_visit() -> void:
-	if bear_out:
+	if wolf_about:
+		# The wolf is the dusk visitor: a morning ends its visit whether it
+		# had walked out or not. Lures still out come back.
+		bear_about = false
+		bear_out = false
+		wolf_about = false
+		while lures_out > 0:
+			take_back_lure()
+		_wolf_visit_over()
+	elif bear_out:
 		bear_about = false
 		bear_out = false
 		_bear_visit_over()
+
+
+# --- Phase 2: the wolf --------------------------------------------------------
+
+
+## A wolf howls as a dusk begins: it walks out of the woods a little later,
+## once the player is outdoors at the sanctuary. The first time the howl's
+## card shows; after that a note. Nothing while a predator is already about,
+## and no wolf at all with no coop built: it comes for the eggs.
+func call_wolf() -> void:
+	if bear_about or built_count(COOP) == 0:
+		return
+	var first: bool = not wolf_warned
+	bear_about = true
+	bear_out = false
+	wolf_about = true
+	wolf_warned = true
+	wolf_due = -1.0
+	wolf_howled = play_seconds
+	if first:
+		Events.wolf_spotted.emit()
+	else:
+		Events.journey_noted.emit("!A wolf is howling")
+
+
+## How many parts the next wolf's ring has: more as predators are turned away.
+func wolf_ring() -> int:
+	return mini(WOLF_RING_MOST, WOLF_RING + attacks_defended / BEAR_RING_EVERY)
+
+
+func _wolf_visit_over() -> void:
+	wolf_visits += 1
+	wolf_due = play_seconds + _rng.randf_range(WOLF_RETURN.x, WOLF_RETURN.y)
+
+
+## The wolf has gone back to the woods: turned away (scared off, or `fed`
+## from lures), which counts and pays like a bear scared off, or having
+## taken eggs or found none, which does neither.
+func wolf_left(turned: bool, fed: bool = false) -> void:
+	bear_about = false
+	bear_out = false
+	wolf_about = false
+	_wolf_visit_over()
+	if turned:
+		_turned_away("The wolf went home fed" if fed else "The wolf ran off")
+	Events.bear_gone.emit(turned)
+
+
+## The coop a wolf would go for: the one with the most eggs lying, or
+## (-1, -1) with no coop built.
+func wolf_coop() -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var most: int = -1
+	for piece: Dictionary in placed:
+		if piece.id != String(COOP):
+			continue
+		var cell: Vector2i = Vector2i(int(piece.x), int(piece.y))
+		if coop_eggs(cell) > most:
+			most = coop_eggs(cell)
+			best = cell
+	return best
+
+
+## The wolf takes eggs lying at a coop: WOLF_TAKES at most. Returns how many.
+func wolf_takes(cell: Vector2i) -> int:
+	var waiting: int = coop_eggs(cell)
+	var taken: int = mini(waiting, WOLF_TAKES)
+	if taken > 0:
+		var piece: Dictionary = placed[placed_at(cell)]
+		piece.eggs = waiting - taken
+		piece.laid = day
+	return taken
+
+
+## Whether an egg can be laid down as a lure now.
+func can_lay_lure() -> bool:
+	return wolf_about and eggs > 0 and lures_out < LURES_MOST
+
+
+## An egg leaves the bag to lie as a lure. False, and nothing changed, if
+## there is none to lay or enough are out.
+func lay_lure() -> bool:
+	if not can_lay_lure():
+		return false
+	eggs -= 1
+	lures_out += 1
+	Events.bag_changed.emit(true)
+	return true
+
+
+## A lure the wolf never ate goes back into the bag.
+func take_back_lure() -> void:
+	if lures_out <= 0:
+		return
+	lures_out -= 1
+	eggs += 1
+	Events.bag_changed.emit(true)
 
 
 ## The bear ate what grew in a garden bed: the bed is left empty.

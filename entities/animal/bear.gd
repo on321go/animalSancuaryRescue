@@ -67,7 +67,52 @@ var _facing: float = 1.0
 var _moving: bool = false
 var _time: float = 0.0
 
+## True once it has turned to go because it was turned away: scared off by
+## noise, or (a wolf) sent home fed.
+var turned_away: bool = false
+
 static var _pictures: Dictionary[String, Texture2D] = {}
+
+
+# What a kind of predator has of its own. The wolf (wolf.gd) answers these
+# differently; everything else here is shared.
+func _angry() -> String:
+	return ANGRY
+
+
+func _back() -> String:
+	return BACK
+
+
+## How tall it stands in the world's pixels.
+func tall() -> float:
+	return height
+
+
+func _ring_parts() -> int:
+	return GameState.bear_ring()
+
+
+func _walk_speed() -> float:
+	return WALK
+
+
+func _refill_seconds() -> float:
+	return REFILL_SECONDS
+
+
+func _flinch_step() -> float:
+	return FLINCH_STEP
+
+
+## What it does on reaching what it came for: &"crop" or &"sniff".
+func _food_kind() -> StringName:
+	return &"crop" if _bed.x >= 0 else &"sniff"
+
+
+## It has gone back into the woods.
+func _gone() -> void:
+	GameState.bear_left(turned_away)
 
 
 func setup(biome: Biome, sanctuary: Sanctuary, den: Vector2) -> void:
@@ -75,7 +120,7 @@ func setup(biome: Biome, sanctuary: Sanctuary, den: Vector2) -> void:
 	_sanctuary = sanctuary
 	_den = den
 	position = den
-	ring = GameState.bear_ring()
+	ring = _ring_parts()
 	nerve = ring
 	_head_for_food()
 
@@ -110,7 +155,7 @@ func hear_bang(from: Vector2, pals: int = 0) -> bool:
 		_go_home(true)
 		return true
 	var away: Vector2 = (position - from).normalized() if position.distance_to(from) > 1.0 else Vector2.UP
-	_flinch_to = position + away * FLINCH_STEP
+	_flinch_to = position + away * _flinch_step()
 	if not _biome.is_walkable(_biome.world_to_cell(_flinch_to)):
 		_flinch_to = position
 	_facing = signf(from.x - position.x) if absf(from.x - position.x) > 1.0 else _facing
@@ -161,6 +206,7 @@ func _head_for_carrot() -> void:
 func _go_home(scared: bool) -> void:
 	_walk_to(_den)
 	state = State.FLEEING if scared else State.LEAVING
+	turned_away = scared
 	has_carrot = false
 
 
@@ -193,17 +239,17 @@ func _process(delta: float) -> void:
 	_carrot_flight = minf(1.0, _carrot_flight + delta / CARROT_FLIGHT)
 	if is_about():
 		_quiet += delta
-		if _quiet >= REFILL_SECONDS:
+		if _quiet >= _refill_seconds():
 			_quiet = 0.0
 			nerve = minf(ring, nerve + 1.0)
 	match state:
 		State.COMING:
-			if _advance(WALK * delta):
+			if _advance(_walk_speed() * delta):
 				state = State.EATING
-				eating = &"crop" if _bed.x >= 0 else &"sniff"
+				eating = _food_kind()
 				_wait = EAT_SECONDS
 		State.TO_CARROT:
-			if _advance(WALK * 1.5 * delta):
+			if _advance(_walk_speed() * 1.5 * delta):
 				state = State.EATING
 				eating = &"carrot"
 				_wait = EAT_SECONDS
@@ -224,7 +270,7 @@ func _process(delta: float) -> void:
 			var left: float = position.distance_to(_den)
 			modulate.a = clampf(left / (Biome.CELL * 2.0), 0.0, 1.0)
 			if _advance((FLEE if state == State.FLEEING else LEAVE) * delta):
-				GameState.bear_left(state == State.FLEEING)
+				_gone()
 				queue_free()
 	queue_redraw()
 
@@ -244,7 +290,7 @@ func _done_eating() -> void:
 
 ## Where the dot for one part of the ring is drawn, over the bear's head.
 func pip_at(part: int) -> Vector2:
-	return Vector2((part - (ring - 1) / 2.0) * 22.0, -height - 22.0)
+	return Vector2((part - (ring - 1) / 2.0) * 22.0, -tall() - 22.0)
 
 
 static func _picture(path: String) -> Texture2D:
@@ -255,17 +301,17 @@ static func _picture(path: String) -> Texture2D:
 
 ## The size it is drawn at now, for whoever needs to read it from the screen.
 func drawn_size() -> Vector2:
-	var angry: Vector2 = _picture(ANGRY).get_size()
-	return angry * (height / angry.y)
+	var angry: Vector2 = _picture(_angry()).get_size()
+	return angry * (tall() / angry.y)
 
 
 func _draw() -> void:
 	var away: bool = not is_about()
-	var picture: Texture2D = _picture(BACK if away else ANGRY)
+	var picture: Texture2D = _picture(_back() if away else _angry())
 	var extent: Vector2 = picture.get_size()
 	# Both views are drawn to one scale, the side view's.
-	var scale_by: float = height / _picture(ANGRY).get_size().y
-	var wide: float = _picture(ANGRY).get_size().x * scale_by
+	var scale_by: float = tall() / _picture(_angry()).get_size().y
+	var wide: float = _picture(_angry()).get_size().x * scale_by
 	# Its shadow, then the ring of its nerve.
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, wide * 0.42, Color(0, 0, 0, 0.2))

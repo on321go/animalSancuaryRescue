@@ -805,9 +805,13 @@ func _refresh_open_cells() -> void:
 
 
 ## Where a bear walks out of the woods: above the middle of the land owned.
+## A wolf walks out of the same woods, in line with the coop it is after.
 func den_cell() -> Vector2i:
 	var bounds: Rect2i = GameState.land_bounds()
-	return _biome.nearest_walkable(origin + Vector2i(bounds.position.x + bounds.size.x / 2, bounds.position.y - DEN_CELLS))
+	var column: int = bounds.position.x + bounds.size.x / 2
+	if GameState.wolf_about and GameState.wolf_coop().x >= 0:
+		column = GameState.wolf_coop().x
+	return _biome.nearest_walkable(origin + Vector2i(column, bounds.position.y - DEN_CELLS))
 
 
 ## A bear warned of walks out once the player is outdoors on the sanctuary's
@@ -816,8 +820,11 @@ func _send_bear() -> void:
 	var player: Player = _biome.player
 	if player == null or not player.input_enabled or player.is_driving() or not contains(player.position):
 		return
+	# A wolf gives a little time after its howl: time to lay food.
+	if GameState.wolf_about and GameState.play_seconds < GameState.wolf_howled + GameState.WOLF_LEAD:
+		return
 	GameState.bear_out = true
-	var bear: Bear = Bear.new()
+	var bear: Bear = Wolf.new() if GameState.wolf_about else Bear.new()
 	_biome.entities.add_child(bear)
 	bear.setup(_biome, self, _biome.cell_to_world(den_cell()))
 

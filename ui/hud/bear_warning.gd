@@ -4,7 +4,8 @@ extends Control
 ## the sanctuary, and how to scare it off. It shows when a bear is called
 ## (Events.bear_spotted) and waits for a tap or its tick. The player stands
 ## still while it is up. A save already in phase 2 that was never warned gets
-## it the next time the player stands outdoors at the sanctuary.
+## it the next time the player stands outdoors at the sanctuary. The first
+## wolf's howl (Events.wolf_spotted) shows the same card with its own words.
 
 const PANEL_SIZE: Vector2 = Vector2(660, 470)
 const TITLE: String = "A bear has been spotted!"
@@ -15,16 +16,27 @@ const LINES: Array[String] = [
 	"Bang it near the bear to scare it off.",
 	"A carrot thrown its way buys time.",
 ]
+const WOLF_TITLE: String = "A wolf is howling!"
+const WOLF_LINES: Array[String] = [
+	"It comes at dusk, out of the woods,",
+	"and it is after the eggs at the coop.",
+	"Bang the shovel near it to scare it off,",
+	"or lay an egg away from the coop:",
+	"a wolf that is fed goes home.",
+]
 ## How long the player must have stood at the sanctuary, free to move, before
 ## an older save's first warning.
 const SETTLED: float = 1.5
 
 var showing: bool = false
+## True while the card up is the wolf's.
+var wolf: bool = false
 
 var _done: IconButton
 var _time: float = 0.0
 var _settled: float = 0.0
 var _picture: Texture2D = load(Bear.ANGRY)
+var _wolf_picture: Texture2D = load(Wolf.ANGRY_WOLF)
 
 
 func _ready() -> void:
@@ -39,10 +51,12 @@ func _ready() -> void:
 	_done.visible = false
 	add_child(_done)
 	Events.bear_spotted.connect(open)
+	Events.wolf_spotted.connect(open.bind(true))
 	Events.morning_started.connect(func(_day: int) -> void: close())
 
 
-func open() -> void:
+func open(for_wolf: bool = false) -> void:
+	wolf = for_wolf
 	showing = true
 	_time = 0.0
 	_done.visible = true
@@ -119,15 +133,21 @@ func _draw() -> void:
 	style.set_corner_radius_all(32)
 	draw_style_box(style, panel)
 	var font: Font = get_theme_default_font()
-	var width: float = font.get_string_size(TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
-	draw_string(font, panel.position + Vector2((PANEL_SIZE.x - width) / 2.0, 62), TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("5a4a42"))
+	var title: String = WOLF_TITLE if wolf else TITLE
+	var lines: Array[String] = WOLF_LINES if wolf else LINES
+	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
+	draw_string(font, panel.position + Vector2((PANEL_SIZE.x - width) / 2.0, 62), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("5a4a42"))
 	# The bear, bobbing a little, beside the words.
-	var picture: Texture2D = _picture
+	var picture: Texture2D = _wolf_picture if wolf else _picture
 	var at: Vector2 = panel.position + Vector2(40, 118.0 + roundf(sin(_time * 3.0) * 3.0))
-	draw_texture(picture, at)
-	for i: int in LINES.size():
+	if wolf:
+		# The wolf's picture is half the bear's size: drawn twice over.
+		draw_texture_rect(picture, Rect2(at + Vector2(-9, 0), picture.get_size() * 2.0), false)
+	else:
+		draw_texture(picture, at)
+	for i: int in lines.size():
 		var gap: float = 12.0 if i >= 2 else 0.0
-		draw_string(font, panel.position + Vector2(206, 138.0 + 36.0 * i + gap), LINES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("5a4a42") if i >= 2 else Color("8a7a6c"))
-	var last: String = "The bear is never hurt."
+		draw_string(font, panel.position + Vector2(206, 138.0 + 36.0 * i + gap), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("5a4a42") if i >= 2 else Color("8a7a6c"))
+	var last: String = "The wolf is never hurt." if wolf else "The bear is never hurt."
 	width = font.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	draw_string(font, panel.position + Vector2((PANEL_SIZE.x - width) / 2.0, PANEL_SIZE.y - 96.0), last, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("8a7a6c"))
