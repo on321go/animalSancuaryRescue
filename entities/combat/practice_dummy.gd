@@ -1,0 +1,130 @@
+class_name PracticeDummy
+extends Node2D
+## A straw training dummy for the attack test (Design Bible: 'The attack test
+## on the girl'). It takes hits, shows what is left of it as dots, falls when
+## nothing is left and stands up again a little later. One of the three walks
+## slowly back and forth. It is the only thing an attack can find: the
+## attacks look in the group "practice_dummy" and nowhere else.
+## The picture is the Village pack's dummy, drawn at twice its size.
+
+const SHEET: Texture2D = preload("res://art/combat/pixel/dummy.png")
+const FRAME: Vector2 = Vector2(68, 71)
+const FRAMES: int = 7
+const FRAME_SECONDS: float = 0.07
+## The frame's point that stands on the ground.
+const FOOT: Vector2 = Vector2(33, 70)
+const BIG: float = 2.0
+## Where an arrow lands on it, from its feet.
+const CHEST: Vector2 = Vector2(0, -78)
+const LIFE: int = 6
+const DOWN_SECONDS: float = 3.0
+const WALK: float = 30.0
+const KNOCK_SECONDS: float = 0.15
+## An arrow passing this close to its chest hits it.
+const HIT_RADIUS: float = 34.0
+
+var life: int = LIFE
+var down: float = 0.0
+## How far it walks to each side of where it was put, or 0 to stand still.
+var walk_cells: float = 0.0
+## Hits taken since it was put up, for whoever is counting.
+var hits: int = 0
+
+var _biome: Biome
+var _home: Vector2
+var _heading: float = 1.0
+var _hit_time: float = -1.0
+var _knock_from: Vector2
+var _knock_to: Vector2
+var _knock: float = 1.0
+var _time: float = 0.0
+
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_to_group(&"practice_dummy")
+
+
+func setup(biome: Biome, at: Vector2, walk: float = 0.0) -> void:
+	_biome = biome
+	_home = at
+	position = at
+	walk_cells = walk
+
+
+func is_up() -> bool:
+	return down <= 0.0
+
+
+func chest() -> Vector2:
+	return position + CHEST
+
+
+## An arrow lands. `from` is the way it was flying; `knock` cells it is pushed.
+func hit(amount: int, from: Vector2, knock: float = 0.0) -> void:
+	if not is_up():
+		return
+	hits += 1
+	life = maxi(0, life - amount)
+	_hit_time = 0.0
+	if knock > 0.0 and from != Vector2.ZERO:
+		var to: Vector2 = position + from.normalized() * knock * Biome.CELL
+		if _biome == null or _biome.is_walkable(_biome.world_to_cell(to)):
+			_knock_from = position
+			_knock_to = to
+			_knock = 0.0
+			_home += to - position
+	var fx: OnceFx = OnceFx.new()
+	fx.kind = OnceFx.Kind.SPARK if life > 0 else OnceFx.Kind.SPLINTER
+	fx.position = CHEST if life > 0 else Vector2(0, -20)
+	add_child(fx)
+	if life <= 0:
+		down = DOWN_SECONDS
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if _hit_time >= 0.0:
+		_hit_time += delta
+		if _hit_time >= FRAMES * FRAME_SECONDS:
+			_hit_time = -1.0
+	if _knock < 1.0:
+		_knock = minf(1.0, _knock + delta / KNOCK_SECONDS)
+		position = _knock_from.lerp(_knock_to, _knock)
+	elif down > 0.0:
+		down -= delta
+		if down <= 0.0:
+			life = LIFE
+	elif walk_cells > 0.0:
+		position.x += _heading * WALK * delta
+		if absf(position.x - _home.x) >= walk_cells * Biome.CELL:
+			position.x = _home.x + _heading * walk_cells * Biome.CELL
+			_heading = -_heading
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, 26.0, Color(0, 0, 0, 0.18))
+	var at: int = 0
+	if _hit_time >= 0.0:
+		at = mini(int(_hit_time / FRAME_SECONDS), FRAMES - 1)
+	var source: Rect2 = Rect2(Vector2(at * FRAME.x, 0), FRAME)
+	if not is_up():
+		# Knocked flat, on its back, until it stands up again.
+		var fall: float = clampf((DOWN_SECONDS - down) / 0.25, 0.0, 1.0)
+		var rise: float = clampf(down / 0.25, 0.0, 1.0)
+		draw_set_transform(Vector2(0, -6), -PI / 2.0 * minf(fall, rise), Vector2(BIG, BIG))
+	else:
+		# A walking one bobs a little as it goes.
+		var bob: float = roundf(absf(sin(_time * 6.0)) * 2.0) if walk_cells > 0.0 and _knock >= 1.0 else 0.0
+		draw_set_transform(Vector2(0, -bob), 0.0, Vector2(BIG, BIG))
+	draw_texture_rect_region(SHEET, Rect2(-FOOT, FRAME), source)
+	draw_set_transform(Vector2.ZERO)
+	# What is left of it, as dots over its head, once it has been hit.
+	if is_up() and life < LIFE:
+		for i: int in LIFE:
+			var dot: Vector2 = Vector2((i - (LIFE - 1) / 2.0) * 14.0, -150.0).round()
+			draw_rect(Rect2(dot - Vector2(6, 6), Vector2(12, 12)), Color("5a4a42"))
+			draw_rect(Rect2(dot - Vector2(4, 4), Vector2(8, 8)), Color("ff6a3d") if i < life else Color("fff7e8"))

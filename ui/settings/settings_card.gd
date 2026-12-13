@@ -127,6 +127,19 @@ func _ready() -> void:
 			pal.queue_redraw()
 		)
 		_panel.add_child(pal)
+		# And the attack test: the bow, the power's button and three practice
+		# dummies outside the sanctuary's gate. Not saved; off at each start.
+		var attack: BaseButton = BaseButton.new()
+		attack.name = "TestAttack"
+		attack.focus_mode = Control.FOCUS_NONE
+		attack.size = TEST_HALF_SIZE
+		attack.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 2.0, 22 + TEST_HALF_SIZE.y + 4)
+		attack.draw.connect(func() -> void: _draw_test_half(attack, "Attack: " + ("on" if AttackTest.on else "off"), Color("f6dcd2") if AttackTest.on else Color("f4e3c8")))
+		attack.pressed.connect(func() -> void:
+			AttackTest.on = not AttackTest.on
+			attack.queue_redraw()
+		)
+		_panel.add_child(attack)
 	visible = false
 
 

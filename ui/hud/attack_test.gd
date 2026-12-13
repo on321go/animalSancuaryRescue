@@ -1,0 +1,140 @@
+class_name AttackTest
+extends Control
+## The attack test, switched on and off (Design Bible: 'The attack test on
+## the girl'). Debug builds only: main.gd adds this to the HUD in a debug
+## build, and the settings' "Attack" test button flips `on`. Nothing of it is
+## saved, and it is off at each start.
+##
+## While on: the player carries a PlayerAttack, three practice dummies stand
+## outside the sanctuary's gate (put back each morning, when the island is
+## rebuilt), and the power's button sits at the lower right. While the button
+## aims, this draws the dimmed world and the dotted line the arrow will take.
+
+static var on: bool = false
+
+## The button's middle, in from the right edge (and the safe area) and up
+## from the bottom: the joystick's place, mirrored.
+const BUTTON_IN: float = 150.0
+const BUTTON_UP: float = 170.0
+## The gate: where the road leaves the sanctuary to the east, from the
+## sanctuary's corner, and each dummy from the gate: [cells, cells it walks
+## to each side].
+const GATE: Vector2i = Vector2i(20, 10)
+const DUMMIES: Array[Array] = [
+	[Vector2i(4, 2), 0.0],
+	[Vector2i(8, -2), 2.5],
+	[Vector2i(13, 2), 0.0],
+]
+## The aim line: a square every so many screen pixels, in the joystick's big
+## pixels.
+const DOT: float = 6.0
+const DOT_GAP: float = 18.0
+
+var button: PowerButton
+var _for_island: Node
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button = PowerButton.new()
+	button.visible = false
+	add_child(button)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func attack() -> PlayerAttack:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	return player.get_node_or_null(^"Attack") as PlayerAttack if player else null
+
+
+func _right_inset() -> float:
+	for node: Node in get_parent().get_children():
+		var arrange: HomeArrange = node as HomeArrange
+		if arrange:
+			return arrange.insets().y
+	return 0.0
+
+
+func _process(_delta: float) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
+	if not on or player == null or island == null:
+		_clear(player)
+		return
+	var carried: PlayerAttack = player.get_node_or_null(^"Attack") as PlayerAttack
+	if carried == null:
+		carried = PlayerAttack.new()
+		carried.name = "Attack"
+		player.add_child(carried)
+	if _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty():
+		_put_dummies(island)
+	button.attack = carried
+	button.visible = player.input_enabled and not player.is_driving() and not island.indoors()
+	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
+	# While she aims, the bow is up and points where the drag points.
+	if button.aiming and button.aim_direction() != Vector2.ZERO:
+		player.visual.shoot(button.aim_direction(), 0.05)
+	queue_redraw()
+
+
+func _clear(player: Player) -> void:
+	if button.visible or button.attack != null:
+		button.drop()
+		button.visible = false
+		button.attack = null
+		queue_redraw()
+	_for_island = null
+	if not on:
+		if player:
+			var carried: Node = player.get_node_or_null(^"Attack")
+			if carried:
+				carried.queue_free()
+		for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+			node.queue_free()
+
+
+func _put_dummies(island: Island) -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+		node.queue_free()
+	_for_island = island
+	var gate: Vector2i = island.sanctuary.origin + GATE
+	for spot: Array in DUMMIES:
+		var cell: Vector2i = island.nearest_walkable(gate + (spot[0] as Vector2i))
+		var dummy: PracticeDummy = PracticeDummy.new()
+		dummy.setup(island, island.cell_to_world(cell) + Vector2(0, Biome.CELL * 0.3), spot[1])
+		island.entities.add_child(dummy)
+
+
+func _draw() -> void:
+	if not button.visible or not button.aiming or button.attack == null:
+		return
+	# The slowed world, a little darker, under the buttons and the cards.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
+	var to_screen: Transform2D = get_viewport().get_canvas_transform()
+	var from_world: Vector2 = button.attack.aim_from()
+	var way: Vector2 = button.aim_direction()
+	var from: Vector2 = to_screen * from_world
+	if way == Vector2.ZERO:
+		# The finger is still on the button: a ring round her, waiting.
+		for i: int in 16:
+			_dot(from + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
+		return
+	var to: Vector2 = to_screen * (from_world + way * PlayerAttack.AIM_CELLS * Biome.CELL)
+	var length: float = from.distance_to(to)
+	var along: float = 36.0
+	while along <= length:
+		_dot(from + way * along, 1.0)
+		along += DOT_GAP
+	# The arrow's reach: a bigger mark where it ends.
+	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT), Vector2(DOT, DOT) * 3.0), Color("5a4a42"))
+	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT) * 2.0), Color("ffe2a8"))
+
+
+func _dot(at: Vector2, strength: float) -> void:
+	var corner: Vector2 = (at - Vector2(DOT, DOT) / 2.0).snappedf(DOT / 2.0)
+	draw_rect(Rect2(corner - Vector2(2, 2), Vector2(DOT + 4, DOT + 4)), Color(Color("5a4a42"), 0.7 * strength))
+	draw_rect(Rect2(corner, Vector2(DOT, DOT)), Color(Color("fff7e8"), strength))

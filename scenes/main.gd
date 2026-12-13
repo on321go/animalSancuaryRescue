@@ -81,6 +81,12 @@ func _ready() -> void:
 	var rain: RainStreaks = RainStreaks.new()
 	hud.add_child(rain)
 	hud.move_child(rain, 0)
+	# The attack test, in a debug build only: over the rain and the joystick,
+	# under every button and card. Switched on from the settings.
+	if OS.is_debug_build():
+		var attack_test: AttackTest = AttackTest.new()
+		hud.add_child(attack_test)
+		hud.move_child(attack_test, 2)
 	# A storm's lightning and gusts: over the world and under the HUD, on a
 	# layer of their own that the day's light does not dim.
 	var sky: CanvasLayer = CanvasLayer.new()

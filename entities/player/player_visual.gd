@@ -5,7 +5,8 @@ extends Node2D
 ## set_motion(), face() and play_pose() so player.gd does not change.
 ## Poses: "" (standing), "sit", "offer" (holding out a carrot), "offer_berry",
 ## "reach" (an empty hand held out), "hum", "bang" (the shovel thumped on the
-## ground, with a yell).
+## ground, with a yell). shoot() shows the bow for a moment, whatever she is
+## doing: standing still she takes her bow-arm picture (the attack test).
 
 var _facing: float = 1.0
 var _moving: bool = false
@@ -16,6 +17,10 @@ const PIXEL_ART: String = "res://art/player/pixel/girl_%s.png"
 static var _pixel_pictures: Dictionary[StringName, Texture2D] = {}
 ## Which way she is seen: "side", "front" (walking down) or "back" (up).
 var _view: StringName = &"side"
+## The bow: seconds it still shows, and the way it points.
+const BOW: Texture2D = preload("res://art/combat/pixel/bow.png")
+var _bow_left: float = 0.0
+var _bow_toward: Vector2 = Vector2.RIGHT
 
 
 func set_motion(motion: Vector2) -> void:
@@ -41,6 +46,20 @@ func play_pose(pose: StringName) -> void:
 	_pose_time = 0.0
 
 
+## The bow comes up and points along `toward` for a moment. Standing still
+## she turns to that side.
+func shoot(toward: Vector2, seconds: float) -> void:
+	_bow_left = seconds
+	_bow_toward = toward.normalized() if toward != Vector2.ZERO else Vector2(_facing, 0)
+	if not _moving and _pose == &"" and absf(toward.x) > 0.01:
+		_facing = signf(toward.x)
+		_view = &"side"
+
+
+func is_shooting() -> bool:
+	return _bow_left > 0.0
+
+
 ## Drop a pose, but only if it is still the one showing.
 func end_pose(pose: StringName) -> void:
 	if _pose == pose:
@@ -50,6 +69,7 @@ func end_pose(pose: StringName) -> void:
 func _process(delta: float) -> void:
 	_time += delta * (10.0 if _moving else 2.5)
 	_pose_time += delta
+	_bow_left = maxf(0.0, _bow_left - delta)
 	queue_redraw()
 
 
@@ -76,9 +96,11 @@ func _draw() -> void:
 		named = &"back"
 	elif _moving and fmod(_time, TAU) < PI:
 		named = &"step"
+	elif _bow_left > 0.0 and not _moving and not posed:
+		named = &"shoot"
 	var picture: Texture2D = _pixel_picture(named)
 	var extent: Vector2 = picture.get_size()
-	var flip: float = _facing if named == &"right" or named == &"step" else 1.0
+	var flip: float = _facing if named == &"right" or named == &"step" or named == &"shoot" else 1.0
 	var bob: float = roundf(sin(_time * 2.0) * 2.0) if _moving and named != &"right" and named != &"step" else 0.0
 	var lean: float = 0.07 * _facing if _pose == &"reach" else 0.0
 	draw_set_transform(Vector2(0, bob), lean, Vector2(flip, 1.0))
@@ -88,6 +110,14 @@ func _draw() -> void:
 	else:
 		draw_texture(picture, Vector2(roundf(-extent.x / 2.0), -extent.y + 3.0))
 	draw_set_transform(Vector2.ZERO)
+	if _bow_left > 0.0 and not sitting:
+		# The bow in her leading hand, turned the way the arrow goes; drawn
+		# the other way up when it points left, so its grip stays in her hand.
+		var out: Vector2 = Vector2(_bow_toward.x, _bow_toward.y * 0.6).normalized() * 30.0
+		var extent_bow: Vector2 = BOW.get_size()
+		draw_set_transform(Vector2(0, -46) + out, _bow_toward.angle(), Vector2(1.0, -1.0 if _bow_toward.x < 0.0 else 1.0))
+		draw_texture(BOW, (-extent_bow / 2.0).round())
+		draw_set_transform(Vector2.ZERO)
 	var hand: Vector2 = Vector2(26 * _facing, -42)
 	if _pose == &"offer":
 		draw_colored_polygon(PackedVector2Array([hand + Vector2(2 * _facing, -6), hand + Vector2(2 * _facing, 6), hand + Vector2(20 * _facing, 2)]), Color("f28c38"))
