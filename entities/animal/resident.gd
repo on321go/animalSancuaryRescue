@@ -31,6 +31,9 @@ var _inside: bool = false
 var _busy: bool = false
 ## Sitting in the wagon, ready to go to town.
 var _riding: bool = false
+## Asked, from the notice board's card, to wait in the wagon: on its way
+## there, out of the barn first if it is in it.
+var _wagon_wanted: bool = false
 var _roam_tween: Tween
 var _yard: Node
 var _home: Vector2
@@ -113,6 +116,9 @@ func _change_place() -> void:
 			_busy = false
 			_roam_wait = randf_range(0.0, 0.6)
 			refresh()
+		elif _wagon_wanted:
+			# Out of the barn on its way to the wagon.
+			_busy = false
 		else:
 			_go_home()
 	)
@@ -203,6 +209,32 @@ func can_hop_in() -> bool:
 	return wagon != null and wagon.is_parked() and wagon.has_free_seat()
 
 
+## On its way to the wagon, sent from the notice board's card.
+func is_wagon_bound() -> bool:
+	return _wagon_wanted
+
+
+## Sent to the wagon from the notice board's card: it runs over and takes a
+## seat, coming out of the barn first if it is in there. The caller sees to
+## it that there is a seat; if there is none when it arrives it goes home.
+func send_to_wagon() -> bool:
+	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+	if _riding or _wagon_wanted or record.status != "ready" or wagon == null or not wagon.is_parked():
+		return false
+	_wagon_wanted = true
+	# Out of the barn first: _process sees to both.
+	record.erase("barn")
+	return true
+
+
+## Sent back to its bed from the card: out of the wagon, at home.
+func send_home() -> bool:
+	if not can_hop_out():
+		return false
+	_hop_out()
+	return true
+
+
 ## Ready for a home, at home and not in the wagon: could be kept as a pal.
 func can_become_pal() -> bool:
 	return not _busy and not _riding and record.status == "ready"
@@ -238,6 +270,7 @@ func _hop_in(wagon: Wagon) -> void:
 
 func _take_seat(wagon: Wagon) -> void:
 	_busy = false
+	_wagon_wanted = false
 	visual.call(&"play", &"idle")
 	if not is_instance_valid(wagon) or not wagon.seat(self):
 		# Someone took the seat, or the wagon drove off: back to bed.
@@ -342,6 +375,20 @@ func _process(delta: float) -> void:
 	_bubbles.queue_redraw()
 	if not _busy and not _riding and barn_roam.has_area() and bool(record.get("barn", false)) != _inside:
 		_change_place()
+		return
+	if _wagon_wanted and not _busy and not _riding and not _inside:
+		# Sent to the wagon: off it goes, if the wagon is still there to take it.
+		var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+		if wagon and wagon.is_parked() and wagon.has_free_seat():
+			_cowering = false
+			_huddling = false
+			visual.position.x = 0.0
+			_hop_in(wagon)
+		else:
+			# No seat after all, or the wagon has gone: back to bed.
+			_wagon_wanted = false
+			if position.distance_to(_home) > 4.0:
+				_go_home()
 		return
 	if _cowering and (_inside or _riding or not GameState.bear_out):
 		_cowering = false

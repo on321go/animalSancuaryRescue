@@ -1,7 +1,12 @@
 class_name RequestCard
 extends Control
-## The card for wishes and adoptions. From a notice board it shows what all
-## three adopters are wishing for beside the animals that are ready. From an
+## The card for wishes and adoptions. From a notice board it shows what
+## everyone still looking is wishing for beside every animal that is ready:
+## those waiting in the wagon first, with a wagon badge, in a row that slides
+## sideways when there are more than fit. At the sanctuary's board, with the
+## wagon parked at the sanctuary and no bear or wolf about, a tap on an
+## animal there sends it to the wagon and a tap on one in the wagon sends it
+## back to its bed; the card stays open. From an
 ## adopter it shows their wishes beside the animals in the wagon; tapping
 ## one shows how good the match would be. From there the undo button takes
 ## it back as if nothing had happened; the tick, or a tap anywhere else,
@@ -9,13 +14,32 @@ extends Control
 
 const PANEL_SIZE: Vector2 = Vector2(1040, 630)
 const TILE_SIZE: Vector2 = Vector2(150, 222)
-## As many as ride in the wagon with the big cart. More than six are drawn
-## smaller so the row still fits the card.
+## As many as ride in the wagon with the big cart fit the card: more than six
+## are drawn smaller. More than that, on a board's card, and the row slides.
 const MAX_TILES: int = 8
+const TILE_GAP: float = 16.0
+## The window the row of animals is seen through.
+const ROW: Rect2 = Rect2(20, 630 - 222 - 34, 1000, 222 + 16)
+## A press on the row that moves further than this is a swipe, not a tap.
+const DRAG_SLOP: float = 14.0
+const SHAKE_SECONDS: float = 0.35
 
 var _panel: Control
 var _back: IconButton
 var _tiles: Array[BaseButton] = []
+## The row's window, and the strip of tiles that slides inside it.
+var _row: Control
+var _strip: Control
+var _edges: Control
+var _row_offset: float = 0.0
+var _row_press: float = 0.0
+var _row_pressing: bool = false
+var _row_swiped: bool = false
+## True on a board's card where a tap sends an animal to the wagon or home.
+var _sending: bool = false
+## The tile that shakes, with the wagon full, and for how much longer.
+var _shake_uid: String = ""
+var _shake_left: float = 0.0
 var _adopter_ids: Array[String] = []
 var _animal_uids: Array[String] = []
 ## True when opened from an adopter who can take an animal now.
@@ -45,6 +69,20 @@ func _ready() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.draw.connect(_draw_panel)
 	add_child(_panel)
+	_row = Control.new()
+	_row.clip_contents = true
+	_row.position = ROW.position
+	_row.size = ROW.size
+	_row.gui_input.connect(_on_row_input)
+	_panel.add_child(_row)
+	_strip = Control.new()
+	_strip.mouse_filter = Control.MOUSE_FILTER_PASS
+	_row.add_child(_strip)
+	_edges = Control.new()
+	_edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edges.size = ROW.size
+	_edges.draw.connect(_draw_row_edges)
+	_row.add_child(_edges)
 	_back = IconButton.new()
 	_back.icon = &"back"
 	_back.custom_minimum_size = Vector2(96, 96)
@@ -65,6 +103,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	_panel.position = ((size - PANEL_SIZE) / 2.0).round()
 	_panel.queue_redraw()
+	_shake_left = maxf(0.0, _shake_left - delta)
+	_place_row()
+	for tile: BaseButton in _tiles:
+		tile.queue_redraw()
 
 
 func _open_board() -> void:
@@ -75,17 +117,71 @@ func _open_board() -> void:
 			_adopter_ids.append(adopter_id)
 	_choosing = false
 	_board = true
-	# In town, the animals in the wagon; at home, everyone who is ready.
+	# Everyone who is ready: those waiting in the wagon first.
 	var uids: Array[String] = GameState.travelling.duplicate()
-	if uids.is_empty():
-		for record: Dictionary in GameState.animals_with_status(&"ready"):
+	for record: Dictionary in GameState.animals_with_status(&"ready"):
+		if not uids.has(record.uid):
 			uids.append(record.uid)
+	_sending = can_send()
 	_open(uids)
+
+
+## A tap on a board's card can send an animal to the wagon, or back to its
+## bed: at the sanctuary's board, with the wagon parked at the sanctuary and
+## no bear or wolf about.
+func can_send() -> bool:
+	if not _board or GameState.bear_about:
+		return false
+	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
+	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+	if island == null or island.sanctuary == null or island.player == null or wagon == null:
+		return false
+	return wagon.is_parked() and island.sanctuary.contains(wagon.position) and island.sanctuary.contains(island.player.position)
+
+
+func _resident(uid: String) -> Resident:
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		var resident: Resident = node as Resident
+		if resident and not resident.is_queued_for_deletion() and resident.record.uid == uid:
+			return resident
+	return null
+
+
+## A tap on an animal on the sanctuary board's card: to the wagon, or, for
+## one in the wagon, back to its bed. With every seat taken or spoken for,
+## its tile shakes.
+func _send(uid: String) -> void:
+	var resident: Resident = _resident(uid)
+	if resident == null or not can_send():
+		return
+	if resident.is_riding():
+		resident.send_home()
+		return
+	if resident.is_wagon_bound():
+		return
+	var wagon: Wagon = get_tree().get_first_node_in_group(&"wagon") as Wagon
+	var spoken_for: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"resident"):
+		if (node as Resident).is_wagon_bound():
+			spoken_for += 1
+	if wagon.free_seats() - spoken_for <= 0 or not resident.send_to_wagon():
+		_shake_uid = uid
+		_shake_left = SHAKE_SECONDS
+
+
+func _on_tile_pressed(uid: String) -> void:
+	if _row_swiped:
+		return
+	if _choosing:
+		_adopt(uid)
+	elif _sending:
+		_send(uid)
 
 
 func _open_adopter(adopter_id: StringName) -> void:
 	_adopter_ids = [String(adopter_id)]
 	_board = false
+	_sending = false
 	_choosing = GameState.requests.has(String(adopter_id))
 	_open(GameState.travelling.duplicate())
 
@@ -107,12 +203,16 @@ func _show_result_buttons(showing: bool) -> void:
 	_undo.visible = showing
 	_keep.visible = showing
 	_back.visible = not showing
+	# On the result screen a tap where the row was closes the card too.
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE if showing else Control.MOUSE_FILTER_STOP
+	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE if showing else Control.MOUSE_FILTER_PASS
 
 
 func _open(uids: Array[String]) -> void:
 	_settle()
 	_show_result_buttons(false)
-	_animal_uids = uids.slice(0, MAX_TILES)
+	_animal_uids = uids if _board else uids.slice(0, MAX_TILES)
+	_row_offset = 0.0
 	_build_tiles()
 	_set_player_input(false)
 	visible = true
@@ -158,31 +258,86 @@ func _clear_tiles() -> void:
 	_result_visual = null
 
 
+## How much smaller the tiles are drawn so the row fits: never smaller than
+## eight need.
+func _tile_fit() -> float:
+	var count: int = _animal_uids.size()
+	var total: float = count * TILE_SIZE.x + (count - 1) * TILE_GAP
+	var least: float = ROW.size.x / (MAX_TILES * TILE_SIZE.x + (MAX_TILES - 1) * TILE_GAP)
+	return clampf(ROW.size.x / maxf(total, 1.0), least, 1.0)
+
+
+## How far the row can slide: 0 when it all fits.
+func _row_slack() -> float:
+	return maxf(0.0, _strip.size.x - ROW.size.x)
+
+
+## Put the strip where its offset says: centred when it fits, else slid.
+func _place_row() -> void:
+	_row_offset = clampf(_row_offset, 0.0, _row_slack())
+	_strip.position.x = roundf((ROW.size.x - _strip.size.x) / 2.0 if _row_slack() == 0.0 else -_row_offset)
+	var fit: float = _tile_fit()
+	for i: int in _tiles.size():
+		var shake: float = sin(_shake_left * 60.0) * 7.0 if _shake_left > 0.0 and _animal_uids[i] == _shake_uid else 0.0
+		_tiles[i].position.x = i * (TILE_SIZE.x + TILE_GAP) * fit + shake
+	_edges.queue_redraw()
+
+
+func _on_row_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click and click.button_index == MOUSE_BUTTON_LEFT:
+		_row_pressing = click.pressed
+		if click.pressed:
+			_row_press = click.global_position.x
+			_row_swiped = false
+		return
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion and _row_pressing:
+		if absf(motion.global_position.x - _row_press) > DRAG_SLOP:
+			_row_swiped = true
+		if _row_swiped:
+			_row_offset -= motion.relative.x / maxf(0.01, get_global_transform().get_scale().x)
+			_place_row()
+
+
+## An arrow at each end where more of the row is out of sight.
+func _draw_row_edges() -> void:
+	var mid: float = ROW.size.y / 2.0
+	for side: int in [-1, 1]:
+		if (side < 0 and _row_offset <= 1.0) or (side > 0 and _row_offset >= _row_slack() - 1.0):
+			continue
+		var x: float = 22.0 if side < 0 else ROW.size.x - 22.0
+		_edges.draw_circle(Vector2(x, mid), 20.0, Color(0.35, 0.29, 0.26, 0.85))
+		_edges.draw_polyline(
+			PackedVector2Array([Vector2(x - 4 * side, mid - 9), Vector2(x + 5 * side, mid), Vector2(x - 4 * side, mid + 9)]),
+			Color.WHITE, 4.0, true
+		)
+
+
 func _build_tiles() -> void:
 	_clear_tiles()
 	var count: int = _animal_uids.size()
-	var gap: float = 16.0
-	var total: float = count * TILE_SIZE.x + (count - 1) * gap
-	var fit: float = minf(1.0, (PANEL_SIZE.x - 40.0) / maxf(total, 1.0))
+	var fit: float = _tile_fit()
+	_strip.size = Vector2((count * TILE_SIZE.x + (count - 1) * TILE_GAP) * fit, ROW.size.y)
+	var tappable: bool = _choosing or _sending
 	for i: int in count:
 		var tile: BaseButton = BaseButton.new()
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.custom_minimum_size = TILE_SIZE
 		tile.size = TILE_SIZE
 		tile.scale = Vector2(fit, fit)
-		tile.position = Vector2(
-			(PANEL_SIZE.x - total * fit) / 2.0 + i * (TILE_SIZE.x + gap) * fit,
-			PANEL_SIZE.y - TILE_SIZE.y * fit - 26.0
-		)
-		tile.disabled = not _choosing
-		tile.mouse_filter = Control.MOUSE_FILTER_STOP if _choosing else Control.MOUSE_FILTER_IGNORE
+		tile.position = Vector2(i * (TILE_SIZE.x + TILE_GAP) * fit, ROW.size.y - TILE_SIZE.y * fit - 8.0)
+		tile.disabled = not tappable
+		# A finger dragged over a tile slides the row.
+		tile.mouse_filter = Control.MOUSE_FILTER_PASS if tappable else Control.MOUSE_FILTER_IGNORE
 		tile.draw.connect(_draw_tile.bind(tile, _animal_uids[i]))
-		tile.pressed.connect(_adopt.bind(_animal_uids[i]))
+		tile.pressed.connect(_on_tile_pressed.bind(_animal_uids[i]))
 		# The pixel pictures stand taller, so their feet go lower in the tile.
 		var feet: float = 146.0
 		tile.add_child(_animal_visual(_animal_uids[i], Vector2(TILE_SIZE.x / 2.0, feet), 1.0))
-		_panel.add_child(tile)
+		_strip.add_child(tile)
 		_tiles.append(tile)
+	_place_row()
 
 
 func _animal_visual(uid: String, at: Vector2, scale_by: float) -> Node2D:
@@ -300,9 +455,10 @@ func _draw_tile(tile: BaseButton, uid: String) -> void:
 		return
 	var pressed_now: bool = tile.get_draw_mode() == BaseButton.DRAW_PRESSED
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color("ffe2a8") if pressed_now else Color("f6eedb")
+	var riding: bool = GameState.travelling.has(uid)
+	style.bg_color = Color("ffe2a8") if pressed_now else (Color("e3f1f4") if riding and _board else Color("f6eedb"))
 	style.set_corner_radius_all(22)
-	if _choosing:
+	if _choosing or _sending:
 		style.border_color = Color("e2c98f")
 		style.set_border_width_all(3)
 		style.shadow_color = Color(0, 0, 0, 0.12)
@@ -331,6 +487,24 @@ func _draw_tile(tile: BaseButton, uid: String) -> void:
 	)
 	if _wished(wishes, "species", record.species_id):
 		TraitIcons.draw_tick(tile, Vector2(TILE_SIZE.x - 26.0, 28.0), 1.0)
+	if _board:
+		# In the wagon: its badge. On its way there: the badge coming and going.
+		var resident: Resident = _resident(uid)
+		if riding:
+			draw_wagon_badge(tile, Vector2(26, 52), 1.0)
+		elif resident and resident.is_wagon_bound():
+			draw_wagon_badge(tile, Vector2(26, 52), 0.35 + 0.3 * sin(_time * 9.0))
+
+
+## A little wagon on a white disc: this animal is waiting in the wagon.
+static func draw_wagon_badge(on: CanvasItem, at: Vector2, strength: float) -> void:
+	on.draw_circle(at, 20.0, Color(1, 1, 1, strength))
+	on.draw_arc(at, 20.0, 0.0, TAU, 28, Color(0.36, 0.63, 0.71, strength), 2.5, true)
+	on.draw_rect(Rect2(at + Vector2(-12, -9), Vector2(24, 12)), Color(0.36, 0.63, 0.71, strength))
+	on.draw_rect(Rect2(at + Vector2(-12, -9), Vector2(24, 3)), Color(0.24, 0.47, 0.55, strength))
+	for x: float in [-7.0, 7.0]:
+		on.draw_circle(at + Vector2(x, 6), 5.0, Color(0.35, 0.29, 0.26, strength))
+		on.draw_circle(at + Vector2(x, 6), 2.0, Color(0.9, 0.88, 0.85, strength))
 
 
 func _wished(wishes: Array, axis: String, value: String) -> bool:

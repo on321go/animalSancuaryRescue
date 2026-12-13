@@ -87,6 +87,12 @@ func seats() -> int:
 	return capacity + GameState.cart_seats()
 
 
+## How many seats nobody is sitting in.
+func free_seats() -> int:
+	_seats.resize(seats())
+	return _seats.count(null)
+
+
 func _free_seat() -> int:
 	_seats.resize(seats())
 	return _seats.find(null)
