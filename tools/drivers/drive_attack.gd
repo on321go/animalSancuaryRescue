@@ -16,6 +16,18 @@ extends SceneTree
 ## mouse, is one press. Beside a wild animal with no dummy in reach nothing
 ## fires. A card opening ends an aim. Hidden indoors. A morning puts the
 ## dummies back. Off: everything gone, time at 1, the save's keys unchanged.
+## The stand-in animal (Design Bible: 'The animal dummy and the Whistling
+## arrow's harmless form'): one, 17 cells east of the gate, in no group a
+## visit or a befriending looks in, with the bear's ring of six. The bow
+## never fires at it or lifts for it, and an automatic arrow crossing it
+## does nothing to it. A tap takes the nearer of a dummy and the animal; at
+## the animal the arrow sticks in the ground half a cell short, one part
+## goes and it hops a cell away. A part comes back after 8 quiet seconds,
+## counted again from each startle. An aimed arrow startles it once from
+## within 1.5 cells of its line, sideways, and goes on through a dummy; not
+## from two cells; one aimed straight at it ends in the ground short of it
+## and the dummy behind is not reached. Emptied, it runs six cells and
+## fades, cannot be tapped at, and walks back three seconds later whole.
 ## No phase 2: nothing new is saved.
 var out: String = OS.get_environment("SHOTS")
 var fails: int = 0
@@ -135,6 +147,37 @@ func arrows() -> int:
 			n += 1
 	return n
 
+func animal() -> Node2D:
+	var found: Array[Node2D] = group(&"animal_dummy")
+	return found[0] if found.size() > 0 else null
+
+## Arrows stuck in the ground (not on a dummy), and where the last one is.
+func stuck() -> Array[Node2D]:
+	var found: Array[Node2D] = []
+	for c: Node in player.get_parent().get_children():
+		var sc: Script = c.get_script()
+		if sc and sc.get_global_name() == "OnceFx" and int(c.get(&"kind")) == 2 and not c.is_queued_for_deletion():
+			found.append(c as Node2D)
+	return found
+
+## Put the stand-in animal at `at`, calm and whole, as if it had always
+## stood there.
+func place_animal(at: Vector2) -> void:
+	var an: Node2D = animal()
+	an.position = at
+	an.set(&"_home", at)
+	an.set(&"state", 0)
+	an.set(&"nerve", 6.0)
+	an.set(&"_quiet", 0.0)
+	an.set(&"startles", 0)
+	an.modulate.a = 1.0
+
+func aim_and_fire(mid: Vector2, drag: Vector2) -> void:
+	await mouse(mid, true)
+	await real(0.3)
+	await move(mid + drag)
+	await mouse(mid + drag, false)
+
 func attack() -> Node:
 	return player.get_node_or_null(^"Attack")
 
@@ -216,6 +259,14 @@ func _run() -> void:
 	var far: Node2D = ds[2]
 	check(island.call(&"world_to_cell", near.position) == gate + Vector2i(4, 2) and island.call(&"world_to_cell", far.position) == gate + Vector2i(13, 2), "the near one four cells out from the gate and the far one thirteen")
 	check(not (sanc.call(&"contains", near.position) as bool) and not (sanc.call(&"contains", far.position) as bool) and not (sanc.call(&"contains", walker.position) as bool), "all three outside the sanctuary's ground")
+	var an: Node2D = animal()
+	check(group(&"animal_dummy").size() == 1 and an != null, "and one stand-in animal")
+	var an_home: Vector2 = an.position
+	check(island.call(&"world_to_cell", an_home) == gate + Vector2i(17, 0) and not (sanc.call(&"contains", an_home) as bool), "seventeen cells east of the gate, outside the sanctuary's ground")
+	check(not an.is_in_group(&"bear") and not an.is_in_group(&"animal") and not an.is_in_group(&"practice_dummy") and (an.get_script() as Script).get_global_name() == "AnimalDummy", "it is no bear, wolf, animal in care or straw dummy")
+	check(int(an.get(&"ring")) == 6 and is_equal_approx(float(an.get(&"nerve")), 6.0) and an.get(&"life") == null, "a ring of six parts, all there, and nothing to take but nerve")
+	# Out of the way of the straw dummies' checks.
+	place_animal(an_home + Vector2(60.0 * CELL, 0))
 	var x0: float = walker.position.x
 	await wait(1.0)
 	check(absf(absf(walker.position.x - x0) - 30.0) < 6.0 and near.position == ds[0].position, "one walks, about 30 px a second; the others stand (%.1f)" % absf(walker.position.x - x0))
@@ -276,7 +327,10 @@ func _run() -> void:
 	check((far.call(&"is_up") as bool) and int(far.get(&"life")) == 6, "three seconds later it stands again, whole")
 	# Nearest first.
 	mend()
-	await stand(near.position.lerp(walker.position, 0.5))
+	# The walker holds still for this, or it can walk past the middle between
+	# the measuring and the arrow.
+	walker.set(&"walk_cells", 0.0)
+	await stand(near.position.lerp(walker.position, 0.4))
 	var closer: Node2D = near if near.position.distance_to(player.position) < walker.position.distance_to(player.position) else walker
 	var other: Node2D = walker if closer == near else near
 	closer.set(&"hits", 0)
@@ -284,6 +338,7 @@ func _run() -> void:
 	a.set(&"_auto_wait", 0.0)
 	await until(func() -> bool: return int(closer.get(&"hits")) + int(other.get(&"hits")) >= 1, 2.0)
 	check(int(closer.get(&"hits")) == 1 and int(other.get(&"hits")) == 0, "between two it picks the nearer (%d, %d; %.0f and %.0f px away)" % [int(closer.get(&"hits")), int(other.get(&"hits")), closer.position.distance_to(player.position), other.position.distance_to(player.position)])
+	walker.set(&"walk_cells", 2.5)
 	# Walking.
 	mend()
 	await stand_by(far, -4.5)
@@ -429,6 +484,163 @@ func _run() -> void:
 	hud_card("SettingsCard").call(&"close")
 	await wait(0.3)
 
+	# --- The stand-in animal ----------------------------------------------------
+	mend()
+	await settle()
+	var park: Vector2 = an_home + Vector2(0, -30.0 * CELL)
+	near.position = park
+	far.position = park + Vector2(CELL, 0)
+	walker.set(&"walk_cells", 0.0)
+	walker.position = park + Vector2(2.0 * CELL, 0)
+	walker.set(&"_home", walker.position)
+	place_animal(an_home)
+	await stand(an_home + Vector2(2.0 * CELL, 0))
+	var lit: Image = await screen()
+	var pip: Vector2 = on_screen(an.position + (an.call(&"pip_at", 0) as Vector2))
+	check(lit.get_pixelv(Vector2i(pip)).is_equal_approx(Color("ff6a3d")), "its ring shows as dots over its head, all lit (%s)" % lit.get_pixelv(Vector2i(pip)).to_html())
+	await shot("g1_animal")
+	a.set(&"auto_shots", 0)
+	a.set(&"power_shots", 0)
+	a.set(&"_auto_wait", 0.0)
+	await wait(2.0)
+	check(int(a.get(&"auto_shots")) == 0 and arrows() == 0 and int(an.get(&"startles")) == 0 and not player.get(&"visual").call(&"is_shooting"), "two cells from it, with no straw dummy in reach, the bow does not fire or lift")
+	# An automatic arrow that crosses it.
+	near.position = an_home + Vector2(-2.0 * CELL, 0)
+	near.set(&"hits", 0)
+	a.set(&"_auto_wait", 0.0)
+	await until(func() -> bool: return int(near.get(&"hits")) >= 2, 4.0)
+	check(int(near.get(&"hits")) >= 2 and int(an.get(&"startles")) == 0 and is_equal_approx(float(an.get(&"nerve")), 6.0) and an.position == an_home, "automatic arrows fly across it to a straw dummy and do nothing to it (%d hits)" % int(near.get(&"hits")))
+	near.position = park
+	mend()
+	await settle()
+	# A tap.
+	await stand(an_home + Vector2(-4.0 * CELL, 0))
+	await settle()
+	a.set(&"power_shots", 0)
+	await click(mid)
+	check(int(a.get(&"power_shots")) == 1 and arrows() == 1 and not (a.call(&"power_ready") as bool), "a tap with the animal four cells off fires the Whistling arrow and starts its five seconds")
+	await until(func() -> bool: return arrows() == 0, 2.0)
+	await wait(0.05)
+	check(int(an.get(&"startles")) == 1 and is_equal_approx(float(an.get(&"nerve")), 5.0), "it lands and one part of the ring goes (%.1f left)" % float(an.get(&"nerve")))
+	var in_ground: Array[Node2D] = stuck()
+	check(in_ground.size() == 1 and in_ground[0].position.distance_to(an_home + Vector2(-0.5 * CELL, 0)) < 2.0, "the arrow is stuck in the ground half a cell short of it, on her side (%s)" % (str(in_ground[0].position - an_home) if in_ground.size() > 0 else "none"))
+	var on_it: int = 0
+	var shocked: bool = false
+	for c: Node in an.get_children():
+		if int(c.get(&"kind")) == 2: on_it += 1
+		if int(c.get(&"kind")) == 1: shocked = true
+	check(on_it == 0 and shocked, "no arrow in the animal; shock lines over its head")
+	check(int(an.get(&"state")) == 1, "it flinches")
+	await shot("g2_tapped")
+	await wait(1.1)
+	check(an.position.distance_to(an_home + Vector2(CELL, 0)) < 1.0 and int(an.get(&"state")) == 0, "and has hopped a cell away from where the arrow landed (%s)" % str(an.position - an_home))
+	check(stuck().is_empty(), "the stuck arrow is gone after a second")
+	lit = await screen()
+	check(lit.get_pixelv(Vector2i(on_screen(an.position + (an.call(&"pip_at", 5) as Vector2)))).is_equal_approx(Color("fff7e8")) and lit.get_pixelv(Vector2i(on_screen(an.position + (an.call(&"pip_at", 4) as Vector2)))).is_equal_approx(Color("ff6a3d")), "the last dot over its head is out, the fifth still lit")
+	await shot("g3_hopped")
+	# A part comes back after eight quiet seconds, counted from the startle.
+	await wait(6.4)
+	check(is_equal_approx(float(an.get(&"nerve")), 5.0), "7.6 s after the startle the part is still gone")
+	await wait(0.8)
+	check(is_equal_approx(float(an.get(&"nerve")), 6.0), "after eight quiet seconds it is back")
+	place_animal(an_home)
+	an.set(&"nerve", 5.0)
+	an.set(&"_quiet", 7.5)
+	await settle()
+	await click(mid)
+	await until(func() -> bool: return arrows() == 0, 2.0)
+	await wait(1.0)
+	check(is_equal_approx(float(an.get(&"nerve")), 4.0), "a startle starts the wait again: a second after one that came 7.5 s into the quiet, nothing has come back (%.1f)" % float(an.get(&"nerve")))
+	# The nearer of a dummy and the animal.
+	place_animal(an_home)
+	await stand(an_home + Vector2(-5.0 * CELL, 0))
+	near.position = player.position + Vector2(0, 3.0 * CELL)
+	mend()
+	near.set(&"hits", 0)
+	a.set(&"_auto_wait", 99.0)
+	a.set(&"_cooldown", 0.0)
+	await click(mid)
+	await wait(0.6)
+	check(int(near.get(&"life")) == 3 and int(an.get(&"startles")) == 0, "a dummy three cells off and the animal five: the tap goes to the dummy and takes its three")
+	near.position = player.position + Vector2(0, 6.0 * CELL)
+	mend()
+	a.set(&"_cooldown", 0.0)
+	a.set(&"_auto_wait", 99.0)
+	await click(mid)
+	await wait(0.6)
+	check(int(near.get(&"life")) == 6 and int(an.get(&"startles")) == 1, "the dummy six cells off and the animal five: the tap goes to the animal")
+	near.position = park
+	await wait(1.0)
+	# Aimed, passing near: startled once, sideways, and on through a dummy.
+	place_animal(an_home)
+	mend()
+	await stand(an_home + Vector2(5.0 * CELL, 1.2 * CELL))
+	near.position = Vector2(an_home.x - 3.0 * CELL, player.position.y + 32.0)
+	await settle()
+	a.set(&"_auto_wait", 99.0)
+	await aim_and_fire(mid, Vector2(-200, 0))
+	await wait(0.35)
+	await shot("g4_aimed_near")
+	await wait(0.9)
+	check(int(an.get(&"startles")) == 1 and is_equal_approx(float(an.get(&"nerve")), 5.0), "an aimed arrow passing about a cell from it startles it once (%d)" % int(an.get(&"startles")))
+	check(absf(an.position.x - an_home.x) < 1.0 and absf((an_home.y - an.position.y) - CELL) < 1.0, "it hops a cell straight away from the arrow's line (%s)" % str(an.position - an_home))
+	check(int(near.get(&"life")) == 3 and stuck().is_empty(), "and the arrow flew on through the straw dummy beyond: three off, nothing stuck in the ground")
+	# Aimed, two cells off: nothing.
+	place_animal(an_home)
+	mend()
+	await stand(an_home + Vector2(5.0 * CELL, 2.2 * CELL))
+	near.position = park
+	await settle()
+	a.set(&"_auto_wait", 99.0)
+	await aim_and_fire(mid, Vector2(-200, 0))
+	await wait(1.0)
+	check(int(a.get(&"power_shots")) >= 1 and int(an.get(&"startles")) == 0 and an.position == an_home, "one passing two cells from it does nothing to it")
+	# Aimed straight at it: into the ground short of it.
+	place_animal(an_home)
+	mend()
+	await stand(an_home + Vector2(5.0 * CELL, 11.0))
+	near.position = Vector2(an_home.x - 3.0 * CELL, player.position.y + 32.0)
+	near.set(&"hits", 0)
+	await settle()
+	a.set(&"_auto_wait", 99.0)
+	await aim_and_fire(mid, Vector2(-200, 0))
+	await until(func() -> bool: return arrows() == 0, 2.0)
+	var flew: Array[Node2D] = stuck()
+	check(flew.size() == 1 and absf(flew[0].position.x - (an_home.x + 0.75 * CELL)) < 2.0, "aimed straight at it, the arrow ends in the ground three quarters of a cell short (%s)" % (str(flew[0].position - an_home) if flew.size() > 0 else "none"))
+	await shot("g5_aimed_at")
+	check(int(an.get(&"startles")) == 1 and is_equal_approx(float(an.get(&"nerve")), 5.0), "the animal is startled, one part")
+	await wait(1.1)
+	check(int(near.get(&"life")) == 6 and int(near.get(&"hits")) == 0, "the straw dummy behind it is not reached")
+	check(absf((an_home.x - an.position.x) - CELL) < 1.5 and absf(an.position.y - an_home.y) < 12.0, "it hopped a cell on along the arrow's way, off where it landed (%s)" % str(an.position - an_home))
+	near.position = park
+	# Emptied: it runs, and comes back whole.
+	place_animal(an_home)
+	an.set(&"nerve", 1.0)
+	await stand(an_home + Vector2(-4.0 * CELL, 0))
+	await settle()
+	a.set(&"_auto_wait", 99.0)
+	a.set(&"power_shots", 0)
+	await click(mid)
+	await until(func() -> bool: return int(an.get(&"state")) == 2, 2.0)
+	check(int(an.get(&"state")) == 2 and int(an.get(&"runs")) == 1 and not (an.call(&"is_about") as bool), "the last part gone, it turns and runs")
+	await wait(0.4)
+	await shot("g6_running")
+	await until(func() -> bool: return int(an.get(&"state")) == 3, 3.0)
+	check(int(an.get(&"state")) == 3 and absf((an.position.x - an_home.x) - 6.0 * CELL) < 2.0 and an.modulate.a < 0.01, "six cells away from her, and faded out (%.0f px)" % (an.position.x - an_home.x))
+	a.set(&"_cooldown", 0.0)
+	await click(mid)
+	check(int(a.get(&"power_shots")) == 1 and (a.call(&"power_ready") as bool), "while it is away a tap finds nothing and spends nothing")
+	await wait(2.0)
+	check(int(an.get(&"state")) == 3, "two seconds on it is still away")
+	await until(func() -> bool: return int(an.get(&"state")) == 4, 2.0)
+	check(int(an.get(&"state")) == 4 and is_equal_approx(float(an.get(&"nerve")), 6.0), "three seconds after it went it starts back, its ring whole")
+	await until(func() -> bool: return int(an.get(&"state")) == 0, 6.0)
+	check(int(an.get(&"state")) == 0 and an.position == an_home and is_equal_approx(an.modulate.a, 1.0) and (an.call(&"is_about") as bool), "and stands where it stood")
+	await shot("g7_back")
+	place_animal(an_home + Vector2(60.0 * CELL, 0))
+	walker.set(&"walk_cells", 2.5)
+	a.set(&"_auto_wait", 0.0)
+
 	# --- Two fingers --------------------------------------------------------
 	state.call(&"set_helper", &"joystick", true)
 	await wait(0.3)
@@ -539,6 +751,7 @@ func _run() -> void:
 	player = main.get_tree().get_first_node_in_group(&"player")
 	sanc = main.get_tree().get_first_node_in_group(&"sanctuary")
 	check(island != old_island and dummies().size() == 3 and attack() != null, "a morning's new island has its three dummies and the attack again (%d)" % dummies().size())
+	check(group(&"animal_dummy").size() == 1 and island.call(&"world_to_cell", animal().position) == gate + Vector2i(17, 0) and is_equal_approx(float(animal().get(&"nerve")), 6.0), "and its stand-in animal, in its place and whole")
 	await stand(cell_world(gate + Vector2i(1, 0)))
 	check(button.is_visible_in_tree(), "and the button is back outdoors")
 	await shot("f1_morning")
@@ -547,6 +760,7 @@ func _run() -> void:
 	await switch_test()
 	await wait(0.3)
 	check(dummies().is_empty() and attack() == null and not button.is_visible_in_tree() and arrows() == 0, "switched off: the dummies, the attack and the button are gone")
+	check(group(&"animal_dummy").is_empty(), "and the stand-in animal")
 	check(is_equal_approx(Engine.time_scale, 1.0), "time runs at its own speed")
 	var keys_after: Array = (state.call(&"to_save") as Dictionary).keys()
 	check(keys_after == keys_before, "the save has the same things in it as before")

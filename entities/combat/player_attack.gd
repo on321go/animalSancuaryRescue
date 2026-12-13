@@ -6,8 +6,10 @@ extends Node
 ## standing. One power, the Whistling arrow: tapped, it goes to the nearest
 ## dummy a little farther off; aimed, it flies straight, farther still, and
 ## through every dummy on its line.
-## Nothing here can find an animal: targets come from the group
-## "practice_dummy" only.
+## Nothing here can find a real animal: what is hit comes from the group
+## "practice_dummy" only. The test's stand-in animal (AnimalDummy, the group
+## "animal_dummy") is never fired at by the bow; the power has its harmless
+## form for it, which startles and takes nothing but nerve.
 
 ## The automatic attack: its reach in cells, the seconds between arrows and
 ## what one takes.
@@ -22,6 +24,8 @@ const AIM_CELLS: float = 10.0
 const POWER_DAMAGE: int = 3
 const POWER_KNOCK: float = 1.0
 ## Where an arrow leaves her, from her feet.
+## A tapped power lands this far short of an animal, on the player's side.
+const BESIDE_CELLS: float = 0.5
 const HAND: Vector2 = Vector2(0, -46)
 const BOW_SECONDS: float = 0.35
 
@@ -60,6 +64,22 @@ func nearest(cells: float) -> PracticeDummy:
 	return best
 
 
+## The nearest stand-in animal that can be startled within `cells`, or null.
+func nearest_animal(cells: float) -> AnimalDummy:
+	var who: Player = player()
+	var best: AnimalDummy = null
+	var best_away: float = cells * Biome.CELL
+	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
+		var animal: AnimalDummy = node as AnimalDummy
+		if animal == null or not animal.is_about() or animal.is_queued_for_deletion():
+			continue
+		var away: float = animal.position.distance_to(who.position)
+		if away <= best_away:
+			best = animal
+			best_away = away
+	return best
+
+
 func power_ready() -> bool:
 	return active() and _cooldown <= 0.0
 
@@ -69,12 +89,24 @@ func power_ratio() -> float:
 	return clampf(_cooldown / POWER_COOLDOWN, 0.0, 1.0)
 
 
-## The power, tapped: at the nearest dummy in a tap's reach. With none there
-## nothing is fired and nothing is spent. True if it was fired.
+## The power, tapped: at the nearest dummy or animal in a tap's reach. With
+## none there nothing is fired and nothing is spent. True if it was fired.
+## At an animal it lands in the ground beside it, on the player's side, and
+## only startles it.
 func fire_tap() -> bool:
 	if not power_ready():
 		return false
 	var target: PracticeDummy = nearest(TAP_CELLS)
+	var animal: AnimalDummy = nearest_animal(TAP_CELLS)
+	var who: Player = player()
+	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
+		var toward: Vector2 = who.position - animal.position
+		var spot: Vector2 = animal.position + toward.normalized() * minf(BESIDE_CELLS * Biome.CELL, toward.length() * 0.5)
+		var whistler: Arrow = _loose(spot - _hand())
+		whistler.beside = animal
+		whistler.ground = spot
+		_spend()
+		return true
 	if target == null:
 		return false
 	var arrow: Arrow = _loose(target.chest() - _hand())
@@ -93,6 +125,7 @@ func fire_aimed(direction: Vector2) -> bool:
 	arrow.heading = direction.normalized()
 	arrow.reach = AIM_CELLS * Biome.CELL
 	arrow.pierce = true
+	arrow.whistles = true
 	arrow.damage = POWER_DAMAGE
 	arrow.knock = POWER_KNOCK
 	_spend()

@@ -7,7 +7,8 @@ extends Control
 ##
 ## While on: the player carries a PlayerAttack, three practice dummies stand
 ## outside the sanctuary's gate (put back each morning, when the island is
-## rebuilt), and the power's button sits at the lower right. While the button
+## rebuilt) with a stand-in animal beyond them (AnimalDummy, which can only
+## be startled), and the power's button sits at the lower right. While the button
 ## aims, this draws the dimmed world and the dotted line the arrow will take.
 
 static var on: bool = false
@@ -25,6 +26,8 @@ const DUMMIES: Array[Array] = [
 	[Vector2i(8, -2), 2.5],
 	[Vector2i(13, 2), 0.0],
 ]
+## The stand-in animal, from the gate: four cells east of the far dummy.
+const ANIMAL: Vector2i = Vector2i(17, 0)
 ## The aim line: a square every so many screen pixels, in the joystick's big
 ## pixels.
 const DOT: float = 6.0
@@ -70,7 +73,7 @@ func _process(_delta: float) -> void:
 		carried = PlayerAttack.new()
 		carried.name = "Attack"
 		player.add_child(carried)
-	if _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty():
+	if _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty() or get_tree().get_nodes_in_group(&"animal_dummy").is_empty():
 		_put_dummies(island)
 	button.attack = carried
 	button.visible = player.input_enabled and not player.is_driving() and not island.indoors()
@@ -95,10 +98,14 @@ func _clear(player: Player) -> void:
 				carried.queue_free()
 		for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
 			node.queue_free()
+		for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
+			node.queue_free()
 
 
 func _put_dummies(island: Island) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+		node.queue_free()
+	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
 		node.queue_free()
 	_for_island = island
 	var gate: Vector2i = island.sanctuary.origin + GATE
@@ -107,6 +114,9 @@ func _put_dummies(island: Island) -> void:
 		var dummy: PracticeDummy = PracticeDummy.new()
 		dummy.setup(island, island.cell_to_world(cell) + Vector2(0, Biome.CELL * 0.3), spot[1])
 		island.entities.add_child(dummy)
+	var animal: AnimalDummy = AnimalDummy.new()
+	animal.setup(island, island.cell_to_world(island.nearest_walkable(gate + ANIMAL)) + Vector2(0, Biome.CELL * 0.3))
+	island.entities.add_child(animal)
 
 
 func _draw() -> void:
