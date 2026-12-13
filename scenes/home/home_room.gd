@@ -32,6 +32,10 @@ const WALL_COLOUR: Color = Color("3a3230")
 ## Indoors the room sits this far left of the screen's middle, clear of the
 ## mini-map.
 const VIEW_SHIFT: Vector2 = Vector2(30, 0)
+## How much further left the room is held while the furniture is moved
+## about, in the world's pixels, so the drawer down the right is clear of it.
+## HomeArrange says how far.
+var hold_left: float = 0.0
 
 ## How far the curtain reaches round a room: further than any screen.
 const CURTAIN: float = 4000.0
@@ -328,7 +332,7 @@ func _process(delta: float) -> void:
 			camera.limit_bottom = 10000000
 		if not _island.in_shop():
 			_lamp.position = Vector2(FLOORS[current_room()].get_center() * Biome.CELL)
-		camera.offset = framed(ShopRoom.FLOOR if _island.in_shop() else FLOORS[current_room()]).get_center() + VIEW_SHIFT - camera.global_position
+		camera.offset = framed(ShopRoom.FLOOR if _island.in_shop() else FLOORS[current_room()]).get_center() + VIEW_SHIFT + Vector2(roundf(hold_left), 0.0) - camera.global_position
 	elif _held:
 		_held = false
 		camera.offset = Vector2.ZERO

@@ -228,7 +228,7 @@ func _run() -> void:
 					reach += 1
 	check(free == 48 and reach == free and island.call(&"is_walkable", home.call(&"entry_cell")), "with the first ten pieces out in their first places, 48 of the home's 72 squares are still floor, all reachable, and the doorway is clear")
 	check(island.call(&"in_home") and not island.call(&"in_shop") and curtain.visible, "in the home the game knows it is the home and not the shop")
-	# The other fifteen wait in the drawer down the left: all of them, or one kind.
+	# The other fifteen wait in the drawer down the right: all of them, or one kind.
 	var arrange: Node = hud_card("HomeArrange")
 	arrange.call(&"open")
 	await wait(0.4)
@@ -248,6 +248,12 @@ func _run() -> void:
 	await click(((arrange.get(&"_tiles") as Dictionary)[&"bench"] as Control).get_global_rect().get_center())
 	await wait(0.2)
 	check(home.get(&"picked") == &"bench", "and a tap on one there picks it")
+	# The drawer folds for a piece picked from it: its tab brings it back.
+	await wait(0.3)
+	check(arrange.get(&"folded") and not drawer.visible, "the drawer folds out of the way of the piece picked")
+	await click((arrange.get(&"_tab") as Control).get_global_rect().get_center())
+	await wait(0.4)
+	check(drawer.visible and home.get(&"picked") == &"bench", "its tab brings it back, the piece still picked")
 	await click(((arrange.get(&"_chips") as Dictionary)[&""] as Control).get_global_rect().get_center())
 	await wait(0.3)
 	check((arrange.get(&"_tiles") as Dictionary).size() == 16, "the first button shows everything again")

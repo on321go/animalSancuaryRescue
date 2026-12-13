@@ -7,31 +7,59 @@ extends Control
 ## every piece glows, a tap on a piece picks it and shows where it may go,
 ## and a tap on one of those places puts it there. With a piece picked, two
 ## more buttons turn it round or put it away. What is put away, and what has
-## just been bought, waits in a drawer down the left of the screen, in the
-## empty band beside the room: buttons along its top show everything or one
+## just been bought, waits in a drawer down the right of the screen, inside
+## the screen's safe area (a phone's cut-out), with the room held to the left
+## of it: buttons along its top show everything or one
 ## kind (seats, tables, storage, plants, beds, rugs, bathroom, kitchen, lamps, wall
 ## pieces, the barn's), in four rows of three, and the pieces below
-## scroll. A tap on one there picks it to be placed. The tick in the
-## hammer's corner stops.
+## scroll. A tap on one there picks it to be placed. A tab on the drawer's
+## inner edge folds it away to the screen's edge and brings it back; folded,
+## the tab wears the count of pieces waiting, and the mini-map, which the
+## drawer stands over, shows again. The drawer folds by itself when
+## a piece is picked from it, and comes back when that piece is placed, put
+## away or let go. The tick in the hammer's corner stops.
 
 const TILE: float = 80.0
 const TILE_GAP: float = 6.0
-## The drawer: its size, and how far its middle is from the screen's left
-## edge and middle height. Indoors the room is held to the right of it.
+## The drawer: its size, and how far it stands from the screen's right edge
+## (or from the safe area's, on a phone with a cut-out). While arranging, the
+## room is held to the left of it.
 const DRAWER: Vector2 = Vector2(196, 500)
-const DRAWER_LEFT: float = 8.0
+const DRAWER_EDGE: float = 8.0
+## The drawer's middle is this far above the screen's, clear of the round
+## buttons in the corner below it.
+const DRAWER_RISE: float = 14.0
+## The tab on its inner edge, and how long a fold takes.
+const TAB: Vector2 = Vector2(44, 104)
+const FOLD_SECONDS: float = 0.18
+## The room keeps this far from the drawer's tab, and from the screen's left edge.
+const ROOM_GAP: float = 6.0
+## How fast the room is slid aside, in the world's pixels a second.
+const HOLD_SPEED: float = 900.0
 const CHIP: Vector2 = Vector2(58, 42)
 const CHIPS_ACROSS: int = 3
 ## Where the pieces start under the kind buttons.
 const CHIPS_DEEP: float = 196.0
 
 var active: bool = false
+## The drawer is folded away to the screen's edge, with only its tab showing.
+var folded: bool = false
+## For a driver: the safe area's insets (left, right) in the HUD's units, in
+## place of the screen's own. Below zero: the screen's.
+static var test_insets: Vector2 = Vector2(-1, -1)
 
 var _hammer: IconButton
 var _done: IconButton
 var _flip: IconButton
 var _away: IconButton
 var _tray: Control
+var _tab: BaseButton
+var _map: MiniMap
+## How far folded the drawer is now, from 0 (out) to 1 (away).
+var _fold: float = 0.0
+## The piece the drawer folded itself for: it comes back when that piece is
+## no longer the one picked.
+var _folded_for: StringName = &""
 var _scroll: ScrollContainer
 var _grid: GridContainer
 ## Which kind the drawer shows: empty for all.
@@ -48,12 +76,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tray = Control.new()
-	_tray.anchor_top = 0.5
-	_tray.anchor_bottom = 0.5
-	_tray.offset_left = DRAWER_LEFT
-	_tray.offset_right = DRAWER_LEFT + DRAWER.x
-	_tray.offset_top = -DRAWER.y / 2.0 - 14.0
-	_tray.offset_bottom = DRAWER.y / 2.0 - 14.0
+	_tray.size = DRAWER
 	_tray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_tray.draw.connect(_draw_drawer)
 	_tray.visible = false
@@ -82,6 +105,13 @@ func _ready() -> void:
 	_grid.add_theme_constant_override(&"h_separation", int(TILE_GAP))
 	_grid.add_theme_constant_override(&"v_separation", int(TILE_GAP))
 	_scroll.add_child(_grid)
+	_tab = BaseButton.new()
+	_tab.focus_mode = Control.FOCUS_NONE
+	_tab.size = TAB
+	_tab.visible = false
+	_tab.draw.connect(_draw_tab)
+	_tab.pressed.connect(_on_tab_pressed)
+	add_child(_tab)
 	_hammer = _corner(&"hammer", 0)
 	_hammer.pressed.connect(open)
 	_done = _corner(&"tick", 0)
@@ -124,6 +154,8 @@ func open() -> void:
 	if active or island == null or not island.in_home():
 		return
 	active = true
+	folded = false
+	_folded_for = &""
 	island.player.stop()
 	island.player.input_enabled = false
 	island.home_room.set_arranging(true)
@@ -151,11 +183,77 @@ func _turn_round() -> void:
 		GameState.flip_furniture(island.home_room.picked)
 
 
-func _process(_delta: float) -> void:
+## The safe area's insets at the screen's left and right, in the HUD's
+## units: what a phone's cut-out and rounded corners take. None on a desktop.
+func insets() -> Vector2:
+	if test_insets.x >= 0.0:
+		return test_insets
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	if safe.size.x <= 0 or screen.x <= 0:
+		return Vector2.ZERO
+	var stretch: float = maxf(0.01, get_viewport().get_stretch_transform().get_scale().x)
+	return Vector2(maxf(0.0, safe.position.x), maxf(0.0, screen.x - safe.end.x)) / stretch
+
+
+## Where the drawer's left edge is when it is out.
+func drawer_left() -> float:
+	return size.x - insets().y - DRAWER_EDGE - DRAWER.x
+
+
+func _on_tab_pressed() -> void:
+	folded = not folded
+	_folded_for = &""
+
+
+## The drawer and its tab where the fold has them, and the room held to the
+## left of the drawer while the furniture is moved about.
+func _place_drawer(delta: float, island: Island) -> void:
+	var picked: StringName = island.home_room.picked if active and island else &""
+	if _folded_for != &"" and picked != _folded_for:
+		# The piece it folded for is placed, put away or let go.
+		_folded_for = &""
+		folded = false
+	_fold = move_toward(_fold, 1.0 if folded else 0.0, delta / FOLD_SECONDS) if active else 0.0
+	var away: float = size.x + 4.0
+	var left: float = lerpf(drawer_left(), away, _fold)
+	var top: float = size.y / 2.0 - DRAWER.y / 2.0 - DRAWER_RISE
+	_tray.position = Vector2(left, top).round()
+	_tray.visible = active and _fold < 1.0
+	_tab.position = Vector2(minf(left, size.x - insets().y) - TAB.x + 2.0, top + (DRAWER.y - TAB.y) / 2.0).round()
+	_tab.visible = active
+	_tab.queue_redraw()
+	# The mini-map is where the drawer stands: it steps aside while the
+	# drawer is out and is back when it is folded.
+	if _map == null:
+		for other: Node in get_parent().get_children():
+			if other is MiniMap:
+				_map = other
+	if _map:
+		_map.modulate.a = _fold if active else 1.0
+	if island == null:
+		return
+	var room: HomeRoom = island.home_room
+	var want: float = 0.0
+	if active:
+		var to_screen: Transform2D = island.get_canvas_transform()
+		var by: float = maxf(0.01, to_screen.get_scale().x)
+		var seen: Rect2 = to_screen * HomeRoom.framed(HomeRoom.FLOORS[room.current_room()])
+		# Where the room's sides would be with nothing held.
+		var right: float = seen.end.x + roundf(room.hold_left) * by
+		var room_left: float = seen.position.x + roundf(room.hold_left) * by
+		want = clampf(right - (drawer_left() - TAB.x + 2.0 - ROOM_GAP), 0.0, maxf(0.0, room_left - insets().x - ROOM_GAP)) / by
+	room.hold_left = move_toward(room.hold_left, want, delta * HOLD_SPEED)
+
+
+func _process(delta: float) -> void:
 	var island: Island = _island()
 	var home: bool = island != null and island.in_home()
 	if active and not home:
 		close()
+	_place_drawer(delta, island)
 	_hammer.visible = home and not active and island.player.input_enabled
 	_done.visible = active
 	var picked: StringName = island.home_room.picked if active else &""
@@ -190,7 +288,6 @@ func waiting(id: StringName) -> int:
 ## The drawer's tiles: one for each piece put away of the kind shown, made
 ## afresh when either changes.
 func _lay_tray() -> void:
-	_tray.visible = active
 	var stored: Array[StringName] = shown() if active else ([] as Array[StringName])
 	if stored != _tiled or kind != _shown_kind:
 		if kind != _shown_kind:
@@ -261,6 +358,28 @@ func _pick_stored(id: StringName) -> void:
 	var island: Island = _island()
 	if island:
 		island.home_room.pick(id if island.home_room.picked != id else &"")
+		if island.home_room.picked == id:
+			# Out of the way, so the floor is clear to place it.
+			folded = true
+			_folded_for = id
+
+
+## The tab: an arrow pointing the way the drawer will go, and, folded, the
+## count of pieces waiting.
+func _draw_tab() -> void:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color("ffe2a8") if _tab.get_draw_mode() == BaseButton.DRAW_PRESSED else Color(1, 0.98, 0.94, 0.96)
+	box.border_color = Color("e2d6bd")
+	box.set_border_width_all(3)
+	box.border_width_right = 0
+	box.corner_radius_top_left = 18
+	box.corner_radius_bottom_left = 18
+	_tab.draw_style_box(box, Rect2(Vector2.ZERO, TAB))
+	var mid: Vector2 = TAB / 2.0 + Vector2(1, 0)
+	var way: float = -1.0 if folded else 1.0
+	_tab.draw_colored_polygon(PackedVector2Array([mid + Vector2(9.0 * way, 0), mid + Vector2(-7.0 * way, -13), mid + Vector2(-7.0 * way, 13)]), Color("8a7a6c"))
+	if folded and not GameState.home_stored.is_empty():
+		_draw_count(_tab, Vector2(TAB.x / 2.0 + 1.0, 20.0), GameState.home_stored.size(), Color("e8574f"))
 
 
 func _draw_tile(tile: BaseButton, id: StringName) -> void:
