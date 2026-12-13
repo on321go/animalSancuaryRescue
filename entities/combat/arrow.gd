@@ -35,6 +35,8 @@ var ground: Vector2
 ## An aimed one startles animals near its line (the Whistling arrow does;
 ## nothing else is aimed yet).
 var whistles: bool = false
+## What its startle takes from an animal's ring, in parts.
+var scare: float = 1.0
 
 ## An aimed arrow startles an animal this near its line as it passes, and
 ## one on its line stops it this far short.
@@ -61,7 +63,7 @@ func _process(delta: float) -> void:
 			position = ground
 			_stick()
 			if is_instance_valid(beside):
-				beside.startle(ground)
+				beside.startle(ground, scare)
 			queue_free()
 			return
 		position += heading * step
@@ -125,11 +127,11 @@ func _past_animals(step: float) -> bool:
 				position += heading * stop
 				rotation = heading.angle()
 				_stick()
-				animal.startle(position + feet)
+				animal.startle(position + feet, scare)
 				return true
 		elif off <= NEAR_CELLS * Biome.CELL and along <= step:
 			_startled.append(animal)
-			animal.startle(position + heading * along + feet)
+			animal.startle(position + heading * along + feet, scare)
 	return false
 
 

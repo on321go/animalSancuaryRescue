@@ -4,12 +4,13 @@ extends Node2D
 ## the Whistling arrow's harmless form'). It shows how each attack behaves
 ## towards an animal without a real visit: nothing can hurt it, and the only
 ## thing that can be done to it is to startle it. Its nerve is the bear's
-## ring, drawn the same way: a startle takes one part and it hops away from
-## the noise; left alone the ring fills back; with none left it runs off,
+## ring, drawn the same way: a startle takes one part (the Whistling arrow's
+## takes half) and it hops away from the noise; left alone the ring fills back; with none left it runs off,
 ## and comes back a little later with a full ring.
 ## It is not a Wolf or a Bear: it starts no visit, eats nothing, is not in
 ## the groups "bear" or "animal", and nothing of it is saved. Attacks find it
-## in the group "animal_dummy", and only to startle it.
+## in the group "animal_dummy", and only to startle it. The pals can be
+## called at it (the group "call_target"): a pal's noise startles it too.
 ## The picture is the wolf's, at the wolf's height.
 
 enum State { STANDING, FLINCH, FLEEING, AWAY, RETURNING }
@@ -55,6 +56,7 @@ static var _pictures: Dictionary[String, Texture2D] = {}
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_to_group(&"animal_dummy")
+	add_to_group(&"call_target")
 
 
 func setup(biome: Biome, at: Vector2) -> void:
@@ -73,14 +75,21 @@ func body() -> Vector2:
 	return position + Vector2(0, -TALL * 0.45)
 
 
-## A noise at `from` (a place on the ground). One part of the ring goes and
-## it hops away from the noise; with the ring empty it runs off. False if it
-## has already turned to go. This is all an attack can ever do to it.
-func startle(from: Vector2) -> bool:
+## A pal called by the player has made its noise at `from`: a startle of one
+## whole part, as a bear takes it.
+func hear_charge(from: Vector2) -> bool:
+	return startle(from)
+
+
+## A noise at `from` (a place on the ground). `parts` of the ring go (one,
+## or the Whistling arrow's half) and it hops away from the noise, a cell
+## for a whole part; with the ring empty it runs off. False if it has
+## already turned to go. This is all an attack can ever do to it.
+func startle(from: Vector2, parts: float = 1.0) -> bool:
 	if not is_about():
 		return false
 	startles += 1
-	nerve -= 1.0
+	nerve -= parts
 	_quiet = 0.0
 	var away: Vector2 = (position - from).normalized() if position.distance_to(from) > 1.0 else Vector2.RIGHT
 	_facing = signf(from.x - position.x) if absf(from.x - position.x) > 1.0 else _facing
@@ -96,7 +105,7 @@ func startle(from: Vector2) -> bool:
 		_to = _far_along(away, RUN_CELLS)
 		queue_redraw()
 		return true
-	_to = _far_along(away, HOP_CELLS)
+	_to = _far_along(away, HOP_CELLS * parts)
 	state = State.FLINCH
 	_wait = FLINCH_SECONDS
 	queue_redraw()
@@ -198,4 +207,8 @@ func _draw() -> void:
 		for i: int in ring:
 			var dot: Vector2 = pip_at(i)
 			draw_circle(dot, 9.0, Color("5a2a22"))
-			draw_circle(dot, 6.0, Color("ff6a3d") if nerve - i >= 1.0 else Color("fff7e8"))
+			# Whole, part gone (a smaller dot), or out.
+			var here: float = clampf(nerve - i, 0.0, 1.0)
+			draw_circle(dot, 6.0, Color("ff6a3d") if here > 0.999 else Color("fff7e8"))
+			if here > 0.001 and here <= 0.999:
+				draw_circle(dot, 3.0, Color("ff6a3d"))

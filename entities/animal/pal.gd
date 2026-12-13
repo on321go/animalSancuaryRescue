@@ -99,7 +99,7 @@ var _happy_heart: float = 0.0
 var _cowering: bool = false
 ## Where it is in a charge, the predator charged, and the step's clock.
 var charging: Charge = Charge.NONE
-var _prey: Bear
+var _prey: Node2D
 var _charge_time: float = 0.0
 var _charge_think: float = 0.0
 var _noise_made: bool = false
@@ -185,7 +185,9 @@ func can_charge() -> bool:
 ## Called by the player: after `wait` seconds (its turn) it runs at the
 ## predator, stops short, bounces and makes its noise, which takes a part of
 ## the ring, then goes back to the player's side or to its cushion.
-func charge(bear: Bear, wait: float) -> void:
+## `prey` is anything in the group "call_target": it has a place, answers
+## is_about(), and hear_charge(from) is what the noise does to it.
+func charge(prey: Node2D, wait: float) -> void:
 	if not can_charge():
 		return
 	if _roam_tween:
@@ -195,16 +197,16 @@ func charge(bear: Bear, wait: float) -> void:
 	held = false
 	_awaited = false
 	_busy = true
-	_prey = bear
+	_prey = prey
 	charging = Charge.WAIT
 	_charge_time = wait
-	_face(bear.position.x - position.x)
+	_face(prey.position.x - position.x)
 	visual.call(&"play", &"idle")
 
 
 func _process_charge(delta: float) -> void:
 	_charge_time -= delta
-	var prey_about: bool = is_instance_valid(_prey) and _prey.is_about()
+	var prey_about: bool = is_instance_valid(_prey) and (_prey.call(&"is_about") as bool)
 	match charging:
 		Charge.WAIT:
 			if _charge_time > 0.0:
@@ -232,6 +234,12 @@ func _process_charge(delta: float) -> void:
 				_charge_think = 0.3
 				var toward: Vector2 = (position - _prey.position).normalized()
 				var spot: Vector2i = _biome.nearest_walkable(_biome.world_to_cell(_prey.position + toward * short))
+				if position.distance_to(_biome.cell_to_world(spot)) <= 4.0:
+					# Standing on the nearest ground there is to it, and still
+					# not within its stopping distance: this is as near as it
+					# can get, so it makes its noise from here.
+					_begin_noise()
+					return
 				_path = _biome.find_path(position, _biome.cell_to_world(spot))
 				if _path.size() > 1:
 					_path.remove_at(0)
@@ -245,7 +253,7 @@ func _process_charge(delta: float) -> void:
 			if not _noise_made and _charge_time <= NOISE_SECONDS - NOISE_LANDS:
 				_noise_made = true
 				if prey_about:
-					_prey.hear_charge(position)
+					_prey.call(&"hear_charge", position)
 			if _charge_time <= 0.0:
 				_charge_back()
 		Charge.BACK:

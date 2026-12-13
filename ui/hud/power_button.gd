@@ -5,6 +5,9 @@ extends Control
 ## moment, the world slows to a tenth and the drag from the button's middle
 ## aims: letting go outside the button fires that way, letting go on it
 ## cancels, and after three seconds the aim ends with nothing spent.
+## A press that comes during the power's wait is not lost: a finger still
+## held as the power comes ready starts the aim, and a tap let go in the
+## last moments of the wait fires as it comes ready (PlayerAttack.tap_early).
 ##
 ## It follows one pointer of its own, the mouse or a finger, whichever came
 ## down on it: the first finger on the screen arrives as both, and the one
@@ -100,7 +103,7 @@ func _press(pointer: int, at: Vector2) -> void:
 	_pointer = pointer
 	_finger = at
 	_down_at = Time.get_ticks_msec()
-	_spent = attack == null or not attack.power_ready()
+	_spent = attack == null or not attack.active()
 	queue_redraw()
 
 
@@ -111,7 +114,10 @@ func _release() -> void:
 		if way != Vector2.ZERO and attack != null:
 			attack.fire_aimed(way)
 	elif not _spent and attack != null:
-		attack.fire_tap()
+		if attack.power_ready():
+			attack.fire_tap()
+		else:
+			attack.tap_early()
 	_pointer = NONE
 	queue_redraw()
 
@@ -143,7 +149,7 @@ func _process(_delta: float) -> void:
 		var now: int = Time.get_ticks_msec()
 		if attack == null or not attack.active():
 			drop()
-		elif not aiming and not _spent and now - _down_at >= HOLD_SECONDS * 1000.0:
+		elif not aiming and not _spent and now - _down_at >= HOLD_SECONDS * 1000.0 and attack.power_ready():
 			aiming = true
 			_aim_began = now
 			Engine.time_scale = SLOW

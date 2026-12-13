@@ -30,6 +30,9 @@ const HOLD_TO_STEER_DELAY: float = 0.22
 const BANG: int = -1
 const THROW: int = -2
 const CALL: int = -3
+## With no bear or wolf out, the pals can be called at a target this near the
+## player, in cells.
+const CALL_CELLS: float = 12.0
 
 ## Off while a full-screen card is open.
 var input_enabled: bool = true:
@@ -299,16 +302,44 @@ func pals_charging() -> bool:
 	return false
 
 
+## What the pals would be called at just now, or null. A bear or a wolf that
+## is out comes first, from any distance. Otherwise the nearest thing in the
+## group "call_target" that is about, within CALL_CELLS: the attack test's
+## stand-in animal now, the undead later. A target has a place and answers
+## is_about() and hear_charge(from).
+func call_target() -> Node2D:
+	var found: Bear = bear()
+	if found != null:
+		return found
+	if _vehicle != null or _biome == null:
+		return null
+	var island: Island = _biome as Island
+	if island and island.indoors():
+		return null
+	var best: Node2D = null
+	var best_away: float = CALL_CELLS * Biome.CELL
+	for node: Node in get_tree().get_nodes_in_group(&"call_target"):
+		var target: Node2D = node as Node2D
+		if target == null or target is Bear or target.is_queued_for_deletion() or not (target.call(&"is_about") as bool):
+			continue
+		var away: float = target.position.distance_to(position)
+		if away <= best_away:
+			best = target
+			best_away = away
+	return best
+
+
 ## The pals can be called at a bear or a wolf that is out, from anywhere
-## outdoors on foot: they run to it. It does not hold the player still.
+## outdoors on foot, or at another target near the player: they run to it.
+## It does not hold the player still.
 func can_call() -> bool:
-	return input_enabled and _vehicle == null and _cooldowns.get(CALL, 0.0) <= 0.0 and bear() != null and not pals_charging() and not pals_to_call().is_empty()
+	return input_enabled and _vehicle == null and _cooldowns.get(CALL, 0.0) <= 0.0 and call_target() != null and not pals_charging() and not pals_to_call().is_empty()
 
 
-## Call the pals: each in turn charges the bear and makes its noise, which
+## Call the pals: each in turn charges the target and makes its noise, which
 ## takes a part of its ring. Returns how many set off.
 func call_pals() -> int:
-	var found: Bear = bear()
+	var found: Node2D = call_target()
 	var pals: Array[Pal] = pals_to_call()
 	if found == null or pals.is_empty():
 		return 0

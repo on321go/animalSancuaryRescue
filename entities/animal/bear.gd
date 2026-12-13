@@ -130,6 +130,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_to_group(&"bear")
+	# What the pals can be called at (Player.call_target).
+	add_to_group(&"call_target")
 
 
 ## True while it can still be scared or fed: not once it has turned to go.

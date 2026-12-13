@@ -8,8 +8,11 @@ extends Control
 ## While on: the player carries a PlayerAttack, three practice dummies stand
 ## outside the sanctuary's gate (put back each morning, when the island is
 ## rebuilt) with a stand-in animal beyond them (AnimalDummy, which can only
-## be startled), and the power's button sits at the lower right. While the button
-## aims, this draws the dimmed world and the dotted line the arrow will take.
+## be startled), and the power's button sits at the lower right, with the
+## pals' Call button up and to the left of it (Design Bible: 'The Call button
+## in the test and the Whistling arrow's short wait'). While the power's
+## button aims, this draws the dimmed world and the dotted line the arrow
+## will take.
 
 static var on: bool = false
 
@@ -17,6 +20,9 @@ static var on: bool = false
 ## from the bottom: the joystick's place, mirrored.
 const BUTTON_IN: float = 150.0
 const BUTTON_UP: float = 170.0
+## Call's middle from the power's: up and to the left.
+const CALL_FROM: Vector2 = Vector2(-118.0, -96.0)
+const CALL_SIDE: float = 108.0
 ## The gate: where the road leaves the sanctuary to the east, from the
 ## sanctuary's corner, and each dummy from the gate: [cells, cells it walks
 ## to each side].
@@ -34,6 +40,8 @@ const DOT: float = 6.0
 const DOT_GAP: float = 18.0
 
 var button: PowerButton
+## The pals' button: Player.call_pals, the action bar's Call by another door.
+var call_button: ActionButton
 var _for_island: Node
 
 
@@ -43,6 +51,19 @@ func _ready() -> void:
 	button = PowerButton.new()
 	button.visible = false
 	add_child(button)
+	call_button = ActionButton.new()
+	call_button.icon = &"call"
+	call_button.custom_minimum_size = Vector2(CALL_SIDE, CALL_SIDE)
+	call_button.size = Vector2(CALL_SIDE, CALL_SIDE)
+	call_button.visible = false
+	call_button.pressed.connect(_on_call_pressed)
+	add_child(call_button)
+
+
+func _on_call_pressed() -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if on and player and player.can_call():
+		player.call_pals()
 
 
 func _exit_tree() -> void:
@@ -78,6 +99,17 @@ func _process(_delta: float) -> void:
 	button.attack = carried
 	button.visible = player.input_enabled and not player.is_driving() and not island.indoors()
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
+	# Call: its badge counts the player's pals, grey with none. Put away
+	# while the power aims, so the drag has the corner to itself.
+	call_button.visible = button.visible and not button.aiming
+	call_button.position = button.position + button.size / 2.0 + CALL_FROM - call_button.size / 2.0
+	call_button.cooldown = player.bear_cooldown_ratio(Player.CALL)
+	call_button.count = GameState.pals().size()
+	var locked: bool = not player.can_call()
+	if call_button.disabled != locked:
+		call_button.disabled = locked
+		call_button.queue_redraw()
+	call_button.modulate.a = 0.5 if locked else 1.0
 	# While she aims, the bow is up and points where the drag points.
 	if button.aiming and button.aim_direction() != Vector2.ZERO:
 		player.visual.shoot(button.aim_direction(), 0.05)
@@ -89,6 +121,7 @@ func _clear(player: Player) -> void:
 		button.drop()
 		button.visible = false
 		button.attack = null
+		call_button.visible = false
 		queue_redraw()
 	_for_island = null
 	if not on:

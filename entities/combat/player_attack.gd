@@ -9,7 +9,7 @@ extends Node
 ## Nothing here can find a real animal: what is hit comes from the group
 ## "practice_dummy" only. The test's stand-in animal (AnimalDummy, the group
 ## "animal_dummy") is never fired at by the bow; the power has its harmless
-## form for it, which startles and takes nothing but nerve.
+## form for it, which startles and takes nothing but nerve: half a part.
 
 ## The automatic attack: its reach in cells, the seconds between arrows and
 ## what one takes.
@@ -17,8 +17,14 @@ const AUTO_CELLS: float = 5.0
 const AUTO_SECONDS: float = 0.9
 const AUTO_DAMAGE: int = 1
 ## The power: seconds before it is ready again, a tap's reach and an aimed
-## shot's, what it takes and how many cells it pushes a dummy back.
-const POWER_COOLDOWN: float = 5.0
+## shot's, what it takes and how many cells it pushes a dummy back. The wait
+## is the Whistling arrow's own: each power says its own when it is built.
+const POWER_COOLDOWN: float = 1.0
+## What its startle takes from an animal's ring: half a part. A pal's charge
+## takes a whole one.
+const POWER_SCARE: float = 0.5
+## A tap this late in the wait is kept, and fires as the power comes ready.
+const EARLY_SECONDS: float = 0.3
 const TAP_CELLS: float = 7.0
 const AIM_CELLS: float = 10.0
 const POWER_DAMAGE: int = 3
@@ -36,6 +42,8 @@ var power_shots: int = 0
 
 var _auto_wait: float = 0.0
 var _cooldown: float = 0.0
+## A tap that came just before the power was ready, waiting for it.
+var _early_tap: bool = false
 
 
 func player() -> Player:
@@ -89,6 +97,15 @@ func power_ratio() -> float:
 	return clampf(_cooldown / POWER_COOLDOWN, 0.0, 1.0)
 
 
+## A tap that found the power not ready: kept if the wait is nearly over
+## (true), and fired by _process as the power comes ready.
+func tap_early() -> bool:
+	if not active() or _cooldown <= 0.0 or _cooldown > EARLY_SECONDS:
+		return false
+	_early_tap = true
+	return true
+
+
 ## The power, tapped: at the nearest dummy or animal in a tap's reach. With
 ## none there nothing is fired and nothing is spent. True if it was fired.
 ## At an animal it lands in the ground beside it, on the player's side, and
@@ -105,6 +122,7 @@ func fire_tap() -> bool:
 		var whistler: Arrow = _loose(spot - _hand())
 		whistler.beside = animal
 		whistler.ground = spot
+		whistler.scare = POWER_SCARE
 		_spend()
 		return true
 	if target == null:
@@ -126,6 +144,7 @@ func fire_aimed(direction: Vector2) -> bool:
 	arrow.reach = AIM_CELLS * Biome.CELL
 	arrow.pierce = true
 	arrow.whistles = true
+	arrow.scare = POWER_SCARE
 	arrow.damage = POWER_DAMAGE
 	arrow.knock = POWER_KNOCK
 	_spend()
@@ -162,6 +181,11 @@ func _loose(toward: Vector2) -> Arrow:
 func _process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_auto_wait = maxf(0.0, _auto_wait - delta)
+	if not active():
+		_early_tap = false
+	elif _early_tap and _cooldown <= 0.0:
+		_early_tap = false
+		fire_tap()
 	if _auto_wait > 0.0 or not active():
 		return
 	var target: PracticeDummy = nearest(AUTO_CELLS)
