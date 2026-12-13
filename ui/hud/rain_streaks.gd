@@ -17,7 +17,11 @@ const NIGHT_KEEPS: float = 0.55
 const STORM_COUNT: float = 1.9
 const STORM_FALL: float = 1.25
 
-var _time: float = 0.0
+## How far a streak of even speed has fallen since the game opened, in
+## pixels. Added up a frame at a time at the speed of that moment: a storm
+## coming on or clearing changes the speed, and a streak's place must not
+## jump, or run backwards, when it does.
+var fallen: float = 0.0
 
 
 func _ready() -> void:
@@ -26,8 +30,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
+	fallen += delta * fall_speed()
 	queue_redraw()
+
+
+## Pixels a second the rain falls now: faster the more of a storm is here.
+static func fall_speed() -> float:
+	return FALL * lerpf(1.0, STORM_FALL, Weather.storm_amount)
 
 
 ## How much rain shows where the player is: none indoors.
@@ -58,9 +67,8 @@ func _draw() -> void:
 	var drop: float = size.y + px * 24.0
 	var across: float = size.x + drop * lean / 3.0
 	var count: int = int(COUNT * lerpf(1.0, STORM_COUNT, storm) * amount * size.x * size.y / (1280.0 * 720.0))
-	var fall: float = FALL * lerpf(1.0, STORM_FALL, storm)
 	for i: int in count:
-		var y: float = fposmod(chance(i, 1.0) * drop + _time * fall * (0.85 + 0.3 * chance(i, 2.0)), drop) - px * 12.0
+		var y: float = fposmod(chance(i, 1.0) * drop + fallen * (0.85 + 0.3 * chance(i, 2.0)), drop) - px * 12.0
 		var x: float = chance(i, 3.0) * across - y * lean / 3.0
 		var at: Vector2 = (Vector2(x, y) / px).floor() * px
 		var colour: Color = ink
