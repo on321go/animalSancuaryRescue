@@ -219,7 +219,7 @@ func _draw_tab(tab: BaseButton, page: StringName) -> void:
 	tab.draw_circle(c + Vector2(0, 6), 3.0, Color("ffd23f"))
 
 
-## The Journey page: the badge, the level, the phase and the homes found.
+## The Journey page: the badge, the level, the phase and the points.
 func _draw_journey(font: Font) -> void:
 	var mid: float = PANEL_SIZE.x / 2.0
 	Badge.draw(_panel, Vector2(mid, 196), 4, GameState.level)
@@ -229,20 +229,23 @@ func _draw_journey(font: Font) -> void:
 	if GameState.farm_open():
 		phase += " · The farm is open"
 	_centred(font, phase, Vector2(mid, 356), 20, Color("8a7a6c"))
-	# A bar towards the goal, while there is one.
-	var goal: int = GameState.homes_goal(GameState.homes_found)
-	if goal > 0:
-		var bar: Rect2 = Rect2(mid - 180.0, 378, 360, 18)
-		var trough: StyleBoxFlat = StyleBoxFlat.new()
-		trough.bg_color = Color("eadfc8")
-		trough.set_corner_radius_all(9)
-		_panel.draw_style_box(trough, bar)
-		if GameState.homes_found > 0:
-			var fill: StyleBoxFlat = StyleBoxFlat.new()
-			fill.bg_color = Color("ff6f8f")
-			fill.set_corner_radius_all(9)
-			_panel.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(18.0, bar.size.x * GameState.homes_found / goal), bar.size.y)))
-	_centred(font, GameState.homes_line(), Vector2(mid, 432), 24, Color("5a4a42"))
+	# A bar of the points towards the next level, and what the class has
+	# coming (Design Bible: 'Powers by level and the level points (step C)').
+	var bar: Rect2 = Rect2(mid - 180.0, 378, 360, 18)
+	var trough: StyleBoxFlat = StyleBoxFlat.new()
+	trough.bg_color = Color("eadfc8")
+	trough.set_corner_radius_all(9)
+	_panel.draw_style_box(trough, bar)
+	var got: int = GameState.POINTS_PER_LEVEL - GameState.points_to_next()
+	if got > 0:
+		var fill: StyleBoxFlat = StyleBoxFlat.new()
+		fill.bg_color = Color("ff6f8f")
+		fill.set_corner_radius_all(9)
+		_panel.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(18.0, bar.size.x * got / GameState.POINTS_PER_LEVEL), bar.size.y)))
+	var coming: String = GameState.next_power_line()
+	_centred(font, GameState.points_line(), Vector2(mid, 422 if coming != "" else 432), 24, Color("5a4a42"))
+	if coming != "":
+		_centred(font, coming, Vector2(mid, 444), 17, Color("8a7a6c"))
 	_panel.draw_line(Vector2(mid - 230.0, 452), Vector2(mid + 230.0, 452), Color("eadfc8"), 2.0)
 	var rows: Array[Array] = journey_rows()
 	for i: int in rows.size():

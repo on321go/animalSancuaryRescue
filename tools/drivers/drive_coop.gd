@@ -172,6 +172,7 @@ func _run() -> void:
 	rec(uid).needs_today = []
 	rec(uid).status = "ready"
 	state.set(&"homes_found", 9)
+	state.set(&"points", 9)
 	var adopter: String = (state.get(&"requests") as Dictionary).keys()[0]
 	state.set(&"celebrated_level", 2)
 	state.call(&"adopt", uid, adopter)

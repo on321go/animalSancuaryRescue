@@ -219,6 +219,7 @@ func _run() -> void:
 	check(rings == [4, 4, 5, 5, 6, 6, 6], "the wolf's ring: four parts, one more for every two predators turned away, six at most (%s)" % str(rings))
 	# Phase 2, past the bear's first warning, with the shovel.
 	state.set(&"homes_found", 20)
+	state.set(&"points", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
 	state.set(&"phase", 2)
@@ -395,7 +396,7 @@ func _run() -> void:
 	due = state.get(&"wolf_due")
 	check(state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3 and state.get(&"wolf_visits") == 1 and not state.get(&"wolf_about"), "a wolf scared off counts as an attack defended and pays 3 Heart Tokens")
 	check(due - played > 1190.0 and due - played < 1810.0, "the next may come from 20 to 30 minutes of play on (%d s)" % int(due - played))
-	check(await note_says(note, "The wolf ran off · 1 of 2 · +3 Heart Tokens"), "and the note says so ('%s')" % note.get(&"text"))
+	check(await note_says(note, "The wolf ran off · 1 of 2 · +3 Heart Tokens · +2 points"), "and the note says so ('%s')" % note.get(&"text"))
 	await wait(0.5)
 	check(not of(cared[0], &"resident").call(&"is_scared"), "and nobody is scared any more")
 	along.call(&"set_along", false)
@@ -430,7 +431,7 @@ func _run() -> void:
 	await until(func() -> bool: return not state.get(&"bear_about"), 40.0)
 	check(state.get(&"attacks_defended") == 2 and state.get(&"tokens") == tokens + 3 and state.get(&"wolf_visits") == 2 and state.get(&"eggs") == 1, "a wolf sent home fed counts and pays the same, and the eggs it ate are gone from the bag")
 	check(await note_says(note, "Defend the sanctuary from 2 attacks"), "the second attack defended ticks the Journey page's row ('%s')" % note.get(&"text"))
-	check(await note_says(note, "The wolf went home fed · +3 Heart Tokens"), "and then the note for the wolf ('%s')" % note.get(&"text"))
+	check(await note_says(note, "The wolf went home fed · +3 Heart Tokens · +2 points"), "and then the note for the wolf ('%s')" % note.get(&"text"))
 	check(coop.call(&"eggs") == 6, "the six eggs lying at the coop by now were never touched (%d)" % coop.call(&"eggs"))
 	await wait(5.0)
 	# Nobody comes: a lure by the coop is eaten for nothing, three eggs are

@@ -17,8 +17,25 @@ const WISH_UNASKED: float = 4.0
 
 ## The bag: how many slots it has, and how many of one thing fit in a slot.
 const BAG_SLOTS: int = 6
-## Homes to find for each level, and by the end of each phase (phase 1 first).
-const HOMES_PER_LEVEL: int = 10
+## Points for each level (Design Bible: 'Powers by level and the level
+## points (step C)'): an adoption to a townsperson is one, a bear or a wolf
+## turned away two. In phase 1 only adoptions give points, so a level is ten
+## homes there, as it always was.
+const POINTS_PER_LEVEL: int = 10
+const POINTS_ADOPTION: int = 1
+const POINTS_VISIT: int = 2
+## The levels a class's second and third powers come at.
+const POWER_LEVELS: Array[int] = [5, 7]
+## Each class's powers, in the order they come (PlayerAttack's names). The
+## Hunter's third, the dog, is not built: nothing comes to her at level 7.
+const CLASS_POWERS: Dictionary[StringName, Array] = {
+	&"hunter": [&"arrow", &"trap"],
+	&"mage": [&"ice", &"wind", &"blink"],
+}
+const POWER_NAMES: Dictionary[StringName, String] = {
+	&"arrow": "Whistling arrow", &"trap": "Shock trap", &"ice": "Ice", &"wind": "Wind", &"blink": "Blink",
+}
+## Homes to find by the end of each phase (phase 1 first).
 ## A new game is level 1; the farm opens at level 2, with the tenth home.
 const FARM_LEVEL: int = 2
 const PHASE_GOALS: Array[int] = [20]
@@ -157,8 +174,11 @@ var eggs: int = 0
 var crops: Dictionary[StringName, int] = {}
 ## Animals given a home with a townsperson. Keeping a pal is not one.
 var homes_found: int = 0
-## A level for every HOMES_PER_LEVEL homes found, and the phase the player is
-## in: 1 until the first of PHASE_GOALS is met. Saved, so that a later build
+## What levels go by: see POINTS_PER_LEVEL. Saved; a save from before
+## points has its homes found and two for each attack defended.
+var points: int = 0
+## A level for every POINTS_PER_LEVEL points, and the phase the player is
+## in: 1 until phase 1's list is done. Saved, so that a later build
 ## can tell a level just reached from one reached before.
 var level: int = 1
 var phase: int = 1
@@ -166,6 +186,9 @@ var phase: int = 1
 ## ahead of these (one from before celebrations) is owed one.
 var celebrated_level: int = 1
 var celebrated_phase: int = 1
+## The level the last celebration started from: a level's banner names a
+## power that came with any level since. Not saved.
+var celebrated_from: int = 1
 ## Phase 2. The shovel by the barn doors has been taken; attacks turned away;
 ## the first warning of a bear has been given.
 var has_shovel: bool = false
@@ -189,6 +212,10 @@ var learned_class: StringName = &""
 ## she has marked the dens on the map (mark_dens). Both are saved.
 var trained: bool = false
 var dens_marked: bool = false
+## The powers that came with a level and that the elder has shown, or was
+## told 'Not now' for (PlayerAttack's names). Saved. Her mark is back while
+## one the player has is not among them.
+var powers_shown: Array[StringName] = []
 ## The first howl's card has been shown; wolf visits over; the time played
 ## after which the next wolf comes with a dusk (below zero: none is on its
 ## way); when the wolf about now howled. The first three are saved.
@@ -870,6 +897,7 @@ func to_save() -> Dictionary:
 		"crops": _crops_to_save(),
 		"tokens": tokens,
 		"homes_found": homes_found,
+		"points": points,
 		"level": level,
 		"phase": phase,
 		"celebrated_level": celebrated_level,
@@ -880,6 +908,7 @@ func to_save() -> Dictionary:
 		"learned_class": String(learned_class),
 		"trained": trained,
 		"dens_marked": dens_marked,
+		"powers_shown": powers_shown.map(func(power: StringName) -> String: return String(power)),
 		"bear_warned": bear_warned,
 		"bear_visits": bear_visits,
 		"bear_due": bear_due,
@@ -1011,9 +1040,11 @@ func load_save(data: Dictionary) -> void:
 	tokens = int(data.get("tokens", 0))
 	# A save from before homes were counted starts from the animals adopted.
 	homes_found = int(data.get("homes_found", animals_with_status(&"adopted").size()))
-	# Levels go by the homes found. A save from when they started at 0 has
+	# Levels go by points. A save from before points has its homes found and
+	# two for each attack defended. A save from when levels started at 0 has
 	# had the celebrations it had: each is one higher now.
-	level = level_for(homes_found)
+	points = int(data.get("points", homes_found * POINTS_ADOPTION + int(data.get("attacks_defended", 0)) * POINTS_VISIT))
+	level = level_for(points)
 	phase = int(data.get("phase", phase_for(homes_found)))
 	celebrated_level = int(data.get("celebrated_level", 0)) + (0 if data.has("levels_from_one") else 1)
 	celebrated_phase = int(data.get("celebrated_phase", 1))
@@ -1022,6 +1053,10 @@ func load_save(data: Dictionary) -> void:
 	learned_class = StringName(String(data.get("learned_class", "")))
 	trained = bool(data.get("trained", false))
 	dens_marked = bool(data.get("dens_marked", false))
+	powers_shown.clear()
+	for power: String in data.get("powers_shown", []):
+		powers_shown.append(StringName(power))
+	celebrated_from = celebrated_level
 	bear_warned = bool(data.get("bear_warned", false))
 	bear_about = false
 	bear_out = false
@@ -1073,10 +1108,13 @@ func load_save(data: Dictionary) -> void:
 func reset() -> void:
 	day = 1
 	homes_found = 0
+	points = 0
 	level = 1
 	phase = 1
 	celebrated_level = 1
 	celebrated_phase = 1
+	celebrated_from = 1
+	powers_shown.clear()
 	has_shovel = false
 	attacks_defended = 0
 	learned_class = &""
@@ -1275,7 +1313,8 @@ func adopt(animal_uid: String, adopter_id: String) -> Dictionary:
 	travelling.erase(animal_uid)
 	tokens += result.tokens
 	homes_found += 1
-	level = level_for(homes_found)
+	points += POINTS_ADOPTION
+	level = level_for(points)
 	_open_carrot_stock()
 	_tick_list()
 	var reached: StringName = _mark_celebrated()
@@ -1296,6 +1335,8 @@ func celebration_owed() -> StringName:
 
 func _mark_celebrated() -> StringName:
 	var owed: StringName = celebration_owed()
+	if owed != &"":
+		celebrated_from = celebrated_level
 	celebrated_level = level
 	celebrated_phase = phase
 	return owed
@@ -1456,7 +1497,8 @@ func class_title() -> String:
 func _turned_away(words: String) -> void:
 	attacks_defended += 1
 	tokens += BEAR_REWARD
-	var paid: String = " · +%d Heart Tokens" % BEAR_REWARD
+	var paid: String = " · +%d Heart Tokens · +%d points" % [BEAR_REWARD, POINTS_VISIT]
+	add_points(POINTS_VISIT)
 	if attacks_defended == ATTACKS_GOAL:
 		Events.journey_noted.emit("Defend the sanctuary from %d attacks" % ATTACKS_GOAL)
 		Events.journey_noted.emit(words + paid)
@@ -1838,8 +1880,110 @@ func sell_goods() -> int:
 	return paid
 
 
-static func level_for(homes: int) -> int:
-	return 1 + homes / HOMES_PER_LEVEL
+static func level_for(count: int) -> int:
+	return 1 + count / POINTS_PER_LEVEL
+
+
+## Points from something other than an adoption: a visit turned away, or a
+## debug build's button. A level reached is celebrated a moment later.
+func add_points(more: int) -> void:
+	points += more
+	level = level_for(points)
+	var reached: StringName = _mark_celebrated()
+	if reached != &"":
+		_send_reached.call_deferred(reached)
+
+
+## Points still to go to the next level, counting `more` about to come.
+func points_to_next(more: int = 0) -> int:
+	return POINTS_PER_LEVEL - (points + more) % POINTS_PER_LEVEL
+
+
+## '6 points to Level 4', for the Journey page.
+func points_line() -> String:
+	var to_go: int = points_to_next()
+	return "%d point%s to Level %d" % [to_go, "" if to_go == 1 else "s", level + 1]
+
+
+## '+1 point · 4 to Level 5', for an adoption's result from phase 2: it
+## counts the home it shows, which is real once the card closes.
+func result_line() -> String:
+	var after: int = points + POINTS_ADOPTION
+	var to_go: int = POINTS_PER_LEVEL - after % POINTS_PER_LEVEL
+	if to_go == POINTS_PER_LEVEL:
+		return "+%d point · Level %d!" % [POINTS_ADOPTION, level_for(after)]
+	return "+%d point · %d to Level %d" % [POINTS_ADOPTION, to_go, level_for(after) + 1]
+
+
+## How many of a class's powers `at_level` gives: the first with the class,
+## one more at each of POWER_LEVELS, and never more than the class has.
+func powers_held(of_class: StringName = learned_class, at_level: int = level) -> int:
+	if not CLASS_POWERS.has(of_class):
+		return 0
+	var held: int = 1
+	for needed: int in POWER_LEVELS:
+		if at_level >= needed:
+			held += 1
+	return mini(held, (CLASS_POWERS[of_class] as Array).size())
+
+
+## The level `power` comes at for the class it belongs to: 1 for a first
+## power, then POWER_LEVELS. 0 for one no class has.
+func power_level(power: StringName) -> int:
+	for powers: Array in CLASS_POWERS.values():
+		var i: int = powers.find(power)
+		if i >= 0:
+			return 1 if i == 0 else POWER_LEVELS[i - 1]
+	return 0
+
+
+func has_power(power: StringName) -> bool:
+	return CLASS_POWERS.has(learned_class) and (CLASS_POWERS[learned_class] as Array).find(power) in range(0, powers_held())
+
+
+## The powers of the class learned that came with a level, in order.
+func level_powers() -> Array[StringName]:
+	var out: Array[StringName] = []
+	if CLASS_POWERS.has(learned_class):
+		var powers: Array = CLASS_POWERS[learned_class]
+		for i: int in range(1, powers_held()):
+			out.append(powers[i])
+	return out
+
+
+## Those of them the elder has not shown yet.
+func powers_to_show() -> Array[StringName]:
+	return level_powers().filter(func(power: StringName) -> bool: return not powers_shown.has(power))
+
+
+func mark_powers_shown(which: Array[StringName]) -> void:
+	for power: StringName in which:
+		if not powers_shown.has(power):
+			powers_shown.append(power)
+
+
+## The power of the class learned that came with a level above `from` and
+## up to `to`: the last of them, or &"" for none.
+func power_between(from: int, to: int) -> StringName:
+	var found: StringName = &""
+	if CLASS_POWERS.has(learned_class):
+		var powers: Array = CLASS_POWERS[learned_class]
+		for i: int in range(1, powers.size()):
+			if POWER_LEVELS[i - 1] > from and POWER_LEVELS[i - 1] <= to:
+				found = powers[i]
+	return found
+
+
+## 'Shock trap at Level 5': the next power the class learned has coming, or
+## "" with no class or nothing more to come.
+func next_power_line() -> String:
+	if not CLASS_POWERS.has(learned_class):
+		return ""
+	var powers: Array = CLASS_POWERS[learned_class]
+	var held: int = powers_held()
+	if held >= powers.size():
+		return ""
+	return "%s at Level %d" % [POWER_NAMES[powers[held]], POWER_LEVELS[held - 1]]
 
 
 ## 1 until the first goal is met, 2 until the second, and so on.

@@ -213,6 +213,7 @@ func _run() -> void:
 	check(weather.get(&"storm_due") < 0.0 and not weather.call(&"storm_near") and weather.get(&"storms") == 0, "a new game has no storm on its way")
 	# Phase 2, past the first bear and wolf warnings, with the shovel.
 	state.set(&"homes_found", 20)
+	state.set(&"points", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
 	state.set(&"phase", 2)

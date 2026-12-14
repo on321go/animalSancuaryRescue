@@ -200,6 +200,7 @@ func _run() -> void:
 	await wait(4.0)
 	# Phase 1 completes: the banner, and the warning when it is put away.
 	state.set(&"homes_found", 20)
+	state.set(&"points", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
 	state.set(&"phase", 2)
@@ -332,7 +333,7 @@ func _run() -> void:
 	await wait(0.3)
 	check(bear() == null and not state.get(&"bear_about") and state.get(&"attacks_defended") == 1, "back in the woods it is gone: one attack defended")
 	check(map.call(&"bear_world") == Vector2.INF, "and off the mini-map")
-	check(note.get(&"text") == "The bear ran off · 1 of 2 · +3 Heart Tokens", "and a note says so ('%s')" % note.get(&"text"))
+	check(note.get(&"text") == "The bear ran off · 1 of 2 · +3 Heart Tokens · +2 points", "and a note says so ('%s')" % note.get(&"text"))
 	check(state.call(&"bed_state", bed) == &"planted", "the bed keeps its crop")
 	# The Journey page.
 	events.emit_signal(&"journey_requested")

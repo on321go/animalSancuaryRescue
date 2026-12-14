@@ -6,7 +6,8 @@ extends Interactable
 ## once phase 2 has opened (ClassCard puts her there). Tapping her
 ## opens the card where the Hunter's or the Mage's class is learned, or
 ## changed, for nothing. A mark floats over her until a class is learned
-## and her training is done (ElderTraining), and while a training waits.
+## and her training is done (ElderTraining), while a training waits, and
+## while a power that came with a level is hers to show.
 ## Until Joey makes her own picture she is drawn with the shopkeeper's.
 
 ## Whose picture she is drawn with (art/town/pixel/<id>.png).
@@ -38,7 +39,7 @@ func _on_interact(by: Player) -> void:
 func _draw() -> void:
 	super._draw()
 	Adopter.draw_picture(self, Vector2.ZERO, 1.0, WHO, _time)
-	if GameState.learned_class != &"" and (GameState.trained or (ElderTraining.begun and not ElderTraining.waiting)):
+	if GameState.learned_class != &"" and (GameState.trained or (ElderTraining.begun and not ElderTraining.waiting)) and not ElderTraining.owes_power():
 		return
 	# Something to learn here, or a training to take or go on with: a mark
 	# over her head.

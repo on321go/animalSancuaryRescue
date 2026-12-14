@@ -29,6 +29,17 @@ const AUTO_SHOTS: int = 3
 ## A moment between something tried and her next card, to see it land.
 const AFTER_TRY: float = 0.9
 const OFFER: String = "You know your class already. Shall I show you how it is done?"
+## Her offer when a power has come with a level (Design Bible: 'Powers by
+## level and the level points (step C)'), and what she says of each.
+const POWER_OFFER: String = "A new power has come to you. Shall I show you?"
+const POWER_WORDS: Dictionary[StringName, String] = {
+	&"trap": "Throw your Shock trap where a big animal will walk. It holds it still for a moment and gives it a start. It is never hurt.",
+	&"wind": "Wind blows a big animal back the way it came. It lands on its feet.",
+	&"blink": "Blink takes you a few steps away in a wink. Use it when something is too close.",
+}
+const POWER_PROMPTS: Dictionary[StringName, String] = {
+	&"trap": "Tap the Shock trap", &"wind": "Tap Wind", &"blink": "Tap Blink",
+}
 const GO_IN: String = "Go into the training ground"
 
 ## True while a session has begun and is not finished: her mark is put away
@@ -37,7 +48,8 @@ static var begun: bool = false
 ## True while the session is waiting for the player to come back.
 static var waiting: bool = false
 
-## The steps of the session that is running: [Kind, words, anywhere].
+## The steps of the session that is running: [Kind, words, anywhere], and
+## for a TAP or an AIM of a power that is not the first, that power.
 var steps: Array[Array] = []
 var at: int = 0
 ## True while a card of hers is up, and while the offer is.
@@ -56,6 +68,9 @@ var _pause: float = 0.0
 var _from: int = -1
 var _from_attack: PlayerAttack
 var _for_class: StringName = &""
+## The powers that came with a level and are in the session running: its
+## end marks them shown (GameState.powers_shown).
+var _shows: Array[StringName] = []
 
 
 func _ready() -> void:
@@ -64,13 +79,21 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	train_button = _offer_button("Train", "OfferTrain")
 	train_button.pressed.connect(func() -> void:
+		var power: bool = owes_power()
 		_end_offer()
-		start(true, true, true)
+		if power:
+			start_powers(true)
+		else:
+			start(true, true, true)
 	)
 	skip_button = _offer_button("Not now", "OfferNotNow")
 	skip_button.pressed.connect(func() -> void:
+		var power: bool = owes_power()
 		_end_offer()
-		start(false, true, true)
+		if power:
+			start_powers(false)
+		else:
+			start(false, true, true)
 	)
 	Events.class_learned.connect(_on_class_learned)
 	Events.elder_visited.connect(_on_elder_visited)
@@ -109,7 +132,25 @@ func _offer_button(words: String, called: String) -> BaseButton:
 ## True when a tap on her should open the offer and not her class card: a
 ## class learned, never trained, and no session begun.
 static func takes_visit() -> bool:
-	return GameState.learned_class != &"" and not GameState.trained and not begun
+	return (GameState.learned_class != &"" and not GameState.trained and not begun) or owes_power()
+
+
+## A power has come with a level and she has not shown it: her mark is back,
+## and a tap on her brings her offer of it.
+static func owes_power() -> bool:
+	return GameState.learned_class != &"" and GameState.trained and not begun and not GameState.powers_to_show().is_empty()
+
+
+## The cards and prompts for a power that came with a level: what she says
+## of it, and with `practice` a tap and an aim to try.
+static func power_steps(power: StringName, practice: bool, grown: bool) -> Array[Array]:
+	var made: Array[Array] = []
+	made.append([Kind.SAY, ("You have grown. " if grown else "") + String(POWER_WORDS[power]), grown])
+	if practice:
+		made.append([Kind.TAP, POWER_PROMPTS[power], false, power])
+		made.append([Kind.SAY, "Now hold the button, drag to aim, and let go.", false])
+		made.append([Kind.AIM, "Hold, aim, let go", false, power])
+	return made
 
 
 ## The first power of the class learned.
@@ -141,6 +182,9 @@ static func session(practice: bool, call: bool, story: bool, opening: bool) -> A
 			made.append([Kind.SAY, "Ice holds a big animal still for a moment. Then it melts, and the animal is fine.", false])
 		else:
 			made.append([Kind.SAY, "A whistle like that startles a big animal and it backs away. It lands beside it, never on it.", false])
+		# The powers her level has brought, each tried the same way.
+		for power: StringName in GameState.level_powers():
+			made.append_array(power_steps(power, true, false))
 		if call and not pals:
 			made.append([Kind.SAY, "When you have a pal of your own, come back and I will show you Call.", false])
 	if story:
@@ -162,6 +206,27 @@ func start(practice: bool, story: bool, marks: bool, call: bool = true, opening:
 	steps = session(practice, call, story, opening and marks)
 	at = 0
 	_marks_trained = marks
+	_entered = false
+	_pause = 0.0
+	_from = -1
+	_for_class = GameState.learned_class
+	_shows = GameState.level_powers() if practice else ([] as Array[StringName])
+	begun = not steps.is_empty()
+
+
+## Begin with the powers that have come with a level and she has not shown:
+## her words on each, and with `practice` each tried. Its end marks them
+## shown, practised or not.
+func start_powers(practice: bool) -> void:
+	_put_away()
+	_shows = GameState.powers_to_show()
+	steps = []
+	for i: int in _shows.size():
+		steps.append_array(power_steps(_shows[i], practice, i == 0))
+	if practice:
+		steps.append([Kind.SAY, "Good. Come back and practise any time.", false])
+	at = 0
+	_marks_trained = false
 	_entered = false
 	_pause = 0.0
 	_from = -1
@@ -218,6 +283,8 @@ func _finish() -> void:
 	prompt = ""
 	if _marks_trained:
 		GameState.finish_training()
+	GameState.mark_powers_shown(_shows)
+	_shows = []
 	queue_redraw()
 
 
@@ -264,6 +331,11 @@ func _attack(player: Player) -> PlayerAttack:
 	return player.get_node_or_null(^"Attack") as PlayerAttack if player else null
 
 
+## The power the step at hand has the player try.
+func _step_power() -> StringName:
+	return steps[at][3] if at < steps.size() and steps[at].size() > 3 else first_power()
+
+
 ## How many times the thing the step asks for has been done, ever.
 func _count(kind: Kind, attack: PlayerAttack) -> int:
 	match kind:
@@ -272,9 +344,9 @@ func _count(kind: Kind, attack: PlayerAttack) -> int:
 		Kind.AUTO:
 			return attack.auto_shots if attack else 0
 		Kind.TAP:
-			return int(attack.taps.get(first_power(), 0)) if attack else 0
+			return int(attack.taps.get(_step_power(), 0)) if attack else 0
 		Kind.AIM:
-			return int(attack.aims.get(first_power(), 0)) if attack else 0
+			return int(attack.aims.get(_step_power(), 0)) if attack else 0
 	return 0
 
 
@@ -390,7 +462,7 @@ func _draw() -> void:
 	behind.set_corner_radius_all(18)
 	draw_style_box(behind, frame)
 	Adopter.draw_picture(self, frame.position + Vector2(frame.size.x / 2.0, frame.size.y - 6.0), 2.0, Elder.WHO, _time, true)
-	var words: String = OFFER if offering else String(steps[at][1])
+	var words: String = (POWER_OFFER if owes_power() else OFFER) if offering else String(steps[at][1])
 	var left: float = 176.0
 	draw_string(font, panel.position + Vector2(left, 40.0), "The elder", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("8a7a6c"))
 	draw_multiline_string(font, panel.position + Vector2(left, 74.0), words, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - left - 30.0, TEXT_SIZE, 3, Color("5a4a42"))

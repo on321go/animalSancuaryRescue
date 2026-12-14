@@ -4,7 +4,7 @@ extends SceneTree
 ## session: her opening card, then the automatic attack and the Whistling
 ## arrow (a tap, then an aim), each with its prompt, Call left out; the
 ## prompt is put away outside her fence and her mark comes back; the shock
-## trap has no button. Then what she has to tell, the dens marked on the
+## trap's button is locked. Then what she has to tell, the dens marked on the
 ## mini-map and the Journey row, and the save marked trained. 'Train again'
 ## with a pal has the Call part. A bear about makes the session wait. A
 ## change of class runs the new class's attack and power. The settings'
@@ -309,6 +309,7 @@ func _run() -> void:
 	var again: Control = class_card.get(&"again")
 	check(training != null and not training.get(&"showing") and state.get(&"trained") == false and state.get(&"dens_marked") == false, "a new game: no training, nothing marked")
 	state.set(&"homes_found", 20)
+	state.set(&"points", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
 	state.set(&"phase", 2)
@@ -343,7 +344,7 @@ func _run() -> void:
 	await stand(cell_world(Vector2i(212, 80)))
 	await wait(0.3)
 	check(prompt() == "Stand near a straw dummy" and (attack().get(&"auto_shots") as int) == 0, "inside the fence, away from the dummies: the prompt for the automatic attack")
-	check(button.is_visible_in_tree() and button.get(&"power") == &"arrow" and not second.is_visible_in_tree() and not blink.is_visible_in_tree(), "the Whistling arrow's button is there and the shock trap's is not")
+	check(button.is_visible_in_tree() and button.get(&"power") == &"arrow" and second.is_visible_in_tree() and (second.get(&"locked_level") as int) == 5 and not blink.is_visible_in_tree(), "the Whistling arrow's button is there and the shock trap's is locked until level 5")
 	await shot("t2_prompt")
 	await stand(cell_world(Vector2i(207, 84)))
 	await wait(0.4)
@@ -443,7 +444,7 @@ func _run() -> void:
 	check(await card("Last, Ice."), "Ice's card")
 	await tap_on()
 	await wait(0.3)
-	check(prompt() == "Tap Ice" and button.is_visible_in_tree() and not second.is_visible_in_tree() and not blink.is_visible_in_tree(), "its prompt; Wind and Blink have no buttons")
+	check(prompt() == "Tap Ice" and button.is_visible_in_tree() and (second.get(&"locked_level") as int) == 5 and (blink.get(&"locked_level") as int) == 7, "its prompt; Wind and Blink are locked until levels 5 and 7")
 	await shot("t7_mage")
 	await click(center(button))
 	check(await card("Now hold the button"), "a tapped Ice")
@@ -473,7 +474,7 @@ func _run() -> void:
 	await click(center(flip))
 	settings.call(&"close")
 	await wait(0.4)
-	check(not second.is_visible_in_tree() and not blink.is_visible_in_tree(), "Powers: mine puts them away again")
+	check((second.get(&"locked_level") as int) == 5 and (blink.get(&"locked_level") as int) == 7, "Powers: mine locks them again")
 
 	# --- A save with a class and no training --------------------------------------
 	var saved: Dictionary = state.call(&"to_save")

@@ -226,6 +226,7 @@ func _run() -> void:
 	check(rings == [6, 6, 7, 7, 8, 9, 9, 9], "the ring: six parts, one more for every two bears turned away, nine at most (%s)" % str(rings))
 	# Phase 2, past the first warning, with the shovel.
 	state.set(&"homes_found", 20)
+	state.set(&"points", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
 	state.set(&"phase", 2)
@@ -371,7 +372,7 @@ func _run() -> void:
 	await until(func() -> bool: return bear() == null, 15.0)
 	await wait(0.4)
 	check(state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "turned away: one attack defended and 3 Heart Tokens paid")
-	check(note.get(&"text") == "The bear ran off · 1 of 2 · +3 Heart Tokens" and not note.get(&"alert"), "and its note says so ('%s')" % note.get(&"text"))
+	check(note.get(&"text") == "The bear ran off · 1 of 2 · +3 Heart Tokens · +2 points" and not note.get(&"alert"), "and its note says so ('%s')" % note.get(&"text"))
 	seen = await screen()
 	box = note.call(&"note_rect")
 	check(Rect2(0, 0, 1280, 720).encloses(box) and near(seen.get_pixelv(Vector2i((box.position + Vector2(box.size.x - 20, 28)).round())), Color("fffaf0")), "on the screen: the note, whole")

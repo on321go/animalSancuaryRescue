@@ -98,6 +98,7 @@ func yard_pets() -> int:
 
 func set_homes(n: int) -> void:
 	state.set(&"homes_found", n)
+	state.set(&"points", n)
 	state.set(&"level", state.call(&"level_for", n))
 
 func ready_animal(id: String) -> String:
@@ -122,6 +123,7 @@ func _run() -> void:
 		var old: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)
 		old.erase("homes_found")
 		old.erase("level")
+		old.erase("points")
 		old.erase("phase")
 		var adopted: int = (state.call(&"animals_with_status", &"adopted") as Array).size()
 		var pals: int = (state.call(&"pals") as Array).size()
@@ -133,6 +135,7 @@ func _run() -> void:
 		old = (state.call(&"to_save") as Dictionary).duplicate(true)
 		old.erase("homes_found")
 		old.erase("level")
+		old.erase("points")
 		old.erase("phase")
 		state.call(&"load_save", old)
 		check(state.get(&"homes_found") == 23 and state.get(&"level") == 3 and state.get(&"phase") == 1 and state.call(&"is_ticked", &"homes"), "and one with 23 adopted is at level 3 with the homes ticked, in phase 1 until its list is done")
@@ -146,7 +149,7 @@ func _run() -> void:
 	check(state.get(&"homes_found") == 0 and state.get(&"level") == 1 and state.get(&"phase") == 1, "a new game has no homes found, level 1, phase 1")
 	check(state.call(&"homes_line") == "0 of 20 homes found", "the line reads '0 of 20 homes found'")
 	# The numbers.
-	check(state.call(&"level_for", 0) == 1 and state.call(&"level_for", 9) == 1 and state.call(&"level_for", 10) == 2 and state.call(&"level_for", 19) == 2 and state.call(&"level_for", 20) == 3 and state.call(&"level_for", 37) == 4, "level 1 from the start and a level every 10 homes")
+	check(state.call(&"level_for", 0) == 1 and state.call(&"level_for", 9) == 1 and state.call(&"level_for", 10) == 2 and state.call(&"level_for", 19) == 2 and state.call(&"level_for", 20) == 3 and state.call(&"level_for", 37) == 4, "level 1 from the start and a level every 10 points")
 	check(state.call(&"phase_for", 19) == 1 and state.call(&"phase_for", 20) == 2 and state.call(&"phase_for", 55) == 2, "phase 1 until 20 homes")
 	set_homes(7)
 	check(state.call(&"homes_line") == "7 of 20 homes found", "7 reads '7 of 20 homes found'")

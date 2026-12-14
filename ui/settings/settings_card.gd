@@ -9,6 +9,7 @@ const PANEL_SIZE: Vector2 = Vector2(760, 624)
 const ROW_SIZE: Vector2 = Vector2(660, 92)
 const TEST_SIZE: Vector2 = Vector2(150, 64)
 const TEST_MUSHROOMS: int = 30
+const TEST_POINTS: int = 5
 const TEST_RAIN_SIZE: Vector2 = Vector2(88, 64)
 const TEST_HALF_SIZE: Vector2 = Vector2(88, 30)
 const ROWS: Array[Array] = [
@@ -167,6 +168,20 @@ func _ready() -> void:
 			powers.queue_redraw()
 		)
 		_panel.add_child(powers)
+		# And points, five at a tap, by the way a visit turned away gives
+		# them: a level reached is celebrated and brings its power. Saved,
+		# as the class is.
+		var more: BaseButton = BaseButton.new()
+		more.name = "TestPoints"
+		more.focus_mode = Control.FOCUS_NONE
+		more.size = TEST_HALF_SIZE
+		more.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 4.0 - 4.0, 22)
+		more.draw.connect(func() -> void: _draw_test_half(more, "+5 points", Color("f4e3c8")))
+		more.pressed.connect(func() -> void:
+			close()
+			GameState.add_points(TEST_POINTS)
+		)
+		_panel.add_child(more)
 	visible = false
 
 

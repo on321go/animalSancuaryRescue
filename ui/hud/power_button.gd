@@ -31,6 +31,10 @@ var attack: PlayerAttack
 var power: StringName = PlayerAttack.ARROW
 ## True while the world is slowed and the drag aims.
 var aiming: bool = false
+## Above 0 the power is locked until that level (Design Bible: 'Powers by
+## level and the level points (step C)'): the button is greyed under a
+## padlock with the level on a badge, and a tap only says so in a note.
+var locked_level: int = 0
 
 var _pointer: int = NONE
 var _finger: Vector2
@@ -38,6 +42,8 @@ var _down_at: int = 0
 var _aim_began: int = 0
 ## The press has had its say (the aim ran out): its release does nothing.
 var _spent: bool = false
+## When a locked button last said its level, so a drumming finger says it once.
+var _said_at: int = -10000
 
 
 func _init() -> void:
@@ -109,6 +115,11 @@ func _press(pointer: int, at: Vector2) -> void:
 	_finger = at
 	_down_at = Time.get_ticks_msec()
 	_spent = attack == null or not attack.active()
+	if locked_level > 0:
+		_spent = true
+		if _down_at - _said_at > 2500:
+			_said_at = _down_at
+			Events.journey_noted.emit("!%s · Level %d" % [GameState.POWER_NAMES[power], locked_level])
 	queue_redraw()
 
 
@@ -154,6 +165,8 @@ func _process(_delta: float) -> void:
 		var now: int = Time.get_ticks_msec()
 		if attack == null or not attack.active():
 			drop()
+		elif locked_level > 0:
+			pass
 		elif not aiming and not _spent and now - _down_at >= HOLD_SECONDS * 1000.0 and attack.ready_for(power):
 			aiming = true
 			_aim_began = now
@@ -166,7 +179,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var c: Vector2 = size / 2.0
 	var r: float = radius()
-	var ready: bool = attack != null and attack.ready_for(power)
+	var ready: bool = attack != null and attack.ready_for(power) and locked_level == 0
 	var pressed_now: bool = _pointer != NONE and not _spent
 	var sunk: Vector2 = Vector2(0, 3) if pressed_now else Vector2.ZERO
 	var fill: Color = Color("ffe2a8") if pressed_now else Color("fff7e8") if ready else Color("e9e4d8")
@@ -176,49 +189,21 @@ func _draw() -> void:
 		draw_arc(c, r + 7.0, -PI / 2.0, -PI / 2.0 + TAU * aim_left(), 48, Color(1, 0.75, 0.2, 0.95), 6.0, true)
 	draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, 0.15))
 	draw_circle(c + sunk, r, Color(fill, fade))
-	if power == PlayerAttack.TRAP:
-		# The shock trap: the pack's device on the ground, crackling.
-		draw_set_transform(c + sunk, 0.0, Vector2(2.0, 2.0))
-		draw_texture_rect_region(ShockTrap.SHEET, Rect2(-ShockTrap.PIVOT + Vector2(0, 6), ShockTrap.FRAME), Rect2(Vector2(4, 0) * ShockTrap.FRAME, ShockTrap.FRAME), Color(1, 1, 1, fade))
-		draw_set_transform(Vector2.ZERO)
-	elif power == PlayerAttack.ICE:
-		# Ice: a snowflake.
-		var frost: Color = Color(Color("4aa8e0"), fade)
-		for i: int in 3:
-			var arm: Vector2 = Vector2.UP.rotated(PI / 3.0 * i) * 34.0
-			draw_line(c + sunk - arm, c + sunk + arm, frost, 7.0, true)
-			for end: float in [-1.0, 1.0]:
-				draw_line(c + sunk + arm * end * 0.62, c + sunk + arm * end * 0.62 + arm.rotated(0.9 * end) * 0.3 * end, frost, 5.0, true)
-				draw_line(c + sunk + arm * end * 0.62, c + sunk + arm * end * 0.62 + arm.rotated(-0.9 * end) * 0.3 * end, frost, 5.0, true)
-		draw_circle(c + sunk, 7.0, Color(Color("d8f2ff"), fade))
-	elif power == PlayerAttack.WIND:
-		# Wind: three lines blowing to the right, the ends curling.
-		var air: Color = Color(Color("6fae9a"), fade)
-		for i: int in 3:
-			var y: float = -20.0 + i * 20.0
-			var reach: float = 26.0 - absf(i - 1) * 10.0 + 8.0
-			draw_line(c + sunk + Vector2(-34, y), c + sunk + Vector2(reach, y), air, 6.5, true)
-			draw_arc(c + sunk + Vector2(reach, y - 8.0), 8.0, -PI / 2.0, PI / 2.0, 8, air, 6.5, true)
-	elif power == PlayerAttack.BLINK:
-		# Blink: a spark with four points, and where she was.
-		var spark: Color = Color(Color("9a6ae0"), fade)
-		draw_set_transform(c + sunk)
-		draw_colored_polygon(PackedVector2Array([Vector2(8, -34), Vector2(16, -8), Vector2(42, 0), Vector2(16, 8), Vector2(8, 34), Vector2(0, 8), Vector2(-26, 0), Vector2(0, -8)]), spark)
-		for i: int in 3:
-			draw_circle(Vector2(-40.0 + i * 3.0, 22.0 - i * 9.0), 4.0 - i, Color(Color("c9a8ff"), fade))
-		draw_set_transform(Vector2.ZERO)
-	else:
-		# The Whistling arrow: an arrow going up and to the right, and its sound.
-		var wood: Color = Color(Color("8a5a34"), fade)
-		var steel: Color = Color(Color("8f9aa6"), fade)
-		draw_set_transform(c + sunk, -PI / 4.0)
-		draw_line(Vector2(-34, 0), Vector2(22, 0), wood, 7.0, true)
-		draw_colored_polygon(PackedVector2Array([Vector2(20, -12), Vector2(40, 0), Vector2(20, 12)]), steel)
-		draw_colored_polygon(PackedVector2Array([Vector2(-40, -11), Vector2(-24, 0), Vector2(-40, 11), Vector2(-32, 0)]), Color(Color("c8364b"), fade))
-		for i: int in 2:
-			draw_arc(Vector2(-6, 0), 20.0 + i * 11.0, PI * 0.62, PI * 0.9, 8, Color(Color("e0902a"), fade), 4.5, true)
-			draw_arc(Vector2(-6, 0), 20.0 + i * 11.0, -PI * 0.9, -PI * 0.62, 8, Color(Color("e0902a"), fade), 4.5, true)
-		draw_set_transform(Vector2.ZERO)
+	draw_icon(self, c + sunk, power, fade)
+	if locked_level > 0:
+		# Locked until its level: a padlock over its picture, and the level.
+		draw_circle(c, r, Color(0.92, 0.9, 0.86, 0.6))
+		var metal: Color = Color("5a4a42")
+		draw_arc(c + Vector2(0, -8), 13.0, PI, TAU, 12, metal, 6.0)
+		draw_rect(Rect2(c + Vector2(-20, -8), Vector2(40, 30)), metal)
+		draw_rect(Rect2(c + Vector2(-3, 2), Vector2(6, 10)), Color("f6c945"))
+		var at: Vector2 = c + Vector2(r - 12.0, -r + 12.0)
+		var font: Font = get_theme_default_font()
+		var number: String = str(locked_level)
+		var wide: float = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		draw_circle(at, 19.0, Color("5a4a42"))
+		draw_string(font, at + Vector2(-wide / 2.0, 9), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
+		return
 	var cooldown: float = attack.ratio_for(power) if attack != null else 0.0
 	if cooldown > 0.98:
 		draw_circle(c, r, Color(0.2, 0.22, 0.25, 0.55))
@@ -230,3 +215,51 @@ func _draw() -> void:
 			var angle: float = -PI / 2.0 + TAU * (1.0 - cooldown) + TAU * cooldown * i / steps
 			points.append(c + Vector2.RIGHT.rotated(angle) * r)
 		draw_colored_polygon(points, Color(0.2, 0.22, 0.25, 0.55))
+
+
+## A power's picture, as its button has it, with its middle at `c`: on the
+## button, and beside the badge on a level's banner (BuyCelebration).
+static func draw_icon(on: CanvasItem, c: Vector2, power: StringName, fade: float = 1.0) -> void:
+	if power == PlayerAttack.TRAP:
+		# The shock trap: the pack's device on the ground, crackling.
+		on.draw_set_transform(c, 0.0, Vector2(2.0, 2.0))
+		on.draw_texture_rect_region(ShockTrap.SHEET, Rect2(-ShockTrap.PIVOT + Vector2(0, 6), ShockTrap.FRAME), Rect2(Vector2(4, 0) * ShockTrap.FRAME, ShockTrap.FRAME), Color(1, 1, 1, fade))
+		on.draw_set_transform(Vector2.ZERO)
+	elif power == PlayerAttack.ICE:
+		# Ice: a snowflake.
+		var frost: Color = Color(Color("4aa8e0"), fade)
+		for i: int in 3:
+			var arm: Vector2 = Vector2.UP.rotated(PI / 3.0 * i) * 34.0
+			on.draw_line(c - arm, c + arm, frost, 7.0, true)
+			for end: float in [-1.0, 1.0]:
+				on.draw_line(c + arm * end * 0.62, c + arm * end * 0.62 + arm.rotated(0.9 * end) * 0.3 * end, frost, 5.0, true)
+				on.draw_line(c + arm * end * 0.62, c + arm * end * 0.62 + arm.rotated(-0.9 * end) * 0.3 * end, frost, 5.0, true)
+		on.draw_circle(c, 7.0, Color(Color("d8f2ff"), fade))
+	elif power == PlayerAttack.WIND:
+		# Wind: three lines blowing to the right, the ends curling.
+		var air: Color = Color(Color("6fae9a"), fade)
+		for i: int in 3:
+			var y: float = -20.0 + i * 20.0
+			var reach: float = 26.0 - absf(i - 1) * 10.0 + 8.0
+			on.draw_line(c + Vector2(-34, y), c + Vector2(reach, y), air, 6.5, true)
+			on.draw_arc(c + Vector2(reach, y - 8.0), 8.0, -PI / 2.0, PI / 2.0, 8, air, 6.5, true)
+	elif power == PlayerAttack.BLINK:
+		# Blink: a spark with four points, and where she was.
+		var spark: Color = Color(Color("9a6ae0"), fade)
+		on.draw_set_transform(c)
+		on.draw_colored_polygon(PackedVector2Array([Vector2(8, -34), Vector2(16, -8), Vector2(42, 0), Vector2(16, 8), Vector2(8, 34), Vector2(0, 8), Vector2(-26, 0), Vector2(0, -8)]), spark)
+		for i: int in 3:
+			on.draw_circle(Vector2(-40.0 + i * 3.0, 22.0 - i * 9.0), 4.0 - i, Color(Color("c9a8ff"), fade))
+		on.draw_set_transform(Vector2.ZERO)
+	else:
+		# The Whistling arrow: an arrow going up and to the right, and its sound.
+		var wood: Color = Color(Color("8a5a34"), fade)
+		var steel: Color = Color(Color("8f9aa6"), fade)
+		on.draw_set_transform(c, -PI / 4.0)
+		on.draw_line(Vector2(-34, 0), Vector2(22, 0), wood, 7.0, true)
+		on.draw_colored_polygon(PackedVector2Array([Vector2(20, -12), Vector2(40, 0), Vector2(20, 12)]), steel)
+		on.draw_colored_polygon(PackedVector2Array([Vector2(-40, -11), Vector2(-24, 0), Vector2(-40, 11), Vector2(-32, 0)]), Color(Color("c8364b"), fade))
+		for i: int in 2:
+			on.draw_arc(Vector2(-6, 0), 20.0 + i * 11.0, PI * 0.62, PI * 0.9, 8, Color(Color("e0902a"), fade), 4.5, true)
+			on.draw_arc(Vector2(-6, 0), 20.0 + i * 11.0, -PI * 0.9, -PI * 0.62, 8, Color(Color("e0902a"), fade), 4.5, true)
+		on.draw_set_transform(Vector2.ZERO)

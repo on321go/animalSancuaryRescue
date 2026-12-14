@@ -200,6 +200,7 @@ func _run() -> void:
 	var keys_before: Array = (state.call(&"to_save") as Dictionary).keys()
 	# Phase 2, past the first warnings, with the shovel.
 	state.set(&"homes_found", 20)
+	state.set(&"points", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
 	state.set(&"phase", 2)

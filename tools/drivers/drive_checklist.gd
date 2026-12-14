@@ -227,13 +227,14 @@ func _run() -> void:
 	player.get("camera").call(&"reset_smoothing")
 	await wait(0.5)
 	state.set(&"homes_found", 19)
+	state.set(&"points", 19)
 	state.set(&"level", 2)
 	state.set(&"celebrated_level", 2)
 	state.call(&"_open_carrot_stock")
 	adopt_one(0)
 	await wait(0.3)
 	check(state.get(&"homes_found") == 20 and state.get(&"level") == 3 and state.get(&"phase") == 1 and ticks().has(&"homes"), "the twentieth home ticks the homes; level 3, and still phase 1")
-	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 3!" and (party.get(&"lines") as Array)[0] == "20 homes found", "it is celebrated as 'Level 3!', '20 homes found'")
+	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 3!" and (party.get(&"lines") as Array)[0] == "20 points", "it is celebrated as 'Level 3!', '20 points'")
 	check(note.get(&"text") == "Find 20 homes", "with the note 'Find 20 homes'")
 	check(await banner_up(party, 3.0), "the level's banner comes up")
 	await wait(0.4)
@@ -321,7 +322,9 @@ func _run() -> void:
 	old["purse"] = 12
 	old["home_owned"] = true
 	old["homes_found"] = 23
+	old.erase("points")
 	old["level"] = 2
+	old.erase("points")
 	old["phase"] = 2
 	old["furniture"] = []
 	state.call(&"load_save", old)

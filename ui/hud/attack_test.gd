@@ -159,8 +159,11 @@ func _process(_delta: float) -> void:
 	var training: bool = learned and not visit and at_ground(island, player.position)
 	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training)
 	button.visible = shown and not trap_button.aiming and not blink_button.aiming
-	trap_button.visible = shown and has_power(second) and not button.aiming and not blink_button.aiming
-	blink_button.visible = shown and as_mage and has_power(PlayerAttack.BLINK) and not button.aiming and not trap_button.aiming
+	# A power still locked has its button too, under a padlock.
+	trap_button.locked_level = 0 if has_power(second) else GameState.power_level(second)
+	blink_button.locked_level = 0 if has_power(PlayerAttack.BLINK) else GameState.power_level(PlayerAttack.BLINK)
+	trap_button.visible = shown and not button.aiming and not blink_button.aiming
+	blink_button.visible = shown and as_mage and not button.aiming and not trap_button.aiming
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
 	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
 	blink_button.position = button.position + button.size / 2.0 + BLINK_FROM - blink_button.size * blink_button.scale / 2.0
@@ -209,12 +212,12 @@ func _clear(player: Player) -> void:
 
 
 ## Whether the player has `power` to use. A class starts with its first
-## power (the Hunter's Whistling arrow, the Mage's Ice); the others come
-## with levels, which are not built yet, so for now they are locked and
-## their buttons are not shown. With no class the test ground has the
-## Hunter's two, as it always had.
+## power (the Hunter's Whistling arrow, the Mage's Ice); the second comes at
+## level 5 and the third at level 7 (GameState.powers_held). Until then its
+## button stands locked. With no class the test ground has the Hunter's two,
+## as it always had.
 static func has_power(power: StringName) -> bool:
-	return all_powers or GameState.learned_class == &"" or power == PlayerAttack.ARROW or power == PlayerAttack.ICE
+	return all_powers or GameState.learned_class == &"" or GameState.has_power(power)
 
 
 ## Inside the fence of the elder's training ground.

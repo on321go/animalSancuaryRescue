@@ -3,7 +3,9 @@ extends Control
 ## The card the elder opens (Design Bible: 'The elder, who teaches a
 ## class'): two tiles, Hunter and Mage, each with its picture, its
 ## automatic attack, its first power, the two that come at levels 5 and 7
-## (greyed, with a padlock) and a Learn button. A tap on a tile learns that class
+## (greyed, with a padlock, until the player's level has them: Design Bible,
+## 'Powers by level and the level points (step C)'; the Hunter's dog is not
+## built and reads 'Soon') and a Learn button. A tap on a tile learns that class
 ## (GameState.learn_class) and puts the card away; the class the player has
 ## is marked, and changing costs nothing. The player stands still while it
 ## is up. Once her training is done (ElderTraining) a 'Train again' button
@@ -196,7 +198,7 @@ func _draw_tile(tile: BaseButton, i: int) -> void:
 	var lines: Array = what["lines"]
 	for n: int in lines.size():
 		var at: Vector2 = Vector2(24, 188.0 + 26.0 * n)
-		if n < LOCKED_FROM or AttackTest.all_powers:
+		if n <= GameState.powers_held(what["class"]) or AttackTest.all_powers:
 			tile.draw_string(font, at, lines[n], HORIZONTAL_ALIGNMENT_LEFT, TILE_SIZE.x - 40.0, 19, Color("5a4a42"))
 			continue
 		# Locked for now: a padlock, the power greyed, and its level.
@@ -205,6 +207,8 @@ func _draw_tile(tile: BaseButton, i: int) -> void:
 		tile.draw_rect(Rect2(at + Vector2(0, -11), Vector2(14, 11)), grey)
 		tile.draw_string(font, at + Vector2(22, 0), lines[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, grey)
 		var level: String = "Level %d" % LOCKED_LEVELS[n - LOCKED_FROM]
+		if n > (GameState.CLASS_POWERS[what["class"]] as Array).size():
+			level = "Soon"
 		var wide: float = font.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		tile.draw_string(font, Vector2(TILE_SIZE.x - 20.0 - wide, at.y), level, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, grey)
 	# Its button: Learn, or the mark that this is hers.

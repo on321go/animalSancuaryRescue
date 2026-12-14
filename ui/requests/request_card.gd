@@ -527,6 +527,9 @@ func _draw_empty_wagon(c: Vector2) -> void:
 ## How many homes are found. The result screen counts the home it shows,
 ## which is only real once the card closes.
 func _homes_text() -> String:
+	# From phase 2 a result counts its point towards the next level.
+	if not _result.is_empty() and GameState.phase > 1:
+		return GameState.result_line()
 	return GameState.homes_line(0 if _result.is_empty() else 1)
 
 

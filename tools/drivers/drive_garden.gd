@@ -215,6 +215,7 @@ func _run() -> void:
 	rec(uid).needs_today = []
 	rec(uid).status = "ready"
 	state.set(&"homes_found", 9)
+	state.set(&"points", 9)
 	var adopter: String = (state.get(&"requests") as Dictionary).keys()[0]
 	# The level's celebration is drive_reached's business: mark it as had.
 	state.set(&"celebrated_level", 2)
@@ -352,6 +353,7 @@ func _run() -> void:
 	check(state.get(&"carrots") == 30, "a save whose farm is open and has no stock gets 30")
 	older.level = 0
 	older.homes_found = 3
+	older.erase("points")
 	state.call(&"load_save", older)
 	check(state.get(&"carrots") == -1, "a save whose farm is not open keeps endless carrots")
 	state.call(&"load_save", kept)

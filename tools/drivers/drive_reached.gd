@@ -106,6 +106,7 @@ func yard_pets() -> int:
 ## A count, with everything up to it already celebrated.
 func set_homes(n: int) -> void:
 	state.set(&"homes_found", n)
+	state.set(&"points", n)
 	state.set(&"level", state.call(&"level_for", n))
 	state.set(&"phase", state.call(&"phase_for", n))
 	state.set(&"celebrated_level", state.get(&"level"))
@@ -260,7 +261,7 @@ func _run() -> void:
 	check(highest < -15.0, "the player jumps (%.0f)" % highest)
 	check(await banner_up(party, 3.0), "then the banner comes up")
 	var lines: Array = party.get(&"lines")
-	check(party.get(&"title") == "Level 2!" and lines[0] == "10 homes found" and lines[1] == "The farm is open", "it reads 'Level 2!', '10 homes found', 'The farm is open'")
+	check(party.get(&"title") == "Level 2!" and lines[0] == "10 points" and lines[1] == "The farm is open", "it reads 'Level 2!', '10 points', 'The farm is open'")
 	await wait(0.5)
 	await shot("r2_level_banner")
 	check(state.call(&"farm_open") and props("FarmSign").size() == 1 and props("Keepsake").is_empty(), "the farm is open: the Farm sign stands, and no keepsake yet")
@@ -346,7 +347,7 @@ func _run() -> void:
 	state.call(&"adopt", late, ids[3])
 	await wait(0.3)
 	lines = party.get(&"lines")
-	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 4!" and lines[0] == "30 homes found" and lines[1] == "", "the thirtieth home is 'Level 4!', '30 homes found', with no farm line")
+	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 4!" and lines[0] == "30 points" and lines[1] == "", "the thirtieth home is 'Level 4!', '30 points', with no farm line")
 	check(await banner_up(party, 3.0), "with its banner")
 	await wait(0.4)
 	await shot("r9_level_4")
@@ -361,7 +362,9 @@ func _run() -> void:
 	# The rest of its checklist is done; the homes go by its count.
 	old["ticked"] = ["mushrooms", "home", "furniture", "garden"]
 	old["homes_found"] = 12
+	old.erase("points")
 	old["level"] = 1
+	old.erase("points")
 	old["phase"] = 1
 	state.call(&"load_save", old)
 	check(state.call(&"celebration_owed") == &"level", "an older save at 12 homes is owed its level")
@@ -377,24 +380,31 @@ func _run() -> void:
 	await wait(0.2)
 	check(party.get(&"last") == &"" and state.call(&"celebration_owed") == &"", "once only")
 	old["homes_found"] = 23
+	old.erase("points")
 	old["level"] = 2
+	old.erase("points")
 	old["phase"] = 2
 	state.call(&"load_save", old)
 	check(state.call(&"celebration_owed") == &"phase", "an older save at 23 homes is owed the phase's, not a level's")
 	old["homes_found"] = 7
+	old.erase("points")
 	old["level"] = 0
+	old.erase("points")
 	old["phase"] = 1
 	state.call(&"load_save", old)
 	check(state.call(&"celebration_owed") == &"", "and one at 7 homes is owed nothing")
 	# A save from when levels started at 0 that had its 'Level 1!' at 10 homes.
 	old["homes_found"] = 12
+	old.erase("points")
 	old["celebrated_level"] = 1
 	state.call(&"load_save", old)
 	check(state.get(&"level") == 2 and state.get(&"celebrated_level") == 2 and state.call(&"celebration_owed") == &"", "a save from when levels started at 0, celebrated at 10 homes, is level 2 now and owed nothing")
 	old.erase("celebrated_level")
 	# Left for PHASE=2: past 20 and never celebrated.
 	old["homes_found"] = 23
+	old.erase("points")
 	old["level"] = 2
+	old.erase("points")
 	old["phase"] = 2
 	state.call(&"load_save", old)
 	main.call(&"save_game")

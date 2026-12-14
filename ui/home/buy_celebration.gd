@@ -49,6 +49,9 @@ var _hold: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _done: IconButton
 var _badge_level: int = 0
+## The power a level's banner names, its picture beside the badge; &"" for
+## a level that brings none.
+var new_power: StringName = &""
 ## A phase completed while another celebration was still playing: it waits
 ## for that one's banner to be put away.
 var _waiting: Array[int] = []
@@ -108,7 +111,11 @@ func _on_reached(what: StringName, level: int) -> void:
 	_pop(_player_on_screen() + Vector2(0, -60), 46)
 	_jump(2)
 	title = "Level %d!" % level
-	lines = ["%d homes found" % ((level - 1) * GameState.HOMES_PER_LEVEL), "The farm is open" if level == GameState.FARM_LEVEL else ""]
+	# A power of her class that came with a level since the last celebration.
+	new_power = GameState.power_between(GameState.celebrated_from, level)
+	lines = ["%d points" % GameState.points, "The farm is open" if level == GameState.FARM_LEVEL else ""]
+	if new_power != &"":
+		lines = ["New power: %s" % GameState.POWER_NAMES[new_power], "The elder will show you"]
 	_banner_in = LEVEL_BANNER_AFTER
 
 
@@ -391,7 +398,15 @@ func _draw_banner() -> void:
 	draw_string(font, corner + Vector2((PANEL_SIZE.x - width) / 2.0, 64), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("5a4a42"))
 	if last == &"level" or last == &"phase":
 		# The journey's banner: the badge, bobbing a little, and two lines.
-		Badge.draw(self, corner + Vector2(PANEL_SIZE.x / 2.0, 172.0 + roundf(sin(_banner_time * 3.0) * 3.0)), 4, _badge_level)
+		var with_power: bool = last == &"level" and new_power != &""
+		Badge.draw(self, corner + Vector2(PANEL_SIZE.x / 2.0 - (70.0 if with_power else 0.0), 172.0 + roundf(sin(_banner_time * 3.0) * 3.0)), 4, _badge_level)
+		if with_power:
+			# The power that came with the level, as its button has it.
+			var middle: Vector2 = corner + Vector2(PANEL_SIZE.x / 2.0 + 96.0, 172.0 - roundf(sin(_banner_time * 3.0) * 3.0))
+			draw_circle(middle + Vector2(0, 4), 56.0, Color(0, 0, 0, 0.15))
+			draw_circle(middle, 56.0, Color("fff7e8"))
+			draw_arc(middle, 56.0, 0.0, TAU, 40, Color("e2c98f"), 4.0, true)
+			PowerButton.draw_icon(self, middle, new_power)
 		var sizes: Array[int] = [26, 20]
 		for i: int in lines.size():
 			width = font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sizes[i]).x
