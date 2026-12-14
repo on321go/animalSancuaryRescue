@@ -357,10 +357,10 @@ func _run() -> void:
 	# --- Her card ---------------------------------------------------------------
 	var t: float = await tap_elder(card)
 	var tiles: Array = card.get(&"tiles")
-	check(card.get(&"showing") and not player.get(&"input_enabled") and tiles.size() == 2 and (tiles[0] as Control).is_visible_in_tree() and (tiles[1] as Control).is_visible_in_tree(), "a tap on her walks up and opens the card, the player held still (%.1f s)" % t)
+	check(card.get(&"showing") and not player.get(&"input_enabled") and tiles.size() == 3 and (tiles[0] as Control).is_visible_in_tree() and (tiles[1] as Control).is_visible_in_tree() and (tiles[2] as Control).is_visible_in_tree(), "a tap on her walks up and opens the card, the player held still (%.1f s)" % t)
 	var panel: Rect2 = card.call(&"panel_rect")
 	var view: Vector2 = root.get_visible_rect().size
-	check(Rect2(Vector2.ZERO, view).encloses(panel) and panel.encloses(Rect2((tiles[0] as Control).global_position, (tiles[0] as Control).size)) and panel.encloses(Rect2((tiles[1] as Control).global_position, (tiles[1] as Control).size)), "the card is whole on the screen with both tiles on it")
+	check(Rect2(Vector2.ZERO, view).encloses(panel) and panel.encloses(Rect2((tiles[0] as Control).global_position, (tiles[0] as Control).size)) and panel.encloses(Rect2((tiles[1] as Control).global_position, (tiles[1] as Control).size)) and panel.encloses(Rect2((tiles[2] as Control).global_position, (tiles[2] as Control).size)), "the card is whole on the screen with all three tiles on it")
 	await shot("e1_card")
 	await click(center(tiles[1] as Control))
 	await wait(0.5)
@@ -475,11 +475,11 @@ func _run() -> void:
 	await wait(0.3)
 	var flip: BaseButton = find_named(settings, "TestClass") as BaseButton
 	var seen_classes: Array = []
-	for i: int in 3:
+	for i: int in 4:
 		await click(center(flip))
 		await wait(0.2)
 		seen_classes.append(state.get(&"learned_class"))
-	check(find_named(settings, "TestMage") == null and seen_classes == [&"mage", &"", &"hunter"], "a debug build's class button goes round: Mage, none, Hunter (%s)" % str(seen_classes))
+	check(find_named(settings, "TestMage") == null and seen_classes == [&"mage", &"warrior", &"", &"hunter"], "a debug build's class button goes round: Mage, Warrior, none, Hunter (%s)" % str(seen_classes))
 	await shot("e6_settings")
 	settings.call(&"close")
 	await wait(0.3)

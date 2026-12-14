@@ -261,7 +261,7 @@ func dots(b: Node2D) -> Array[int]:
 			return []
 	return found
 
-## The settings' class button, tapped `taps` times: none, Hunter, Mage, round.
+## The settings' class button, tapped `taps` times: none, Hunter, Mage, Warrior, round.
 func switch_class(taps: int = 1) -> void:
 	var settings: Control = hud_card("SettingsCard")
 	settings.call(&"open")
@@ -540,8 +540,8 @@ func _run() -> void:
 	check(not state.get(&"wolf_about") and state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "a wolf turned away by a power counts and pays 3 Heart Tokens")
 
 	# --- The test on and no class: a real bear is left alone -----------------------
-	await switch_class(2)
-	check(state.get(&"learned_class") == &"" and attack() == null, "the class button twice more, past Mage: none, and the attack is off her")
+	await switch_class(3)
+	check(state.get(&"learned_class") == &"" and attack() == null, "the class button three times more, past Mage and Warrior: none, and the attack is off her")
 	await switch_test()
 	a = attack()
 	var ds: Array[Node2D] = dummies()

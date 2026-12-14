@@ -19,6 +19,10 @@ extends Node
 ## 'The Hunter's powers in a bear's and a wolf's visit'): animals() is the
 ## one place that says which animals a power may startle. The bow still
 ## finds straw dummies only, and during a visit it is put away altogether.
+##
+## A Warrior (Design Bible: 'The Warrior on the test ground') has the
+## sword's slash for the bow and Charge, Stomp and Sweep for powers: see the
+## end of this file. Hers are for the test ground only so far.
 
 ## The automatic attack: its reach in cells, the seconds between arrows and
 ## what one takes.
@@ -34,6 +38,7 @@ const VISIT_COOLDOWN: float = 2.0
 ## The class whose powers these are (GameState.learned_class).
 const HUNTER: StringName = &"hunter"
 const MAGE: StringName = &"mage"
+const WARRIOR: StringName = &"warrior"
 ## What its startle takes from an animal's ring: half a part. A pal's charge
 ## takes a whole one.
 const POWER_SCARE: float = 0.5
@@ -82,6 +87,49 @@ const WIND_DAMAGE: int = 1
 const WIND_SCARE: float = 1.0
 const BLINK_TAP_CELLS: float = 3.0
 const BLINK_CELLS: float = 5.0
+## The Warrior (Design Bible: 'The Warrior on the test ground'): her three
+## powers and each one's wait, the sword's slash, and each power's numbers.
+const CHARGE: StringName = &"charge"
+const STOMP: StringName = &"stomp"
+const SWEEP: StringName = &"sweep"
+const WARRIOR_WAITS: Dictionary[StringName, float] = {CHARGE: 5.0, STOMP: 8.0, SWEEP: 5.0}
+## The slash: its reach, the seconds between two, what it takes from each
+## straw dummy in its arc, and half the arc's width (120 degrees in all).
+const SLASH_CELLS: float = 1.5
+const SLASH_SECONDS: float = 0.7
+const SLASH_DAMAGE: int = 2
+const SLASH_HALF_ARC: float = PI / 3.0
+const SLASH_SHOW: float = 0.25
+## The sword is in her hand while a straw dummy is this near.
+const SWORD_OUT_CELLS: float = 3.0
+## Charge: a tap's reach and an aim's, how far she goes with nothing to
+## rush at, how far short of a dummy and of an animal she stops, how near
+## its line something must stand to be met, and her speed.
+const CHARGE_TAP_CELLS: float = 5.0
+const CHARGE_CELLS: float = 5.0
+const CHARGE_FREE_CELLS: float = 3.0
+const CHARGE_SHORT_DUMMY: float = 0.75
+const CHARGE_SHORT_ANIMAL: float = 1.0
+const CHARGE_HALF_CELLS: float = 0.6
+const CHARGE_SPEED: float = 1400.0
+const CHARGE_DAMAGE: int = 3
+const CHARGE_KNOCK: float = 2.0
+const CHARGE_PUSH: float = 2.0
+const CHARGE_SCARE: float = 1.0
+## Stomp: its reach round her, the seconds it holds, what it takes, and the
+## moment after the button that her feet come down.
+const STOMP_CELLS: float = 2.0
+const STOMP_HOLD: float = 1.5
+const STOMP_SCARE: float = 0.5
+const STOMP_DAMAGE: int = 1
+const STOMP_RAISE: float = 0.18
+const STOMP_SHOW: float = 0.5
+## Sweep: its reach round her, what it takes and how far it pushes a dummy.
+const SWEEP_CELLS: float = 1.5
+const SWEEP_SCARE: float = 1.0
+const SWEEP_DAMAGE: int = 3
+const SWEEP_KNOCK: float = 1.0
+const SWEEP_SHOW: float = 0.4
 
 ## Arrows loosed by the automatic attack, and the power's shots, since the
 ## test was switched on: for whoever is counting.
@@ -95,12 +143,26 @@ var bolt_shots: int = 0
 var ice_casts: int = 0
 var wind_casts: int = 0
 var blinks: int = 0
+## True while she is a Warrior, and what she has done since she took this up.
+var warrior: bool = false
+var slashes: int = 0
+var charges: int = 0
+var stomps: int = 0
+var sweeps: int = 0
 ## How many times each power has been fired by a tap, and by an aim, since
 ## she took this up: for whoever is counting (the elder's training).
 var taps: Dictionary[StringName, int] = {}
 var aims: Dictionary[StringName, int] = {}
-## Seconds each of the Mage's powers still has to wait.
+## Seconds each of the Mage's powers, and of the Warrior's, still has to wait.
 var _mage_waits: Dictionary[StringName, float] = {}
+## A Charge under way: where she is going, the way, and what she rushes at
+## (a straw dummy or an animal, or nothing).
+var _charging: bool = false
+var _charge_to: Vector2
+var _charge_way: Vector2
+var _charge_at: Node2D
+## Seconds until a Stomp's feet come down, or less than 0 with none raised.
+var _stomp_in: float = -1.0
 
 var _auto_wait: float = 0.0
 var _cooldown: float = 0.0
@@ -322,6 +384,9 @@ func _throw(spot: Vector2) -> void:
 # --- What a power's button asks, whichever power it is ----------------------
 
 func ready_for(power: StringName) -> bool:
+	if WARRIOR_WAITS.has(power):
+		# Not in a bear's or a wolf's visit yet (the step after), and one move at a time.
+		return active() and not visit() and not _busy() and _mage_waits.get(power, 0.0) <= 0.0
 	if MAGE_WAITS.has(power):
 		return active() and _mage_waits.get(power, 0.0) <= 0.0
 	return trap_ready() if power == TRAP else power_ready()
@@ -329,6 +394,8 @@ func ready_for(power: StringName) -> bool:
 
 ## 1 = just used, 0 = ready again.
 func ratio_for(power: StringName) -> float:
+	if WARRIOR_WAITS.has(power):
+		return clampf(_mage_waits.get(power, 0.0) / WARRIOR_WAITS[power], 0.0, 1.0)
 	if MAGE_WAITS.has(power):
 		return clampf(_mage_waits.get(power, 0.0) / MAGE_WAITS[power], 0.0, 1.0)
 	return clampf(_trap_cooldown / TRAP_COOLDOWN, 0.0, 1.0) if power == TRAP else power_ratio()
@@ -349,6 +416,12 @@ func _tap_for(power: StringName) -> bool:
 			return wind_tap()
 		BLINK:
 			return blink_tap()
+		CHARGE:
+			return charge_tap()
+		STOMP:
+			return stomp()
+		SWEEP:
+			return sweep()
 	return throw_trap_tap() if power == TRAP else fire_tap()
 
 
@@ -367,12 +440,19 @@ func _aimed_for(power: StringName, direction: Vector2) -> bool:
 			return wind_aimed(direction)
 		BLINK:
 			return blink_aimed(direction)
+		CHARGE:
+			return charge_aimed(direction)
+		STOMP:
+			# Round her: the drag only says 'go'.
+			return direction != Vector2.ZERO and stomp()
+		SWEEP:
+			return direction != Vector2.ZERO and sweep()
 	return throw_trap_aimed(direction) if power == TRAP else fire_aimed(direction)
 
 
 ## A tap during the wait: only the arrow's short wait keeps one.
 func early_for(power: StringName) -> bool:
-	return false if power == TRAP or MAGE_WAITS.has(power) else tap_early()
+	return false if power == TRAP or MAGE_WAITS.has(power) or WARRIOR_WAITS.has(power) else tap_early()
 
 
 func _spend() -> void:
@@ -405,6 +485,7 @@ func _process(delta: float) -> void:
 	for power: StringName in _mage_waits:
 		_mage_waits[power] = maxf(0.0, _mage_waits[power] - delta)
 	_auto_wait = maxf(0.0, _auto_wait - delta)
+	_warrior_process(delta)
 	if not active():
 		_early_tap = false
 	elif _early_tap and _cooldown <= 0.0:
@@ -413,6 +494,14 @@ func _process(delta: float) -> void:
 			taps[ARROW] = int(taps.get(ARROW, 0)) + 1
 	# While a bear or a wolf is out the bow is put away, straw dummies or not.
 	if _auto_wait > 0.0 or not active() or visit():
+		return
+	if warrior:
+		# The sword's slash, by itself, at sword's reach.
+		var close: PracticeDummy = nearest(SLASH_CELLS)
+		if close != null and not _busy():
+			_slash(close)
+			auto_shots += 1
+			_auto_wait = SLASH_SECONDS
 		return
 	var target: PracticeDummy = nearest(AUTO_CELLS)
 	if target == null:
@@ -621,3 +710,211 @@ func _spend_mage(power: StringName) -> void:
 	_mage_waits[power] = MAGE_WAITS[power]
 	# The automatic bolt waits its turn after a power.
 	_auto_wait = maxf(_auto_wait, BOLT_SECONDS * 0.5)
+
+
+# --- The Warrior ------------------------------------------------------------
+# Design Bible: 'The Warrior on the test ground'. With `warrior` set the
+# sword's slash takes the bow's place and Charge, Stomp and Sweep the
+# arrow's, the trap's and Blink's. Towards an animal each has only its
+# harmless form, and for now only the test's stand-in answers: a bear's or
+# a wolf's visit is the step after, and until then her powers wait it out.
+
+## A Charge is under way, or a Stomp's feet are still in the air.
+func _busy() -> bool:
+	return _charging or _stomp_in >= 0.0
+
+
+## The animals her powers have a form for: the test's stand-in only.
+func _warrior_animals() -> Array[AnimalDummy]:
+	var found: Array[AnimalDummy] = []
+	for animal: Node2D in animals(get_tree()):
+		if animal is AnimalDummy:
+			found.append(animal as AnimalDummy)
+	return found
+
+
+## Every standing straw dummy within `cells` of her.
+func _dummies_within(cells: float) -> Array[PracticeDummy]:
+	var who: Player = player()
+	var found: Array[PracticeDummy] = []
+	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+		var dummy: PracticeDummy = node as PracticeDummy
+		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and dummy.position.distance_to(who.position) <= cells * Biome.CELL:
+			found.append(dummy)
+	return found
+
+
+## How many of `cells` along `way` from `from` can be stood on, a whole cell
+## at a time from the far end.
+func _room(from: Vector2, way: Vector2, cells: float) -> float:
+	var biome: Biome = player().get(&"_biome") as Biome
+	while cells > 0.0 and biome != null and not biome.is_walkable(biome.world_to_cell(from + way * cells * Biome.CELL)):
+		cells -= 1.0
+	return maxf(0.0, cells)
+
+
+## The slash: she turns to `target`, the nearest, and every standing dummy
+## in the arc round that way loses a little. Straw only: never an animal.
+func _slash(target: PracticeDummy) -> void:
+	var who: Player = player()
+	var toward: Vector2 = (target.position - who.position).normalized()
+	if toward == Vector2.ZERO:
+		toward = Vector2(who.visual.facing(), 0.0)
+	for dummy: PracticeDummy in _dummies_within(SLASH_CELLS):
+		var to: Vector2 = dummy.position - who.position
+		if dummy == target or absf(toward.angle_to(to)) <= SLASH_HALF_ARC:
+			dummy.hit(SLASH_DAMAGE, Vector2.ZERO)
+	who.visual.act(&"slash", SLASH_SHOW, toward)
+	_fx(OnceFx.Kind.SLASH, who.position + Vector2(0, -40) + toward * 44.0, toward.angle())
+	slashes += 1
+
+
+## Charge, tapped: she rushes at the nearest dummy or animal in reach and
+## stops short of it; with none in reach, a little way the way she faces.
+func charge_tap() -> bool:
+	if not ready_for(CHARGE):
+		return false
+	var who: Player = player()
+	var met: Node2D = nearest(CHARGE_TAP_CELLS)
+	for animal: AnimalDummy in _warrior_animals():
+		var away: float = animal.position.distance_to(who.position)
+		if away <= CHARGE_TAP_CELLS * Biome.CELL and (met == null or away < met.position.distance_to(who.position)):
+			met = animal
+	if met == null:
+		return _charge(Vector2(who.visual.facing(), 0.0), CHARGE_FREE_CELLS, null)
+	var to: Vector2 = met.position - who.position
+	return _charge(to.normalized() if to != Vector2.ZERO else Vector2(who.visual.facing(), 0.0), to.length() / Biome.CELL, met)
+
+
+## Charge, aimed: along `direction`, as far as it reaches, stopping short of
+## the first dummy or animal on its line.
+func charge_aimed(direction: Vector2) -> bool:
+	if not ready_for(CHARGE) or direction == Vector2.ZERO:
+		return false
+	var who: Player = player()
+	var way: Vector2 = direction.normalized()
+	var met: Node2D = null
+	var best: float = CHARGE_CELLS * Biome.CELL
+	var standing: Array[Node2D] = []
+	for dummy: PracticeDummy in _dummies_within(CHARGE_CELLS + 1.0):
+		standing.append(dummy)
+	for animal: AnimalDummy in _warrior_animals():
+		standing.append(animal)
+	for other: Node2D in standing:
+		var to: Vector2 = other.position - who.position
+		var along: float = to.dot(way)
+		if along > 0.0 and along <= best and absf(to.cross(way)) <= CHARGE_HALF_CELLS * Biome.CELL:
+			met = other
+			best = along
+	return _charge(way, best / Biome.CELL, met)
+
+
+## She sets off along `way`: `cells` to what she rushes at (stopping short
+## of it), or that far with nothing there, and no farther than the ground.
+func _charge(way: Vector2, cells: float, met: Node2D) -> bool:
+	var who: Player = player()
+	var short: float = 0.0
+	if met != null:
+		short = CHARGE_SHORT_ANIMAL if met is AnimalDummy else CHARGE_SHORT_DUMMY
+	who.stop()
+	_charge_way = way
+	_charge_at = met
+	_charge_to = trap_spot(way, maxf(0.0, cells - short)) if cells - short > 0.05 else who.position
+	_charging = true
+	who.visual.act(&"lunge", maxf(0.3, who.position.distance_to(_charge_to) / CHARGE_SPEED + 0.25), way)
+	_fx(OnceFx.Kind.DUST, who.position)
+	var lines: OnceFx = OnceFx.new()
+	lines.kind = OnceFx.Kind.SPEED
+	lines.position = Vector2(0, -40) - way * 30.0
+	lines.rotation = way.angle()
+	lines.lasts = who.position.distance_to(_charge_to) / CHARGE_SPEED + 0.1
+	who.add_child(lines)
+	_spend_warrior(CHARGE)
+	charges += 1
+	return true
+
+
+## She has got there. A straw dummy she stopped short of is struck and
+## knocked back; an animal is only blown back and startled.
+func _land() -> void:
+	_charging = false
+	var who: Player = player()
+	var met: Node2D = _charge_at
+	_charge_at = null
+	_fx(OnceFx.Kind.DUST, who.position)
+	if met == null or not is_instance_valid(met) or met.is_queued_for_deletion():
+		return
+	var stand_in: AnimalDummy = met as AnimalDummy
+	if stand_in != null:
+		if stand_in.position.distance_to(who.position) <= (CHARGE_SHORT_ANIMAL + 0.5) * Biome.CELL:
+			stand_in.blow(_charge_way, CHARGE_PUSH, CHARGE_SCARE)
+		return
+	var dummy: PracticeDummy = met as PracticeDummy
+	if dummy != null and dummy.is_up() and dummy.position.distance_to(who.position) <= (CHARGE_SHORT_DUMMY + 0.5) * Biome.CELL:
+		dummy.hit(CHARGE_DAMAGE, _charge_way, _room(dummy.position, _charge_way, CHARGE_KNOCK))
+
+
+## Stomp: her fists go up and her feet come down a moment later, and what
+## is round her then is held still. It goes off with nothing in reach too.
+func stomp() -> bool:
+	if not ready_for(STOMP):
+		return false
+	_stomp_in = STOMP_RAISE
+	player().visual.act(&"stomp", STOMP_SHOW, Vector2(player().visual.facing(), 0.0))
+	_spend_warrior(STOMP)
+	stomps += 1
+	return true
+
+
+func _stomp_lands() -> void:
+	var who: Player = player()
+	_fx(OnceFx.Kind.SLAM, who.position)
+	for dummy: PracticeDummy in _dummies_within(STOMP_CELLS):
+		dummy.hold(STOMP_HOLD, STOMP_DAMAGE)
+	for animal: AnimalDummy in _warrior_animals():
+		if animal.position.distance_to(who.position) <= STOMP_CELLS * Biome.CELL:
+			animal.hold_still(who.position, STOMP_SCARE, STOMP_HOLD)
+
+
+## Sweep: she spins with the sword out. Every straw dummy round her is
+## struck and knocked away; an animal there is only startled, and hops off.
+func sweep() -> bool:
+	if not ready_for(SWEEP):
+		return false
+	var who: Player = player()
+	who.visual.act(&"spin", SWEEP_SHOW, Vector2(who.visual.facing(), 0.0))
+	_fx(OnceFx.Kind.SPIN, who.position + Vector2(0, -34))
+	for dummy: PracticeDummy in _dummies_within(SWEEP_CELLS):
+		var away: Vector2 = (dummy.position - who.position).normalized()
+		if away == Vector2.ZERO:
+			away = Vector2.RIGHT
+		dummy.hit(SWEEP_DAMAGE, away, _room(dummy.position, away, SWEEP_KNOCK))
+	for animal: AnimalDummy in _warrior_animals():
+		if animal.position.distance_to(who.position) <= SWEEP_CELLS * Biome.CELL:
+			animal.startle(who.position, SWEEP_SCARE)
+	_spend_warrior(SWEEP)
+	sweeps += 1
+	return true
+
+
+func _spend_warrior(power: StringName) -> void:
+	_mage_waits[power] = WARRIOR_WAITS[power]
+	# The slash waits its turn after a power.
+	_auto_wait = maxf(_auto_wait, SLASH_SECONDS * 0.5)
+
+
+## Each frame: a Charge carries her on, a Stomp's feet come down, and the
+## sword is in her hand while there is straw to use it on.
+func _warrior_process(delta: float) -> void:
+	var who: Player = player()
+	if who == null:
+		return
+	if _charging:
+		who.position = who.position.move_toward(_charge_to, CHARGE_SPEED * delta)
+		if who.position.distance_to(_charge_to) < 0.5:
+			_land()
+	if _stomp_in >= 0.0:
+		_stomp_in -= delta
+		if _stomp_in < 0.0:
+			_stomp_lands()
+	who.visual.sword_out = warrior and active() and not visit() and nearest(SWORD_OUT_CELLS) != null

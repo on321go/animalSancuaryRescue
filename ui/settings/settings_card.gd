@@ -141,16 +141,16 @@ func _ready() -> void:
 			attack.queue_redraw()
 		)
 		_panel.add_child(attack)
-		# And the class, without a walk to the elder: none, Hunter, Mage, round
+		# And the class, without a walk to the elder: none, Hunter, Mage, Warrior, round
 		# and round. It sets the real value, which is saved with the game.
 		var hunter: BaseButton = BaseButton.new()
 		hunter.name = "TestClass"
 		hunter.focus_mode = Control.FOCUS_NONE
 		hunter.size = TEST_HALF_SIZE
 		hunter.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22)
-		hunter.draw.connect(func() -> void: _draw_test_half(hunter, "Class: " + ("none" if GameState.learned_class == &"" else GameState.class_title()), Color("f4e3c8") if GameState.learned_class == &"" else (Color("e6dcf6") if GameState.learned_class == PlayerAttack.MAGE else Color("dfeed8"))))
+		hunter.draw.connect(func() -> void: _draw_test_half(hunter, "Class: " + ("none" if GameState.learned_class == &"" else GameState.class_title()), Color("f4e3c8") if GameState.learned_class == &"" else (Color("e6dcf6") if GameState.learned_class == PlayerAttack.MAGE else Color("f9d8b8") if GameState.learned_class == PlayerAttack.WARRIOR else Color("dfeed8"))))
 		hunter.pressed.connect(func() -> void:
-			var round_and_round: Array[StringName] = [&"", PlayerAttack.HUNTER, PlayerAttack.MAGE]
+			var round_and_round: Array[StringName] = [&"", PlayerAttack.HUNTER, PlayerAttack.MAGE, PlayerAttack.WARRIOR]
 			GameState.learned_class = round_and_round[(round_and_round.find(GameState.learned_class) + 1) % round_and_round.size()]
 			hunter.queue_redraw()
 		)

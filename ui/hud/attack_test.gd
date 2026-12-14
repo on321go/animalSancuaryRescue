@@ -35,8 +35,11 @@ static var on: bool = false
 static var all_powers: bool = false
 ## A Mage (the class learned) has the staff's bolt for the bow; Ice on the
 ## arrow's button, Wind on the trap's, and Blink on a third, straight above
-## Ice (Design Bible: 'The Mage's powers on the test ground'). With no class
-## the test ground is the Hunter's.
+## Ice (Design Bible: 'The Mage's powers on the test ground'). A Warrior has
+## the sword's slash; Charge, Stomp and Sweep stand in the same three places
+## (Design Bible: 'The Warrior on the test ground'), and until her step in a
+## visit is built they are put away while a bear or a wolf is out. With no
+## class the test ground is the Hunter's.
 
 ## The button's middle, in from the right edge (and the safe area) and up
 ## from the bottom: the joystick's place, mirrored.
@@ -68,7 +71,8 @@ const DOT_GAP: float = 18.0
 var button: PowerButton
 ## The shock trap's button: the same kind, with its own power and wait.
 var trap_button: PowerButton
-## The Mage's third: Blink. Shown only while she is a Mage.
+## The third: the Mage's Blink, the Warrior's Sweep. Shown only for a class
+## that has a third power.
 var blink_button: PowerButton
 ## The pals' button: Player.call_pals, the action bar's Call by another door.
 var call_button: ActionButton
@@ -140,15 +144,22 @@ func _process(_delta: float) -> void:
 	var visit: bool = player.bear() != null or player.wolf_time()
 	# A Mage if that is the class learned; the Hunter otherwise.
 	var as_mage: bool = GameState.learned_class == PlayerAttack.MAGE
+	var as_warrior: bool = GameState.learned_class == PlayerAttack.WARRIOR
 	carried.mage = as_mage
+	carried.warrior = as_warrior
 	player.visual.staff = as_mage
-	var first: StringName = PlayerAttack.ICE if as_mage else PlayerAttack.ARROW
-	var second: StringName = PlayerAttack.WIND if as_mage else PlayerAttack.TRAP
+	player.visual.sword = as_warrior
+	var first: StringName = PlayerAttack.CHARGE if as_warrior else PlayerAttack.ICE if as_mage else PlayerAttack.ARROW
+	var second: StringName = PlayerAttack.STOMP if as_warrior else PlayerAttack.WIND if as_mage else PlayerAttack.TRAP
+	var third: StringName = PlayerAttack.SWEEP if as_warrior else PlayerAttack.BLINK
+	var has_third: bool = as_mage or as_warrior
 	if button.power != first:
 		button.drop()
 		trap_button.drop()
+		blink_button.drop()
 		button.power = first
 		trap_button.power = second
+		blink_button.power = third
 	button.attack = carried
 	trap_button.attack = carried
 	blink_button.attack = carried
@@ -157,13 +168,13 @@ func _process(_delta: float) -> void:
 	# A class learned and the test off: her buttons show in a visit, and at
 	# the elder's training ground.
 	var training: bool = learned and not visit and at_ground(island, player.position)
-	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training)
+	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training) and not (as_warrior and visit)
 	button.visible = shown and not trap_button.aiming and not blink_button.aiming
 	# A power still locked has its button too, under a padlock.
 	trap_button.locked_level = 0 if has_power(second) else GameState.power_level(second)
-	blink_button.locked_level = 0 if has_power(PlayerAttack.BLINK) else GameState.power_level(PlayerAttack.BLINK)
+	blink_button.locked_level = 0 if has_power(third) else GameState.power_level(third)
 	trap_button.visible = shown and not button.aiming and not blink_button.aiming
-	blink_button.visible = shown and as_mage and not button.aiming and not trap_button.aiming
+	blink_button.visible = shown and has_third and not button.aiming and not trap_button.aiming
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
 	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
 	blink_button.position = button.position + button.size / 2.0 + BLINK_FROM - blink_button.size * blink_button.scale / 2.0
@@ -179,7 +190,10 @@ func _process(_delta: float) -> void:
 	call_button.modulate.a = 0.5 if locked else 1.0
 	# While she aims, the bow is up and points where the drag points.
 	if button.aiming and button.aim_direction() != Vector2.ZERO:
-		player.visual.shoot(button.aim_direction(), 0.05)
+		if as_warrior:
+			player.visual.face(button.aim_direction().x)
+		else:
+			player.visual.shoot(button.aim_direction(), 0.05)
 	# While she aims the trap she turns the way it will go.
 	if trap_button.aiming and trap_button.aim_direction() != Vector2.ZERO:
 		player.visual.face(trap_button.aim_direction().x)
@@ -204,6 +218,8 @@ func _clear(player: Player) -> void:
 	if not on and GameState.learned_class == &"":
 		if player:
 			player.visual.staff = false
+			player.visual.sword = false
+			player.visual.sword_out = false
 			var carried: Node = player.get_node_or_null(^"Attack")
 			if carried:
 				carried.queue_free()
@@ -263,6 +279,19 @@ func _put_dummies(island: Island) -> void:
 
 
 func _draw() -> void:
+	# The Warrior's: a line for Charge, and for Stomp and Sweep, which are
+	# round her, a ring as wide as they reach.
+	for which: PowerButton in [button, trap_button, blink_button]:
+		if which.visible and which.aiming and which.attack != null:
+			if which.power == PlayerAttack.CHARGE:
+				_draw_trap_aim(which, PlayerAttack.CHARGE_CELLS, 0.35, Color("ffb37a"))
+				return
+			if which.power == PlayerAttack.STOMP:
+				_draw_round_aim(which, PlayerAttack.STOMP_CELLS)
+				return
+			if which.power == PlayerAttack.SWEEP:
+				_draw_round_aim(which, PlayerAttack.SWEEP_CELLS)
+				return
 	if blink_button.visible and blink_button.aiming and blink_button.attack != null:
 		# Blink: a line to where she will land, and a mark there.
 		_draw_trap_aim(blink_button, PlayerAttack.BLINK_CELLS, 0.35, Color("c9a8ff"))
@@ -299,6 +328,19 @@ func _draw() -> void:
 	# The arrow's reach: a bigger mark where it ends.
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT), Vector2(DOT, DOT) * 3.0), Color("5a4a42"))
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT) * 2.0), Color("ffe2a8"))
+
+
+## A power that is round her: a ring of dots as far as it reaches, faint
+## while the finger is still on the button (letting go there cancels).
+func _draw_round_aim(which: PowerButton, cells: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
+	var to_screen: Transform2D = get_viewport().get_canvas_transform()
+	var from: Vector2 = to_screen * which.attack.player().position
+	var reach: float = cells * Biome.CELL * to_screen.get_scale().x
+	var strength: float = 0.55 if which.aim_direction() == Vector2.ZERO else 1.0
+	var dots: int = int(round(cells * 12.0))
+	for i: int in dots:
+		_dot(from + Vector2.RIGHT.rotated(TAU * i / dots) * reach, strength)
 
 
 func _dot(at: Vector2, strength: float) -> void:

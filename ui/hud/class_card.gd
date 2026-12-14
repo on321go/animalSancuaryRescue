@@ -1,7 +1,7 @@
 class_name ClassCard
 extends Control
 ## The card the elder opens (Design Bible: 'The elder, who teaches a
-## class'): two tiles, Hunter and Mage, each with its picture, its
+## class'): three tiles, Hunter, Mage and Warrior, each with its picture, its
 ## automatic attack, its first power, the two that come at levels 5 and 7
 ## (greyed, with a padlock, until the player's level has them: Design Bible,
 ## 'Powers by level and the level points (step C)'; the Hunter's dog is not
@@ -13,7 +13,7 @@ extends Control
 ## of the training in its place. It also keeps the elder standing at her farm (Island.ELDER_CELL)
 ## from the moment phase 2 opens (the island is rebuilt each morning).
 
-const PANEL_SIZE: Vector2 = Vector2(780, 500)
+const PANEL_SIZE: Vector2 = Vector2(1100, 500)
 const TILE_SIZE: Vector2 = Vector2(340, 300)
 const TILE_TOP: float = 104.0
 ## The lines of a tile from here on are powers still locked, and the level
@@ -29,10 +29,16 @@ const TILES: Array[Dictionary] = [
 		"class": &"mage", "name": "Mage", "picture": "res://art/player/pixel/girl_cast.png", "weapon": "res://art/combat/pixel/staff.png",
 		"lines": ["A staff that casts by itself", "Ice: frozen for a moment", "Wind", "Blink"],
 	},
+	{
+		"class": &"warrior", "name": "Warrior", "picture": "res://art/player/pixel/girl_lunge.png", "weapon": "res://art/combat/pixel/sword.png",
+		# The sword's grip in her fists, and its lean.
+		"grip": Vector2(122, 88), "lean": 0.2,
+		"lines": ["A sword that swings by itself", "Charge: a push back", "Stomp", "Sweep"],
+	},
 ]
 
 var showing: bool = false
-## The two tiles, Hunter's then Mage's.
+## The three tiles: the Hunter's, the Mage's, the Warrior's.
 var tiles: Array[BaseButton] = []
 
 ## 'Train again': shown once the training is done.
@@ -193,7 +199,12 @@ func _draw_tile(tile: BaseButton, i: int) -> void:
 	tile.draw_texture_rect(picture, Rect2(Vector2(24, 150.0 - extent.y).round(), extent), false)
 	# Her weapon, in her leading hand.
 	var held: Vector2 = _weapons[i].get_size() * 2.0
-	tile.draw_texture_rect(_weapons[i], Rect2(Vector2(128.0 - held.x, 150.0 - held.y).round(), held), false)
+	if what.has("grip"):
+		tile.draw_set_transform(what["grip"], what["lean"], Vector2(2.0, 2.0))
+		tile.draw_texture(_weapons[i], -PlayerVisual.SWORD_GRIP)
+		tile.draw_set_transform(Vector2.ZERO)
+	else:
+		tile.draw_texture_rect(_weapons[i], Rect2(Vector2(128.0 - held.x, 150.0 - held.y).round(), held), false)
 	tile.draw_string(font, Vector2(150, 56), what["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("5a4a42"))
 	var lines: Array = what["lines"]
 	for n: int in lines.size():

@@ -36,9 +36,45 @@ const POWER_WORDS: Dictionary[StringName, String] = {
 	&"trap": "Throw your Shock trap where a big animal will walk. It holds it still for a moment and gives it a start. It is never hurt.",
 	&"wind": "Wind blows a big animal back the way it came. It lands on its feet.",
 	&"blink": "Blink takes you a few steps away in a wink. Use it when something is too close.",
+	&"stomp": "Stomp shakes the ground around you. A big animal close by stops still for a moment. It is never hurt.",
+	&"sweep": "Sweep spins your sword all the way round. The rush of air startles a big animal close by, and it hops back.",
 }
 const POWER_PROMPTS: Dictionary[StringName, String] = {
 	&"trap": "Tap the Shock trap", &"wind": "Tap Wind", &"blink": "Tap Blink",
+	&"stomp": "Tap Stomp", &"sweep": "Tap Sweep",
+}
+## The powers that are round her, with nothing to aim: held, the button
+## shows how far one reaches.
+const ROUND_POWERS: Array[StringName] = [&"stomp", &"sweep"]
+## Her words for each class's weapon and first power (Design Bible: 'The
+## training and her words (step B)', 'The Warrior on the test ground'):
+## the weapon, where to stand, its prompt, what it is for, the first power,
+## its prompt, and what that power does to a big animal.
+const CLASS_WORDS: Dictionary[StringName, Array] = {
+	&"hunter": [
+		"Now your bow. It looses by itself when a straw dummy is near. Go and stand by one.",
+		"Stand near a straw dummy",
+		"Good. Your bow is for straw, and for evil things. Never for an animal.",
+		"Last, your Whistling arrow. Tap its button and it flies to what is nearest.",
+		"Tap the Whistling arrow",
+		"A whistle like that startles a big animal and it backs away. It lands beside it, never on it.",
+	],
+	&"mage": [
+		"Now your staff. It casts by itself when a straw dummy is near. Go and stand by one.",
+		"Stand near a straw dummy",
+		"Good. Your staff is for straw, and for evil things. Never for an animal.",
+		"Last, Ice. Tap its button and it flies to what is nearest.",
+		"Tap Ice",
+		"Ice holds a big animal still for a moment. Then it melts, and the animal is fine.",
+	],
+	&"warrior": [
+		"Now your sword. It swings by itself when a straw dummy is close. Go and stand right by one.",
+		"Stand right next to a straw dummy",
+		"Good. Your sword is for straw, and for evil things. Never for an animal.",
+		"Last, Charge. Tap its button and you rush at what is nearest.",
+		"Tap Charge",
+		"A rush like that makes a big animal back away. You stop short of it, always.",
+	],
 }
 const GO_IN: String = "Go into the training ground"
 
@@ -148,40 +184,43 @@ static func power_steps(power: StringName, practice: bool, grown: bool) -> Array
 	made.append([Kind.SAY, ("You have grown. " if grown else "") + String(POWER_WORDS[power]), grown])
 	if practice:
 		made.append([Kind.TAP, POWER_PROMPTS[power], false, power])
-		made.append([Kind.SAY, "Now hold the button, drag to aim, and let go.", false])
-		made.append([Kind.AIM, "Hold, aim, let go", false, power])
+		if ROUND_POWERS.has(power):
+			made.append([Kind.SAY, "Now hold the button to see how far it reaches. Slide off it and let go.", false])
+			made.append([Kind.AIM, "Hold, slide off, let go", false, power])
+		else:
+			made.append([Kind.SAY, "Now hold the button, drag to aim, and let go.", false])
+			made.append([Kind.AIM, "Hold, aim, let go", false, power])
 	return made
 
 
 ## The first power of the class learned.
 static func first_power() -> StringName:
-	return PlayerAttack.ICE if GameState.learned_class == PlayerAttack.MAGE else PlayerAttack.ARROW
+	if GameState.CLASS_POWERS.has(GameState.learned_class):
+		return (GameState.CLASS_POWERS[GameState.learned_class] as Array)[0]
+	return PlayerAttack.ARROW
 
 
 ## The steps of a session. `practice`: the parts to try. `call`: Call among
 ## them (with pals). `story`: what she has to tell, and the dens' mark.
 static func session(practice: bool, call: bool, story: bool, opening: bool) -> Array[Array]:
-	var mage: bool = GameState.learned_class == PlayerAttack.MAGE
+	var words: Array = CLASS_WORDS.get(GameState.learned_class, CLASS_WORDS[PlayerAttack.HUNTER])
 	var pals: bool = not GameState.pals().is_empty()
 	var made: Array[Array] = []
 	if practice:
 		if opening:
-			made.append([Kind.SAY, "A %s! Good. Come into my training ground and I will show you how it is done." % ("Mage" if mage else "Hunter"), true])
+			made.append([Kind.SAY, "A %s! Good. Come into my training ground and I will show you how it is done." % (GameState.class_title() if GameState.learned_class != &"" else "Hunter"), true])
 		if call and pals:
 			made.append([Kind.SAY, "First, your pals. See the animal at the far end? It is only pretend. Walk up to it and press Call.", true])
 			made.append([Kind.CALL, "Walk up to the pretend animal and press Call", false])
 			made.append([Kind.SAY, "See them run in and make a racket? A noise like that sends a bear or a wolf home. Nobody is hurt.", false])
-		made.append([Kind.SAY, "Now your %s when a straw dummy is near. Go and stand by one." % ("staff. It casts by itself" if mage else "bow. It looses by itself"), true])
-		made.append([Kind.AUTO, "Stand near a straw dummy", false])
-		made.append([Kind.SAY, "Good. Your %s is for straw, and for evil things. Never for an animal." % ("staff" if mage else "bow"), false])
-		made.append([Kind.SAY, "Last, %s. Tap its button and it flies to what is nearest." % ("Ice" if mage else "your Whistling arrow"), false])
-		made.append([Kind.TAP, "Tap Ice" if mage else "Tap the Whistling arrow", false])
+		made.append([Kind.SAY, words[0], true])
+		made.append([Kind.AUTO, words[1], false])
+		made.append([Kind.SAY, words[2], false])
+		made.append([Kind.SAY, words[3], false])
+		made.append([Kind.TAP, words[4], false])
 		made.append([Kind.SAY, "Now hold the button, drag to aim, and let go.", false])
 		made.append([Kind.AIM, "Hold, aim, let go", false])
-		if mage:
-			made.append([Kind.SAY, "Ice holds a big animal still for a moment. Then it melts, and the animal is fine.", false])
-		else:
-			made.append([Kind.SAY, "A whistle like that startles a big animal and it backs away. It lands beside it, never on it.", false])
+		made.append([Kind.SAY, words[5], false])
 		# The powers her level has brought, each tried the same way.
 		for power: StringName in GameState.level_powers():
 			made.append_array(power_steps(power, true, false))

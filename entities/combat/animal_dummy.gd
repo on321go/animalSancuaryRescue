@@ -12,7 +12,9 @@ extends Node2D
 ## in the group "animal_dummy", and only to startle it; a shock trap also
 ## holds it still for a moment, which takes nothing more. The Mage's Ice
 ## freezes it where it stands and takes nothing at all (freeze); her Wind
-## blows it back and startles it (blow). The pals can be
+## blows it back and startles it (blow). The Warrior's Charge blows it back
+## the same way, her Stomp holds it still in the dust (hold_still) and her
+## Sweep startles it. The pals can be
 ## called at it (the group "call_target"): a pal's noise startles it too.
 ## The picture is the wolf's, at the wolf's height.
 
@@ -49,6 +51,8 @@ var stuns: int = 0
 ## Times Ice has frozen it, and times Wind has blown it back.
 var freezes: int = 0
 var blows: int = 0
+## Times the Warrior's Stomp has held it still.
+var holds: int = 0
 
 var _biome: Biome
 var _home: Vector2
@@ -114,6 +118,21 @@ func shock(from: Vector2, parts: float, hold: float) -> bool:
 	crackle.kind = OnceFx.Kind.ELECTRIFIED
 	crackle.lasts = hold
 	add_child(crackle)
+	return startle(from, parts)
+
+
+## The Warrior's Stomp shakes the ground at `from`, near it. It is not hurt:
+## it stands still for `hold` seconds, in the dust, `parts` of its ring go,
+## and then it hops away as from any startle. False if it has already
+## turned to go.
+func hold_still(from: Vector2, parts: float, hold: float) -> bool:
+	if not is_about():
+		return false
+	holds += 1
+	_hold = maxf(_hold, hold)
+	var dust: OnceFx = OnceFx.new()
+	dust.kind = OnceFx.Kind.DUST
+	add_child(dust)
 	return startle(from, parts)
 
 

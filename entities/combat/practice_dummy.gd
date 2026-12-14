@@ -35,6 +35,8 @@ var stuns: int = 0
 ## Seconds it is still frozen for (the Mage's Ice), and the times it has been.
 var frozen: float = 0.0
 var freezes: int = 0
+## Times a Stomp has held it.
+var holds: int = 0
 
 var _biome: Biome
 var _home: Vector2
@@ -103,6 +105,21 @@ func shock(seconds: float, amount: int) -> void:
 	crackle.kind = OnceFx.Kind.ELECTRIFIED
 	crackle.lasts = seconds
 	add_child(crackle)
+
+
+## The Warrior's Stomp shakes the ground under it: `amount` is taken, and if
+## it still stands it is held where it is for `seconds`, in the dust.
+func hold(seconds: float, amount: int) -> void:
+	if not is_up():
+		return
+	holds += 1
+	hit(amount, Vector2.ZERO)
+	if not is_up():
+		return
+	stunned = seconds
+	var dust: OnceFx = OnceFx.new()
+	dust.kind = OnceFx.Kind.DUST
+	add_child(dust)
 
 
 ## Ice closes over it: `amount` is taken, and if it still stands it is held

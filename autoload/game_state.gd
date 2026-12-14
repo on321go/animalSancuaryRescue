@@ -31,9 +31,11 @@ const POWER_LEVELS: Array[int] = [5, 7]
 const CLASS_POWERS: Dictionary[StringName, Array] = {
 	&"hunter": [&"arrow", &"trap"],
 	&"mage": [&"ice", &"wind", &"blink"],
+	&"warrior": [&"charge", &"stomp", &"sweep"],
 }
 const POWER_NAMES: Dictionary[StringName, String] = {
 	&"arrow": "Whistling arrow", &"trap": "Shock trap", &"ice": "Ice", &"wind": "Wind", &"blink": "Blink",
+	&"charge": "Charge", &"stomp": "Stomp", &"sweep": "Sweep",
 }
 ## Homes to find by the end of each phase (phase 1 first).
 ## A new game is level 1; the farm opens at level 2, with the tenth home.
@@ -201,7 +203,7 @@ var bear_warned: bool = false
 var bear_about: bool = false
 var bear_out: bool = false
 var wolf_about: bool = false
-## The class the player has learned: &"" for none, &"hunter" or &"mage".
+## The class the player has learned: &"" for none, &"hunter", &"mage" or &"warrior".
 ## The elder teaches it (learn_class) and it is saved; a debug build's
 ## settings can set it too ('Class'). With a class learned its powers join
 ## the shovel in a bear's or a wolf's visit, in their harmless forms (Design
@@ -1458,7 +1460,8 @@ func bear_left(scared: bool) -> void:
 	Events.bear_gone.emit(scared)
 
 
-## The elder teaches a class, or changes it: &"hunter" or &"mage". The first
+## The elder teaches a class, or changes it: &"hunter", &"mage" or
+## &"warrior". The first
 ## one learned ticks the Journey page's row, with a note; a change says so.
 func learn_class(which: StringName) -> void:
 	if which == learned_class or which == &"":

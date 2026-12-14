@@ -16,10 +16,18 @@ Reads from art_assets (on Joey's Mac, not in git) and writes:
                                     Joey's action pose (07_54_06 PM-3), made the same way
   art/combat/pixel/staff.png        the staff with the blue crystal, the third of the weapon
                                     trio, upright, two source pixels to one
+  art/player/pixel/girl_lunge.png   the girl lunging, both hands thrust out, facing right: Joey's
+                                    action pose (07_54_19 PM-1), made the same way and kept
+                                    at the bow-arm picture's scale (the Warrior's Charge)
+  art/player/pixel/girl_raise.png   the girl with both fists over her head (07_54_04 PM-1),
+                                    the same way (the Warrior's Stomp)
+  art/combat/pixel/sword.png        the sword, the first of the weapon trio, point up, two
+                                    source pixels to one
   art/effects/pixel/arrow_flight.png, arrow_hit.png, hit_spark.png, wood_splinter.png,
   static_burst.png, electrified.png, and the Mage's: fireball.png, fireball_hit.png,
   ice_shard.png, freeze_encase.png, ice_shatter.png, frost_nova.png, tornado.png,
-  blink_out.png, teleport_in.png
+  blink_out.png, teleport_in.png, and the Warrior's: sword_slash.png, spin_slash.png,
+  ground_slam.png, speed_lines.png
                                     the PVFX Foundry pack's hard-edged sheets, as they are
 
 Run Godot with --import afterwards.
@@ -40,6 +48,10 @@ CAST = "actio-avatars/ChatGPT Image Dec 11, 2026 at 07_54_06 PM-3.png"
 # The staff is the right-hand third of the trio's picture.
 TRIO = "actio-avatars/Fantasy JRPG Weapon Trio.png"
 STAFF_BOX = (990, 90, 1330, 960)
+# The Warrior: two more of Joey's poses, and the sword, the left-hand third of the trio.
+LUNGE = "actio-avatars/ChatGPT Image Dec 11, 2026 at 07_54_19 PM-1.png"
+RAISE = "actio-avatars/ChatGPT Image Dec 11, 2026 at 07_54_04 PM-1.png"
+SWORD_BOX = (150, 150, 470, 900)
 DUMMY = "new-assets/Epic RPG World - The Village V2.2/NPCs/blacksmith/trainning dummy-hit1-noflash.png"
 DUMMY_FRAME = 128
 FX = "pvfx-foundry-thirteen-spritesheets/effects/%s/strict/grid/sprite-sheet.png"
@@ -61,6 +73,11 @@ EFFECTS = {
     "tornado": "wind/tornado",
     "blink_out": "arcane/blink-out",
     "teleport_in": "arcane/teleport-in",
+    # The Warrior: the slash, Sweep, Stomp and Charge.
+    "sword_slash": "melee/sword-combo",
+    "spin_slash": "melee/spin-slash",
+    "ground_slam": "impacts/ground-slam",
+    "speed_lines": "movement/speed-lines",
 }
 
 
@@ -70,7 +87,9 @@ def keep(im, path):
     print(path, im.size)
 
 
-def girl(root, pose=POSE, out="art/player/pixel/girl_shoot.png"):
+def girl(root, pose=POSE, out="art/player/pixel/girl_shoot.png", like=0):
+    """`like`: the bow-arm picture's height before it was sized (what this returns):
+    the picture is then kept at that one's scale, not brought to its height."""
     cleaner.OUTLINE = 0.30
     rgb, al = cleaner.clean(os.path.join(root, pose), GIRL_SIZE)[:2]
     rgb = rgb.astype(int)
@@ -89,8 +108,11 @@ def girl(root, pose=POSE, out="art/player/pixel/girl_shoot.png"):
     al[lab != 1 + int(np.argmax(ndimage.sum(al > 0, lab, range(1, count + 1))))] = 0
     im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
     im = im.crop(im.getbbox())
-    im = im.resize((round(im.width * SHOOT_HEIGHT / im.height), SHOOT_HEIGHT), Image.NEAREST)
+    native = im.height
+    tall = round(native * SHOOT_HEIGHT / like) if like else SHOOT_HEIGHT
+    im = im.resize((round(im.width * tall / im.height), tall), Image.NEAREST)
     keep(im, out)
+    return native
 
 
 def bow(root):
@@ -110,6 +132,16 @@ def staff(root):
     rgb, al = cleaner.halve(rgb, al, (0, 0))
     im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
     keep(im.crop(im.getbbox()), "art/combat/pixel/staff.png")
+
+
+def sword(root):
+    cleaner.OUTLINE = 0.30
+    cut = "/tmp/sword_cut.png"
+    Image.open(os.path.join(root, TRIO)).convert("RGB").crop(SWORD_BOX).save(cut)
+    rgb, al = cleaner.clean(cut, 8.0, holes=400)[:2]
+    rgb, al = cleaner.halve(rgb, al, (0, 0))
+    im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
+    keep(im.crop(im.getbbox()), "art/combat/pixel/sword.png")
 
 
 def dummy(root):
@@ -135,9 +167,12 @@ def effects(root):
 
 if __name__ == "__main__":
     root = sys.argv[1] if len(sys.argv) > 1 else "art_assets"
-    girl(root)
+    shoot = girl(root)
     girl(root, CAST, "art/player/pixel/girl_cast.png")
+    girl(root, LUNGE, "art/player/pixel/girl_lunge.png", shoot)
+    girl(root, RAISE, "art/player/pixel/girl_raise.png", shoot)
     bow(root)
     staff(root)
+    sword(root)
     dummy(root)
     effects(root)

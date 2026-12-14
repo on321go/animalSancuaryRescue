@@ -2,8 +2,8 @@ class_name PowerButton
 extends Control
 ## A power's button at the right thumb (Design Bible: 'The attack test on the
 ## girl'): the Whistling arrow's, or with `power` set the shock trap's, or
-## one of the Mage's (Ice, Wind, Blink), each
-## with its own wait. A tap fires the power at once, at the nearest target. Held for a
+## one of the Mage's (Ice, Wind, Blink) or the Warrior's (Charge, Stomp,
+## Sweep), each with its own wait. A tap fires the power at once, at the nearest target. Held for a
 ## moment, the world slows to a tenth and the drag from the button's middle
 ## aims: letting go outside the button fires that way, letting go on it
 ## cancels, and after three seconds the aim ends with nothing spent.
@@ -250,6 +250,46 @@ static func draw_icon(on: CanvasItem, c: Vector2, power: StringName, fade: float
 		on.draw_colored_polygon(PackedVector2Array([Vector2(8, -34), Vector2(16, -8), Vector2(42, 0), Vector2(16, 8), Vector2(8, 34), Vector2(0, 8), Vector2(-26, 0), Vector2(0, -8)]), spark)
 		for i: int in 3:
 			on.draw_circle(Vector2(-40.0 + i * 3.0, 22.0 - i * 9.0), 4.0 - i, Color(Color("c9a8ff"), fade))
+		on.draw_set_transform(Vector2.ZERO)
+	elif power == PlayerAttack.CHARGE:
+		# Charge: a sword pointing right, and the lines of her rush behind it.
+		var steel: Color = Color(Color("8f9aa6"), fade)
+		var rush: Color = Color(Color("e0902a"), fade)
+		on.draw_set_transform(c)
+		on.draw_colored_polygon(PackedVector2Array([Vector2(-8, -7), Vector2(28, -7), Vector2(42, 0), Vector2(28, 7), Vector2(-8, 7)]), steel)
+		on.draw_line(Vector2(-8, 0), Vector2(30, 0), Color(Color("d8e2ea"), fade), 3.0, true)
+		on.draw_rect(Rect2(-14, -16, 7, 32), Color(Color("c9962e"), fade))
+		on.draw_rect(Rect2(-28, -5, 14, 10), Color(Color("8a5a34"), fade))
+		for i: int in 3:
+			var y: float = -22.0 + i * 22.0
+			on.draw_line(Vector2(-44.0 + absf(i - 1) * 8.0, y), Vector2(-22.0 + absf(i - 1) * 16.0, y), rush, 5.0, true)
+		on.draw_set_transform(Vector2.ZERO)
+	elif power == PlayerAttack.STOMP:
+		# Stomp: a boot coming down, and the ground cracking round it.
+		var leather: Color = Color(Color("8a5a34"), fade)
+		var ground: Color = Color(Color("b08a5a"), fade)
+		on.draw_set_transform(c)
+		on.draw_arc(Vector2(0, 26), 38.0, PI * 1.08, PI * 1.92, 14, ground, 5.0, true)
+		on.draw_arc(Vector2(0, 30), 24.0, PI * 1.12, PI * 1.88, 10, ground, 4.5, true)
+		on.draw_rect(Rect2(-12, -36, 20, 38), leather)
+		on.draw_colored_polygon(PackedVector2Array([Vector2(-12, 0), Vector2(22, 0), Vector2(30, 8), Vector2(30, 16), Vector2(-12, 16)]), leather)
+		on.draw_rect(Rect2(-14, -38, 24, 8), Color(Color("f4e3c8"), fade))
+		on.draw_rect(Rect2(-12, 16, 42, 5), Color(Color("5a4a42"), fade))
+		for i: int in 3:
+			var out: Vector2 = Vector2.UP.rotated((i - 1) * 0.9) * 1.0
+			on.draw_line(Vector2(8, 24) + Vector2(out.x * 34.0, 6.0 + absf(i - 1) * 2.0), Vector2(8, 24) + Vector2(out.x * 46.0, 14.0), ground, 4.0, true)
+		on.draw_set_transform(Vector2.ZERO)
+	elif power == PlayerAttack.SWEEP:
+		# Sweep: a small sword, and the sweep of it going right round.
+		var blade: Color = Color(Color("8f9aa6"), fade)
+		var sweep: Color = Color(Color("5f9fd0"), fade)
+		on.draw_arc(c, 36.0, -PI * 0.42, PI * 1.25, 28, sweep, 7.0, true)
+		var tip: Vector2 = c + Vector2.RIGHT.rotated(-PI * 0.42) * 36.0
+		on.draw_colored_polygon(PackedVector2Array([tip + Vector2(-13, -11), tip + Vector2(11, -3), tip + Vector2(-7, 13)]), sweep)
+		on.draw_set_transform(c, -PI / 4.0)
+		on.draw_colored_polygon(PackedVector2Array([Vector2(-5, 6), Vector2(-5, -18), Vector2(0, -26), Vector2(5, -18), Vector2(5, 6)]), blade)
+		on.draw_rect(Rect2(-11, 6, 22, 5), Color(Color("c9962e"), fade))
+		on.draw_rect(Rect2(-3, 11, 6, 11), Color(Color("8a5a34"), fade))
 		on.draw_set_transform(Vector2.ZERO)
 	else:
 		# The Whistling arrow: an arrow going up and to the right, and its sound.

@@ -21,6 +21,6 @@ shop, the home's rooms, arranging furniture, the drawer, the townsfolk) and take
 
 The picture sheet is rebuilt with `python3 tools/make_pixel_world.py <art_assets dir>` and the
 townsfolk with `python3 tools/make_pixel_people.py <art_assets dir>`, and the attack test's pictures
-(the girl's bow-arm stance, the bow, the dummy, four effects) with
+(the girl's bow-arm, casting, lunge and raised-fists stances, the bow, the staff, the sword, the dummy, the effects) with
 `python3 tools/make_pixel_attack.py <art_assets dir>`; all need the packs, which
 are on Joey's Mac in `art_assets` and not in git. Run the import line above afterwards.
