@@ -250,6 +250,9 @@ func _run() -> void:
 	clock = root.get_node("DayClock")
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	# Every power has its button here, as before the first-power rule (the
+	# settings' Powers: all): drive_training covers a class's first power only.
+	(load("res://ui/hud/attack_test.gd") as Script).set(&"all_powers", true)
 	await wait(1.0)
 	island = main.get_tree().get_first_node_in_group(&"island")
 	sanc = main.get_tree().get_first_node_in_group(&"sanctuary")

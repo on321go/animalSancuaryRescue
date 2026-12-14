@@ -11,6 +11,8 @@ extends Control
 const WIDTH: float = 244.0
 const TOP: float = 120.0
 const MARGIN: float = 16.0
+## How many dashes a den's ring is drawn in.
+const DEN_DASHES: int = 10
 
 var _island: Island
 var _picture: ImageTexture
@@ -85,12 +87,73 @@ func bell_world() -> Vector2:
 	return _island.sanctuary.bell.position
 
 
-## Where the elder stands while there is a class to learn from her, else
-## Vector2.INF: her farm is a walk from the sanctuary.
+## Where the elder stands while there is a class to learn from her, or her
+## training to take, else Vector2.INF: her farm is a walk from the sanctuary.
 func elder_world() -> Vector2:
-	if GameState.phase < 2 or GameState.learned_class != &"" or not is_instance_valid(_island):
+	if GameState.phase < 2 or (GameState.learned_class != &"" and GameState.trained) or not is_instance_valid(_island):
 		return Vector2.INF
 	return _island.cell_to_world(Island.ELDER_CELL)
+
+
+## A wolf's head at `head`: grey, with pointed ears and a pale muzzle. `s`
+## is its size, 1 for the one that marks a wolf about.
+func _wolf_head(head: Vector2, out: float, s: float = 1.0) -> void:
+	for layer: Array in [[1.0, Color("23232e", out)], [0.66, Color("8c8fa3", out)]]:
+		var by: float = layer[0]
+		for ear: float in [-1.0, 1.0]:
+			draw_primitive(PackedVector2Array([
+				head + Vector2(ear * 7.5 * by, -2.0) * s,
+				head + Vector2(ear * 6.5 * by, -3.0 - 9.0 * by) * s,
+				head + Vector2(ear * 0.5, -5.0 * by - 1.0) * s,
+			]), PackedColorArray([layer[1], layer[1], layer[1]]), PackedVector2Array())
+		draw_circle(head, (7.5 * by + (0.5 if by < 1.0 else 0.0)) * s, layer[1])
+	draw_circle(head + Vector2(0, 2.5) * s, 2.6 * s, Color("eeeaf2", out))
+
+
+## A brown bear's head at `head`.
+func _bear_head(head: Vector2, out: float, s: float = 1.0) -> void:
+	for ear: float in [-5.0, 5.0]:
+		draw_circle(head + Vector2(ear, -5.0) * s, 4.0 * s, Color("3a1f1a", out))
+	draw_circle(head, 7.5 * s, Color("3a1f1a", out))
+	for ear: float in [-5.0, 5.0]:
+		draw_circle(head + Vector2(ear, -5.0) * s, 2.2 * s, Color("8a4630", out))
+	draw_circle(head, 5.5 * s, Color("8a4630", out))
+	draw_circle(head + Vector2(0, 2.0) * s, 2.4 * s, Color("e0b089", out))
+
+
+## Where a den's ring sits on the map and how wide it is there: its middle
+## (x, y) and its radius (z), in screen pixels. Nothing (Vector3.INF) until
+## the elder has marked the dens.
+func den_ring(which: StringName) -> Vector3:
+	if not GameState.dens_marked or not is_instance_valid(_island) or not Island.DEN_RINGS.has(which):
+		return Vector3.INF
+	var ring: Vector3 = Island.DEN_RINGS[which]
+	var middle: Vector2 = marker_at(_island.cell_to_world(Vector2i(int(ring.x), int(ring.y))))
+	return Vector3(middle.x, middle.y, ring.z * map_rect().size.x / _island.size_cells.x)
+
+
+## The elder's mark for the dens (Design Bible: 'The training and her words
+## (step B)'): a wide dashed ring for each, somewhere in which it is to be
+## found, with a wolf's or a bear's head and a question mark.
+func _draw_den_rings() -> void:
+	for which: StringName in Island.DEN_RINGS:
+		var ring: Vector3 = den_ring(which)
+		if ring == Vector3.INF:
+			continue
+		var middle: Vector2 = Vector2(ring.x, ring.y)
+		for dash: int in DEN_DASHES:
+			var from: float = TAU * dash / DEN_DASHES + _time * 0.15
+			draw_arc(middle, ring.z, from, from + TAU / DEN_DASHES * 0.55, 6, Color("3a2a22", 0.9), 3.5, true)
+			draw_arc(middle, ring.z, from, from + TAU / DEN_DASHES * 0.55, 6, Color("fff3c4"), 2.0, true)
+		if which == &"wolf":
+			_wolf_head(middle + Vector2(-1, 2), 1.0, 0.62)
+		else:
+			_bear_head(middle + Vector2(-1, 2), 1.0, 0.62)
+		var font: Font = get_theme_default_font()
+		var mark: Vector2 = middle + Vector2(3.0, -1.0)
+		for off: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			draw_string(font, mark + off, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("3a2a22"))
+		draw_string(font, mark, "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff3c4"))
 
 
 func _draw_bear_and_shovel() -> void:
@@ -110,24 +173,9 @@ func _draw_bear_and_shovel() -> void:
 		draw_arc(head, 8.0 + beat * 10.0, 0.0, TAU, 24, Color(0.9, 0.3, 0.2, 0.9 * (1.0 - beat)), 2.0, true)
 		if GameState.wolf_about:
 			# A wolf: a grey head with pointed ears and a pale muzzle.
-			for layer: Array in [[1.0, Color("23232e", out)], [0.66, Color("8c8fa3", out)]]:
-				var by: float = layer[0]
-				for ear: float in [-1.0, 1.0]:
-					draw_primitive(PackedVector2Array([
-						head + Vector2(ear * 7.5 * by, -2.0),
-						head + Vector2(ear * 6.5 * by, -3.0 - 9.0 * by),
-						head + Vector2(ear * 0.5, -5.0 * by - 1.0),
-					]), PackedColorArray([layer[1], layer[1], layer[1]]), PackedVector2Array())
-				draw_circle(head, 7.5 * by + (0.5 if by < 1.0 else 0.0), layer[1])
-			draw_circle(head + Vector2(0, 2.5), 2.6, Color("eeeaf2", out))
+			_wolf_head(head, out)
 		else:
-			for ear: float in [-5.0, 5.0]:
-				draw_circle(head + Vector2(ear, -5.0), 4.0, Color("3a1f1a", out))
-			draw_circle(head, 7.5, Color("3a1f1a", out))
-			for ear: float in [-5.0, 5.0]:
-				draw_circle(head + Vector2(ear, -5.0), 2.2, Color("8a4630", out))
-			draw_circle(head, 5.5, Color("8a4630", out))
-			draw_circle(head + Vector2(0, 2.0), 2.4, Color("e0b089", out))
+			_bear_head(head, out)
 	var bell: Vector2 = bell_world()
 	if bell != Vector2.INF:
 		# The bell to ring before the storm breaks: the shovel's gold dot.
@@ -160,6 +208,7 @@ func _draw() -> void:
 		var parked: Vector2 = marker_at(_island.wagon.position)
 		draw_rect(Rect2(parked - Vector2(7, 5), Vector2(14, 10)), Color("243b6b"))
 		draw_rect(Rect2(parked - Vector2(5, 3), Vector2(10, 6)), Color("5fd0e6"))
+	_draw_den_rings()
 	_draw_bear_and_shovel()
 	# The player: a red dot with a white edge and a slow ring, on top.
 	# Indoors, the dot stays at the home's front door.

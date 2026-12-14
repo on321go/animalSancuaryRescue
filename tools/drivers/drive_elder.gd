@@ -253,12 +253,24 @@ func tap_elder(card: Control) -> float:
 	await click(on_screen(e.position + Vector2(0, -50)))
 	return await until(func() -> bool: return card.get(&"showing"), 6.0)
 
+## Her training is passed over (drive_training covers it): any card of hers
+## put away, the session ended and the save marked trained.
+func pass_training() -> void:
+	var training: Control = hud_card("ElderTraining")
+	training.call(&"_put_away")
+	training.call(&"_finish")
+	state.set(&"trained", true)
+	await wait(0.2)
+
 func _run() -> void:
 	await process_frame
 	state = root.get_node("GameState")
 	clock = root.get_node("DayClock")
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	# Every power has its button here, as before the first-power rule (the
+	# settings' Powers: all): drive_training covers a class's first power only.
+	(load("res://ui/hud/attack_test.gd") as Script).set(&"all_powers", true)
 	await wait(1.0)
 	if phase_run == "2":
 		check(state.get(&"learned_class") == &"mage" and (rows()[2] as Array) == [true, "Learn a class", "Mage"], "after a relaunch the class is still the Mage's and its row is ticked")
@@ -351,6 +363,8 @@ func _run() -> void:
 	await shot("e1_card")
 	await click(center(tiles[1] as Control))
 	await wait(0.5)
+	check(hud_card("ElderTraining").get(&"showing") and not card.get(&"showing"), "the Mage's tile: her training's first card is up")
+	await pass_training()
 	var a: Node = attack()
 	check(state.get(&"learned_class") == &"mage" and not card.get(&"showing") and player.get(&"input_enabled"), "the Mage's tile: the class learned, the card away, the player free")
 	check(a != null and a.get(&"mage") and visual.get(&"staff"), "she carries her attack and her staff")
@@ -387,6 +401,11 @@ func _run() -> void:
 	await wait(0.4)
 	var ring: float = float(b.get(&"ring"))
 	check(button.is_visible_in_tree() and wind_button.is_visible_in_tree() and blink_button.is_visible_in_tree() and button.get(&"power") == &"ice" and wind_button.get(&"power") == &"wind" and blink_button.get(&"power") == &"blink", "with a bear out: Ice, Wind and Blink at the right thumb")
+	(load("res://ui/hud/attack_test.gd") as Script).set(&"all_powers", false)
+	await wait(0.2)
+	check(button.is_visible_in_tree() and not wind_button.is_visible_in_tree() and not blink_button.is_visible_in_tree(), "with Powers: mine, only Ice is there in a visit")
+	(load("res://ui/hud/attack_test.gd") as Script).set(&"all_powers", true)
+	await wait(0.2)
 	await wait(1.6)
 	check(int(a.get(&"bolt_shots")) == bolts_before and int(a.get(&"auto_shots")) == autos_before, "the staff's bolt is put away: nothing fired in two seconds four cells from the bear")
 	var was: Vector2 = b.position
@@ -442,6 +461,7 @@ func _run() -> void:
 	await shot("e5_change")
 	await click(center(tiles[0] as Control))
 	await wait(0.5)
+	await pass_training()
 	check(state.get(&"learned_class") == &"hunter" and not card.get(&"showing") and not visual.get(&"staff") and not a.get(&"mage") and notes.has("Learn a class · now a Hunter") and (rows()[2] as Array) == [true, "Learn a class", "Hunter"], "the Hunter's tile changes the class for nothing: no staff, a note, the row still ticked")
 	t = await tap_elder(card)
 	await click(center(tiles[0] as Control))

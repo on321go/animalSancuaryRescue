@@ -214,6 +214,10 @@ const TRAINING_GATES: Array[Vector2i] = [Vector2i(210, 83), Vector2i(220, 87)]
 const TRAINING_BASE: Vector2i = Vector2i(212, 83)
 ## The elder's cell: outside the west gate, a little to one side of it.
 const ELDER_CELL: Vector2i = Vector2i(208, 82)
+## Where the elder says to look for the Wolf Den and the Bear Cave, both in
+## Kind Woods: the middle of each ring on the mini-map (x, y) and how wide
+## it is, in cells. The dens themselves are not built yet.
+const DEN_RINGS: Dictionary[StringName, Vector3] = {&"wolf": Vector3(44, 36, 14), &"bear": Vector3(106, 36, 14)}
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
 	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 81),

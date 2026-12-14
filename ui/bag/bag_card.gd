@@ -272,7 +272,7 @@ func journey_rows() -> Array[Array]:
 		var learned: bool = GameState.learned_class != &""
 		rows.append([learned, GameState.PHASE_2_LABELS[1], GameState.class_title() if learned else "At the elder's farm"])
 		for i: int in range(2, GameState.PHASE_2_LABELS.size()):
-			rows.append([false, GameState.PHASE_2_LABELS[i], "Soon"])
+			rows.append([false, GameState.PHASE_2_LABELS[i], "Marked on your map" if i == 2 and GameState.dens_marked else "Soon"])
 		return rows
 	for item: StringName in GameState.CHECKLIST:
 		rows.append([GameState.is_ticked(item), GameState.CHECKLIST_LABELS[item], GameState.list_count(item)])

@@ -1,30 +1,40 @@
 class_name ClassCard
 extends Control
 ## The card the elder opens (Design Bible: 'The elder, who teaches a
-## class'): two tiles, Hunter and Mage, each with its picture, its three
-## powers and a Learn button. A tap on a tile learns that class
+## class'): two tiles, Hunter and Mage, each with its picture, its
+## automatic attack, its first power, the two that come at levels 5 and 7
+## (greyed, with a padlock) and a Learn button. A tap on a tile learns that class
 ## (GameState.learn_class) and puts the card away; the class the player has
 ## is marked, and changing costs nothing. The player stands still while it
-## is up. It also keeps the elder standing at her farm (Island.ELDER_CELL)
+## is up. Once her training is done (ElderTraining) a 'Train again' button
+## stands on it. A player with a class who was never trained gets her offer
+## of the training in its place. It also keeps the elder standing at her farm (Island.ELDER_CELL)
 ## from the moment phase 2 opens (the island is rebuilt each morning).
 
 const PANEL_SIZE: Vector2 = Vector2(780, 500)
 const TILE_SIZE: Vector2 = Vector2(340, 300)
 const TILE_TOP: float = 104.0
+## The lines of a tile from here on are powers still locked, and the level
+## each comes at.
+const LOCKED_FROM: int = 2
+const LOCKED_LEVELS: Array[int] = [5, 7]
 const TILES: Array[Dictionary] = [
 	{
 		"class": &"hunter", "name": "Hunter", "picture": "res://art/player/pixel/girl_shoot.png", "weapon": "res://art/combat/pixel/bow.png",
-		"lines": ["Whistling arrow: a startle", "Shock trap: holds it still", "A bow that fires by itself"],
+		"lines": ["A bow that fires by itself", "Whistling arrow: a startle", "Shock trap", "A dog at your side"],
 	},
 	{
 		"class": &"mage", "name": "Mage", "picture": "res://art/player/pixel/girl_cast.png", "weapon": "res://art/combat/pixel/staff.png",
-		"lines": ["Ice: frozen for a moment", "Wind: blown back", "Blink: a quick jump"],
+		"lines": ["A staff that casts by itself", "Ice: frozen for a moment", "Wind", "Blink"],
 	},
 ]
 
 var showing: bool = false
 ## The two tiles, Hunter's then Mage's.
 var tiles: Array[BaseButton] = []
+
+## 'Train again': shown once the training is done.
+var again: BaseButton
 
 var _done: IconButton
 ## Each tile's picture and its weapon's, loaded before anything is drawn.
@@ -56,13 +66,28 @@ func _ready() -> void:
 	_done.pressed.connect(close)
 	_done.visible = false
 	add_child(_done)
+	again = BaseButton.new()
+	again.name = "TrainAgain"
+	again.focus_mode = Control.FOCUS_NONE
+	again.size = Vector2(190, 54)
+	again.visible = false
+	again.draw.connect(_draw_again)
+	again.pressed.connect(func() -> void:
+		close()
+		Events.training_asked.emit()
+	)
+	add_child(again)
 	Events.elder_visited.connect(open)
 	Events.morning_started.connect(func(_day: int) -> void: close())
 
 
 func open() -> void:
+	# Never trained: her offer of the training comes first (ElderTraining).
+	if ElderTraining.takes_visit():
+		return
 	showing = true
 	_done.visible = true
+	again.visible = GameState.learned_class != &"" and GameState.trained
 	for tile: BaseButton in tiles:
 		tile.visible = true
 		tile.queue_redraw()
@@ -76,6 +101,7 @@ func close() -> void:
 		return
 	showing = false
 	_done.visible = false
+	again.visible = false
 	for tile: BaseButton in tiles:
 		tile.visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,6 +133,7 @@ func _process(_delta: float) -> void:
 	for i: int in tiles.size():
 		tiles[i].position = panel.position + Vector2(gap + (TILE_SIZE.x + gap) * i, TILE_TOP).round()
 	_done.position = panel.position + Vector2(PANEL_SIZE.x / 2.0 - 36.0, PANEL_SIZE.y - 84.0)
+	again.position = panel.position + Vector2(PANEL_SIZE.x - again.size.x - 40.0, PANEL_SIZE.y - 76.0)
 
 
 ## She stands at her farm in phase 2, and not before it.
@@ -168,7 +195,18 @@ func _draw_tile(tile: BaseButton, i: int) -> void:
 	tile.draw_string(font, Vector2(150, 56), what["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("5a4a42"))
 	var lines: Array = what["lines"]
 	for n: int in lines.size():
-		tile.draw_string(font, Vector2(24, 190.0 + 26.0 * n), lines[n], HORIZONTAL_ALIGNMENT_LEFT, TILE_SIZE.x - 40.0, 19, Color("5a4a42"))
+		var at: Vector2 = Vector2(24, 188.0 + 26.0 * n)
+		if n < LOCKED_FROM or AttackTest.all_powers:
+			tile.draw_string(font, at, lines[n], HORIZONTAL_ALIGNMENT_LEFT, TILE_SIZE.x - 40.0, 19, Color("5a4a42"))
+			continue
+		# Locked for now: a padlock, the power greyed, and its level.
+		var grey: Color = Color("a89a8c")
+		tile.draw_arc(at + Vector2(7, -11), 4.5, PI, TAU, 8, grey, 2.0)
+		tile.draw_rect(Rect2(at + Vector2(0, -11), Vector2(14, 11)), grey)
+		tile.draw_string(font, at + Vector2(22, 0), lines[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, grey)
+		var level: String = "Level %d" % LOCKED_LEVELS[n - LOCKED_FROM]
+		var wide: float = font.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		tile.draw_string(font, Vector2(TILE_SIZE.x - 20.0 - wide, at.y), level, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, grey)
 	# Its button: Learn, or the mark that this is hers.
 	var knob: Rect2 = Rect2(150, 78, 166, 50)
 	var face: StyleBoxFlat = StyleBoxFlat.new()
@@ -178,3 +216,16 @@ func _draw_tile(tile: BaseButton, i: int) -> void:
 	var word: String = "Your class" if mine else "Learn"
 	var across: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	tile.draw_string(font, knob.position + Vector2((knob.size.x - across) / 2.0, 33), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fffaf0") if mine else Color("5a4a42"))
+
+
+func _draw_again() -> void:
+	var face: StyleBoxFlat = StyleBoxFlat.new()
+	face.bg_color = Color("e8cfa6") if again.button_pressed else Color("f4e3c8")
+	face.border_color = Color("e2c98f")
+	face.set_border_width_all(3)
+	face.set_corner_radius_all(18)
+	again.draw_style_box(face, Rect2(Vector2.ZERO, again.size))
+	var font: Font = get_theme_default_font()
+	var words: String = "Train again"
+	var across: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	again.draw_string(font, Vector2((again.size.x - across) / 2.0, 35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("5a4a42"))

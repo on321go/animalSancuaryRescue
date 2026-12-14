@@ -95,6 +95,10 @@ var bolt_shots: int = 0
 var ice_casts: int = 0
 var wind_casts: int = 0
 var blinks: int = 0
+## How many times each power has been fired by a tap, and by an aim, since
+## she took this up: for whoever is counting (the elder's training).
+var taps: Dictionary[StringName, int] = {}
+var aims: Dictionary[StringName, int] = {}
 ## Seconds each of the Mage's powers still has to wait.
 var _mage_waits: Dictionary[StringName, float] = {}
 
@@ -331,6 +335,13 @@ func ratio_for(power: StringName) -> float:
 
 
 func tap_for(power: StringName) -> bool:
+	var fired: bool = _tap_for(power)
+	if fired:
+		taps[power] = int(taps.get(power, 0)) + 1
+	return fired
+
+
+func _tap_for(power: StringName) -> bool:
 	match power:
 		ICE:
 			return ice_tap()
@@ -342,6 +353,13 @@ func tap_for(power: StringName) -> bool:
 
 
 func aimed_for(power: StringName, direction: Vector2) -> bool:
+	var fired: bool = _aimed_for(power, direction)
+	if fired:
+		aims[power] = int(aims.get(power, 0)) + 1
+	return fired
+
+
+func _aimed_for(power: StringName, direction: Vector2) -> bool:
 	match power:
 		ICE:
 			return ice_aimed(direction)
@@ -391,7 +409,8 @@ func _process(delta: float) -> void:
 		_early_tap = false
 	elif _early_tap and _cooldown <= 0.0:
 		_early_tap = false
-		fire_tap()
+		if fire_tap():
+			taps[ARROW] = int(taps.get(ARROW, 0)) + 1
 	# While a bear or a wolf is out the bow is put away, straw dummies or not.
 	if _auto_wait > 0.0 or not active() or visit():
 		return

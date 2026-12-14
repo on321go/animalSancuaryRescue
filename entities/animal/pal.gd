@@ -64,6 +64,10 @@ const CHARGE_LONGEST: float = 6.0
 ## run this many cells from what it runs at, on its own side of it.
 const CHARGE_FROM_CELLS: float = 12.0
 
+## Noises made by charging pals since the game was opened: for whoever is
+## counting (the elder's training).
+static var noises: int = 0
+
 @export var follow_speed: float = 300.0
 ## When it has fallen a few cells behind.
 @export var catch_up_speed: float = 400.0
@@ -263,6 +267,7 @@ func _process_charge(delta: float) -> void:
 		Charge.NOISE:
 			if not _noise_made and _charge_time <= NOISE_SECONDS - NOISE_LANDS:
 				_noise_made = true
+				noises += 1
 				if prey_about:
 					_prey.call(&"hear_charge", position)
 			if _charge_time <= 0.0:

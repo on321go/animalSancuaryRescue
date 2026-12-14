@@ -185,6 +185,10 @@ var wolf_about: bool = false
 ## Bible: 'The Hunter's powers in a bear's and a wolf's visit' and 'The
 ## Mage's powers in a bear's and a wolf's visit').
 var learned_class: StringName = &""
+## The elder's training was finished, or turned down (finish_training), and
+## she has marked the dens on the map (mark_dens). Both are saved.
+var trained: bool = false
+var dens_marked: bool = false
 ## The first howl's card has been shown; wolf visits over; the time played
 ## after which the next wolf comes with a dusk (below zero: none is on its
 ## way); when the wolf about now howled. The first three are saved.
@@ -874,6 +878,8 @@ func to_save() -> Dictionary:
 		"has_shovel": has_shovel,
 		"attacks_defended": attacks_defended,
 		"learned_class": String(learned_class),
+		"trained": trained,
+		"dens_marked": dens_marked,
 		"bear_warned": bear_warned,
 		"bear_visits": bear_visits,
 		"bear_due": bear_due,
@@ -1014,6 +1020,8 @@ func load_save(data: Dictionary) -> void:
 	has_shovel = bool(data.get("has_shovel", false))
 	attacks_defended = int(data.get("attacks_defended", 0))
 	learned_class = StringName(String(data.get("learned_class", "")))
+	trained = bool(data.get("trained", false))
+	dens_marked = bool(data.get("dens_marked", false))
 	bear_warned = bool(data.get("bear_warned", false))
 	bear_about = false
 	bear_out = false
@@ -1072,6 +1080,8 @@ func reset() -> void:
 	has_shovel = false
 	attacks_defended = 0
 	learned_class = &""
+	trained = false
+	dens_marked = false
 	bear_warned = false
 	bear_about = false
 	bear_out = false
@@ -1416,6 +1426,24 @@ func learn_class(which: StringName) -> void:
 	learned_class = which
 	Events.journey_noted.emit(("%s · %s" if first else "%s · now a %s") % [PHASE_2_LABELS[1], class_title()])
 	Events.class_learned.emit(which)
+
+
+## The elder's training is over: finished, or turned down.
+func finish_training() -> void:
+	if trained:
+		return
+	trained = true
+	Events.training_finished.emit()
+
+
+## The elder marks where the Wolf Den and the Bear Cave are to be looked for
+## (Island.DEN_RINGS): two rings on the mini-map, and a note.
+func mark_dens() -> void:
+	if dens_marked:
+		return
+	dens_marked = true
+	Events.journey_noted.emit("%s · Marked on your map" % PHASE_2_LABELS[2])
+	Events.dens_marked.emit()
 
 
 ## The learned class as the Journey page names it, or "" with none.

@@ -81,6 +81,10 @@ signal journey_noted(text: String)
 ## The elder was tapped; and a class was learned, or changed, at her card.
 signal elder_visited
 signal class_learned(which: StringName)
+## 'Train again' was pressed on her card; the dens were marked on the map.
+signal training_asked
+signal training_finished
+signal dens_marked
 signal journey_requested
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)

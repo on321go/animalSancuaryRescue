@@ -154,6 +154,19 @@ func _ready() -> void:
 			hunter.queue_redraw()
 		)
 		_panel.add_child(hunter)
+		# And every power of the class, whatever has been learned: the
+		# elder's training and the levels are passed over. Not saved.
+		var powers: BaseButton = BaseButton.new()
+		powers.name = "TestPowers"
+		powers.focus_mode = Control.FOCUS_NONE
+		powers.size = TEST_HALF_SIZE
+		powers.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22 + TEST_HALF_SIZE.y + 4)
+		powers.draw.connect(func() -> void: _draw_test_half(powers, "Powers: " + ("all" if AttackTest.all_powers else "mine"), Color("f6dcd2") if AttackTest.all_powers else Color("f4e3c8")))
+		powers.pressed.connect(func() -> void:
+			AttackTest.all_powers = not AttackTest.all_powers
+			powers.queue_redraw()
+		)
+		_panel.add_child(powers)
 	visible = false
 
 
