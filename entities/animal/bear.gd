@@ -9,7 +9,8 @@ extends Node2D
 ## runs back to the woods. For a player who has learned a class, its powers
 ## join in, in their harmless forms only: a startle that takes part of the
 ## ring (startle), and a shock trap that holds it still for a moment and
-## startles it (shock). Nothing here takes anything but nerve. The parts show again as a row of dots
+## startles it (shock), the Mage's Ice and Wind (freeze, blow) and a
+## Warrior's Stomp (hold_still). Nothing here takes anything but nerve. The parts show again as a row of dots
 ## over its head. Left alone the ring fills back. A thrown
 ## carrot draws it aside to eat, which buys time. Design Bible: 'Phase 2
 ## opens' and what follows it.
@@ -35,6 +36,12 @@ const EAT_SECONDS: float = 4.0
 ## How long a bang stops it for, and how far it steps back.
 const FLINCH_SECONDS: float = 1.0
 const FLINCH_STEP: float = Biome.CELL
+## A Warrior (Design Bible: 'The Warrior in a bear's and a wolf's visit'):
+## how far short of it her Charge stops, feet to feet, and how much of it
+## stands out from its feet, which her Stomp's and Sweep's reach is counted
+## from. In cells.
+const STAND_OFF: float = 1.75
+const EDGE: float = 0.75
 ## How far from the bear a thrown carrot lands, in cells.
 const CARROT_CELLS: int = 3
 const CARROT_FLIGHT: float = 0.5
@@ -109,6 +116,14 @@ func _refill_seconds() -> float:
 
 func _flinch_step() -> float:
 	return FLINCH_STEP
+
+
+func stand_off() -> float:
+	return STAND_OFF
+
+
+func edge() -> float:
+	return EDGE
 
 
 ## What it does on reaching what it came for: &"crop" or &"sniff".
@@ -211,6 +226,27 @@ func shock(from: Vector2, parts: float, hold: float) -> bool:
 	crackle.kind = OnceFx.Kind.ELECTRIFIED
 	crackle.lasts = hold
 	add_child(crackle)
+	return startle(from, parts)
+
+
+## A Warrior's Stomp shakes the ground under it (Design Bible: 'The Warrior
+## in a bear's and a wolf's visit'). It is not hurt: it stands still for
+## `hold` seconds, shivering, the ground cracked and dusty at its feet,
+## `parts` of its ring go as by a noise at `from`, and when it is let go it
+## flinches away, or runs if its ring is empty. Held, it does not walk, eat
+## or get nerve back. False once it has turned to go.
+func hold_still(from: Vector2, parts: float, hold: float) -> bool:
+	if not is_about():
+		return false
+	_hold = maxf(_hold, hold)
+	var cracks: OnceFx = OnceFx.new()
+	cracks.kind = OnceFx.Kind.SLAM
+	cracks.show_behind_parent = true
+	add_child(cracks)
+	var dust: OnceFx = OnceFx.new()
+	dust.kind = OnceFx.Kind.DUST
+	dust.lasts = hold
+	add_child(dust)
 	return startle(from, parts)
 
 

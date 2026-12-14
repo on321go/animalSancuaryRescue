@@ -19,6 +19,10 @@ const TALL: float = 78.0
 const WOLF_WALK: float = 75.0
 const WOLF_REFILL: float = 5.0
 const WOLF_FLINCH: float = Biome.CELL * 2.0
+## A Warrior's Charge stops this far short of it, and this much of it stands
+## out from its feet (Bear.STAND_OFF, Bear.EDGE). In cells.
+const WOLF_STAND_OFF: float = 1.25
+const WOLF_EDGE: float = 0.5
 ## How near a lure must be for the wolf to turn to it, in cells; how long it
 ## eats one; and the parts of its ring one takes.
 const SMELL_CELLS: float = 6.0
@@ -62,6 +66,14 @@ func _refill_seconds() -> float:
 
 func _flinch_step() -> float:
 	return WOLF_FLINCH
+
+
+func stand_off() -> float:
+	return WOLF_STAND_OFF
+
+
+func edge() -> float:
+	return WOLF_EDGE
 
 
 func _food_kind() -> StringName:

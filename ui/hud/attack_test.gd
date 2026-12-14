@@ -37,8 +37,8 @@ static var all_powers: bool = false
 ## arrow's button, Wind on the trap's, and Blink on a third, straight above
 ## Ice (Design Bible: 'The Mage's powers on the test ground'). A Warrior has
 ## the sword's slash; Charge, Stomp and Sweep stand in the same three places
-## (Design Bible: 'The Warrior on the test ground'), and until her step in a
-## visit is built they are put away while a bear or a wolf is out. With no
+## (Design Bible: 'The Warrior on the test ground'), and in a bear's or a
+## wolf's visit too ('The Warrior in a bear's and a wolf's visit'). With no
 ## class the test ground is the Hunter's.
 
 ## The button's middle, in from the right edge (and the safe area) and up
@@ -168,7 +168,7 @@ func _process(_delta: float) -> void:
 	# A class learned and the test off: her buttons show in a visit, and at
 	# the elder's training ground.
 	var training: bool = learned and not visit and at_ground(island, player.position)
-	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training) and not (as_warrior and visit)
+	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training)
 	button.visible = shown and not trap_button.aiming and not blink_button.aiming
 	# A power still locked has its button too, under a padlock.
 	trap_button.locked_level = 0 if has_power(second) else GameState.power_level(second)

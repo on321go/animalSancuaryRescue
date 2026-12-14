@@ -22,7 +22,9 @@ extends Node
 ##
 ## A Warrior (Design Bible: 'The Warrior on the test ground') has the
 ## sword's slash for the bow and Charge, Stomp and Sweep for powers: see the
-## end of this file. Hers are for the test ground only so far.
+## end of this file. In a bear's or a wolf's visit (Design Bible: 'The
+## Warrior in a bear's and a wolf's visit') the three have their harmless
+## forms for the real animal, and the sword stays at her hip.
 
 ## The automatic attack: its reach in cells, the seconds between arrows and
 ## what one takes.
@@ -210,8 +212,9 @@ func visit() -> bool:
 ## Every animal a power may startle just now: the test's stand-in always, a
 ## real bear or wolf only for a player who has learned a class.
 ## Each answers is_about(), body(), startle(from, parts),
-## shock(from, parts, hold), freeze(hold, from, parts) and
-## blow(way, cells, parts), and none of those can hurt it.
+## shock(from, parts, hold), freeze(hold, from, parts),
+## blow(way, cells, parts) and hold_still(from, parts, hold), and none of
+## those can hurt it.
 static func animals(tree: SceneTree) -> Array[Node2D]:
 	var found: Array[Node2D] = []
 	for node: Node in tree.get_nodes_in_group(&"animal_dummy"):
@@ -385,8 +388,8 @@ func _throw(spot: Vector2) -> void:
 
 func ready_for(power: StringName) -> bool:
 	if WARRIOR_WAITS.has(power):
-		# Not in a bear's or a wolf's visit yet (the step after), and one move at a time.
-		return active() and not visit() and not _busy() and _mage_waits.get(power, 0.0) <= 0.0
+		# One move at a time.
+		return active() and not _busy() and _mage_waits.get(power, 0.0) <= 0.0
 	if MAGE_WAITS.has(power):
 		return active() and _mage_waits.get(power, 0.0) <= 0.0
 	return trap_ready() if power == TRAP else power_ready()
@@ -716,21 +719,38 @@ func _spend_mage(power: StringName) -> void:
 # Design Bible: 'The Warrior on the test ground'. With `warrior` set the
 # sword's slash takes the bow's place and Charge, Stomp and Sweep the
 # arrow's, the trap's and Blink's. Towards an animal each has only its
-# harmless form, and for now only the test's stand-in answers: a bear's or
-# a wolf's visit is the step after, and until then her powers wait it out.
+# harmless form: the test's stand-in, and a real bear or wolf in a visit
+# (Design Bible: 'The Warrior in a bear's and a wolf's visit'), where the
+# slash is put away with the bow and the sword stays at her hip.
 
 ## A Charge is under way, or a Stomp's feet are still in the air.
 func _busy() -> bool:
 	return _charging or _stomp_in >= 0.0
 
 
-## The animals her powers have a form for: the test's stand-in only.
-func _warrior_animals() -> Array[AnimalDummy]:
-	var found: Array[AnimalDummy] = []
+## The animals her powers have a form for: the test's stand-in, and a real
+## bear or wolf in a visit.
+func _warrior_animals() -> Array[Node2D]:
+	var found: Array[Node2D] = []
 	for animal: Node2D in animals(get_tree()):
-		if animal is AnimalDummy:
-			found.append(animal as AnimalDummy)
+		if animal.has_method(&"hold_still"):
+			found.append(animal)
 	return found
+
+
+## How far short of `met` a Charge stops, in cells: a real bear and a real
+## wolf say their own, being bigger than they stand.
+func _short_of(met: Node2D) -> float:
+	if met is PracticeDummy:
+		return CHARGE_SHORT_DUMMY
+	return float(met.call(&"stand_off")) if met.has_method(&"stand_off") else CHARGE_SHORT_ANIMAL
+
+
+## Whether `animal` is within `cells` of her. A real bear's or wolf's reach
+## is counted from its edge, not its feet.
+func _animal_within(animal: Node2D, cells: float) -> bool:
+	var edge: float = float(animal.call(&"edge")) if animal.has_method(&"edge") else 0.0
+	return animal.position.distance_to(player().position) <= (cells + edge) * Biome.CELL
 
 
 ## Every standing straw dummy within `cells` of her.
@@ -776,7 +796,7 @@ func charge_tap() -> bool:
 		return false
 	var who: Player = player()
 	var met: Node2D = nearest(CHARGE_TAP_CELLS)
-	for animal: AnimalDummy in _warrior_animals():
+	for animal: Node2D in _warrior_animals():
 		var away: float = animal.position.distance_to(who.position)
 		if away <= CHARGE_TAP_CELLS * Biome.CELL and (met == null or away < met.position.distance_to(who.position)):
 			met = animal
@@ -798,12 +818,14 @@ func charge_aimed(direction: Vector2) -> bool:
 	var standing: Array[Node2D] = []
 	for dummy: PracticeDummy in _dummies_within(CHARGE_CELLS + 1.0):
 		standing.append(dummy)
-	for animal: AnimalDummy in _warrior_animals():
+	for animal: Node2D in _warrior_animals():
 		standing.append(animal)
 	for other: Node2D in standing:
 		var to: Vector2 = other.position - who.position
 		var along: float = to.dot(way)
-		if along > 0.0 and along <= best and absf(to.cross(way)) <= CHARGE_HALF_CELLS * Biome.CELL:
+		# A real bear or wolf is wider than where it stands.
+		var wide: float = CHARGE_HALF_CELLS + (float(other.call(&"edge")) if other.has_method(&"edge") else 0.0)
+		if along > 0.0 and along <= best and absf(to.cross(way)) <= wide * Biome.CELL:
 			met = other
 			best = along
 	return _charge(way, best / Biome.CELL, met)
@@ -813,9 +835,7 @@ func charge_aimed(direction: Vector2) -> bool:
 ## of it), or that far with nothing there, and no farther than the ground.
 func _charge(way: Vector2, cells: float, met: Node2D) -> bool:
 	var who: Player = player()
-	var short: float = 0.0
-	if met != null:
-		short = CHARGE_SHORT_ANIMAL if met is AnimalDummy else CHARGE_SHORT_DUMMY
+	var short: float = _short_of(met) if met != null else 0.0
 	who.stop()
 	_charge_way = way
 	_charge_at = met
@@ -844,13 +864,13 @@ func _land() -> void:
 	_fx(OnceFx.Kind.DUST, who.position)
 	if met == null or not is_instance_valid(met) or met.is_queued_for_deletion():
 		return
-	var stand_in: AnimalDummy = met as AnimalDummy
-	if stand_in != null:
-		if stand_in.position.distance_to(who.position) <= (CHARGE_SHORT_ANIMAL + 0.5) * Biome.CELL:
-			stand_in.blow(_charge_way, CHARGE_PUSH, CHARGE_SCARE)
-		return
 	var dummy: PracticeDummy = met as PracticeDummy
-	if dummy != null and dummy.is_up() and dummy.position.distance_to(who.position) <= (CHARGE_SHORT_DUMMY + 0.5) * Biome.CELL:
+	if dummy == null:
+		# The stand-in, or a real bear or wolf: as far as there is ground.
+		if met.position.distance_to(who.position) <= (_short_of(met) + 0.5) * Biome.CELL:
+			met.call(&"blow", _charge_way, CHARGE_PUSH, CHARGE_SCARE)
+		return
+	if dummy.is_up() and dummy.position.distance_to(who.position) <= (CHARGE_SHORT_DUMMY + 0.5) * Biome.CELL:
 		dummy.hit(CHARGE_DAMAGE, _charge_way, _room(dummy.position, _charge_way, CHARGE_KNOCK))
 
 
@@ -871,9 +891,9 @@ func _stomp_lands() -> void:
 	_fx(OnceFx.Kind.SLAM, who.position)
 	for dummy: PracticeDummy in _dummies_within(STOMP_CELLS):
 		dummy.hold(STOMP_HOLD, STOMP_DAMAGE)
-	for animal: AnimalDummy in _warrior_animals():
-		if animal.position.distance_to(who.position) <= STOMP_CELLS * Biome.CELL:
-			animal.hold_still(who.position, STOMP_SCARE, STOMP_HOLD)
+	for animal: Node2D in _warrior_animals():
+		if _animal_within(animal, STOMP_CELLS):
+			animal.call(&"hold_still", who.position, STOMP_SCARE, STOMP_HOLD)
 
 
 ## Sweep: she spins with the sword out. Every straw dummy round her is
@@ -889,9 +909,9 @@ func sweep() -> bool:
 		if away == Vector2.ZERO:
 			away = Vector2.RIGHT
 		dummy.hit(SWEEP_DAMAGE, away, _room(dummy.position, away, SWEEP_KNOCK))
-	for animal: AnimalDummy in _warrior_animals():
-		if animal.position.distance_to(who.position) <= SWEEP_CELLS * Biome.CELL:
-			animal.startle(who.position, SWEEP_SCARE)
+	for animal: Node2D in _warrior_animals():
+		if _animal_within(animal, SWEEP_CELLS):
+			animal.call(&"startle", who.position, SWEEP_SCARE)
 	_spend_warrior(SWEEP)
 	sweeps += 1
 	return true
@@ -917,4 +937,6 @@ func _warrior_process(delta: float) -> void:
 		_stomp_in -= delta
 		if _stomp_in < 0.0:
 			_stomp_lands()
+	# In a visit it stays at her hip, through her moves too.
+	who.visual.sword_away = warrior and visit()
 	who.visual.sword_out = warrior and active() and not visit() and nearest(SWORD_OUT_CELLS) != null

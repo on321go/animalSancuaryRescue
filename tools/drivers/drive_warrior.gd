@@ -21,8 +21,14 @@ extends SceneTree
 ## locked stands under its padlock with 5 or 7. Her training's words; her
 ## tile on the elder's card, the third. Warrior off again: the bow, and no
 ## sword. The save's keys are unchanged, and the class is saved by name.
-## In a bear's visit her buttons are put away (her step in a visit is not
-## built). No phase 2: nothing new is saved.
+## In a bear's and a wolf's visit (Design Bible: 'The Warrior in a bear's and
+## a wolf's visit') her three buttons show and the sword stays at her hip:
+## Charge stops 1.75 cells short of a bear and 1.25 of a wolf, takes a part
+## and pushes it two cells, never onto a coop; Stomp holds one within two
+## cells of its edge for half a part, and a bear about to finish eating does
+## not; Sweep startles one within a cell and a half of its edge for a part;
+## they add up with a bang; the last part sends it running, counted and
+## paid. No phase 2: nothing new is saved.
 var out: String = OS.get_environment("SHOTS")
 var fails: int = 0
 var main: Node
@@ -252,6 +258,31 @@ func slow_shot(name: String, what: Callable, after: float) -> void:
 	await real(after)
 	await shot(name)
 	Engine.time_scale = 1.0
+
+## The bear or the wolf that is out, or null.
+func bear() -> Node2D:
+	var all: Array[Node2D] = group(&"bear")
+	return all[0] if not all.is_empty() else null
+
+## Put the bear or wolf at `world`, standing still and whole (or with
+## `nerve` left), sniffing about for a long time, so that what moves it is
+## what is being checked.
+func stand_animal(b: Node2D, world: Vector2, nerve: float = -1.0) -> void:
+	b.position = world
+	b.set(&"state", 3)
+	b.set(&"eating", &"sniff")
+	b.set(&"_wait", 60.0)
+	b.set(&"_hold", 0.0)
+	b.set(&"_run_next", false)
+	b.set(&"_quiet", 0.0)
+	b.set(&"nerve", float(b.get(&"ring")) if nerve < 0.0 else nerve)
+
+## Her moves over and every wait gone, with no straw to mend.
+func rest() -> void:
+	var a: Node = attack()
+	await until(func() -> bool: return not a.get(&"_charging") and float(a.get(&"_stomp_in")) < 0.0, 2.0)
+	(a.get(&"_mage_waits") as Dictionary).clear()
+	await wait(0.1)
 
 var dummies_all: Array[Node2D] = []
 
@@ -563,22 +594,214 @@ func _run() -> void:
 	var saved: Dictionary = state.call(&"to_save")
 	check(saved.keys() == keys_before, "the save has the same things in it as before")
 
-	# --- A bear's visit: hers wait it out, until their own step ----------------------
+	# --- A bear's visit: her three in their harmless forms ---------------------------
+	# Design Bible: 'The Warrior in a bear's and a wolf's visit'.
+	check((load("res://ui/hud/elder_training.gd") as Script).get_script_constant_map()["POWER_WORDS"][&"sweep"] == "Sweep spins you right round. Near a big animal your sword stays at your hip, and the rush of air makes it hop back.", "the elder's words for Sweep say the sword stays at her hip near a big animal")
 	state.set(&"phase", 2)
 	state.set(&"celebrated_phase", 2)
 	state.set(&"has_shovel", true)
 	state.set(&"bear_warned", true)
 	state.set(&"trained", true)
+	state.set(&"attacks_defended", 0)
 	await set_class(&"warrior")
-	await stand(island.call(&"cell_to_world", island.call(&"nearest_walkable", (sanc.get(&"barn_cell") as Vector2i) + Vector2i(0, 2))))
+	var yard: Vector2 = island.call(&"cell_to_world", island.call(&"nearest_walkable", (sanc.get(&"barn_cell") as Vector2i) + Vector2i(0, 2)))
+	await stand(yard)
 	state.call(&"call_bear")
-	await until(func() -> bool: return not group(&"bear").is_empty(), 4.0)
+	await until(func() -> bool: return bear() != null, 4.0)
 	await wait(0.4)
 	a = attack()
-	check(not group(&"bear").is_empty() and a != null and a.get(&"warrior") and a.call(&"visit"), "a bear is out and she is a Warrior")
-	check(not button.is_visible_in_tree() and not stomp_button.is_visible_in_tree() and not sweep_button.is_visible_in_tree() and not a.call(&"ready_for", &"charge") and not a.call(&"ready_for", &"stomp") and not a.call(&"ready_for", &"sweep") and not a.call(&"tap_for", &"sweep") and not visual.get(&"sword_out"), "in a visit her three buttons are put away and her powers do nothing, the sword at her hip")
-	await shot("w14_visit")
+	var b: Node2D = bear()
+	if b == null or a == null:
+		print("FAIL  no bear walked out")
+		print("FAILS %d" % (fails + 1))
+		quit(1)
+		return
+	mid = center(button)
+	smid = stomp_button.global_position + stomp_button.size * stomp_button.scale / 2.0
+	wmid = sweep_button.global_position + sweep_button.size * sweep_button.scale / 2.0
+	check(a.get(&"warrior") and a.call(&"visit") and b.get(&"ring") == 6, "a bear is out, its ring six parts, and she is a Warrior")
+	check(button.is_visible_in_tree() and stomp_button.is_visible_in_tree() and sweep_button.is_visible_in_tree() and button.get(&"power") == &"charge" and a.call(&"ready_for", &"charge") and a.call(&"ready_for", &"stomp") and a.call(&"ready_for", &"sweep") and not call.is_visible_in_tree(), "in a visit her three buttons show and are ready, with no second Call at the thumb")
+	check(visual.get(&"sword") and visual.get(&"sword_away") and not visual.get(&"sword_out"), "the sword is at her hip")
+	stand_animal(b, yard + Vector2(-1.2 * CELL, 0))
+	a.set(&"_auto_wait", 0.0)
+	slashes = a.get(&"slashes")
+	await wait(1.0)
+	check(int(a.get(&"slashes")) == slashes and is_equal_approx(float(b.get(&"nerve")), 6.0), "a bear a cell off: the sword is not swung, and nothing is taken")
+	# Charge, tapped.
+	stand_animal(b, yard + Vector2(-4.0 * CELL, 0))
+	await rest()
+	var was: Vector2 = b.position
+	var charges: int = a.get(&"charges")
+	Engine.time_scale = 0.12
+	await click(mid)
+	await real(0.25)
+	check(visual.call(&"acting") == &"lunge" and visual.get(&"sword_away"), "Charge at a bear is the lunge, the sword still at her hip")
+	await shot("w14_visit_charge")
+	Engine.time_scale = 1.0
+	await until(func() -> bool: return not a.get(&"_charging"), 2.0)
+	check(int(a.get(&"charges")) == charges + 1 and absf(player.position.x - (was.x + 1.75 * CELL)) < 4.0 and absf(player.position.y - was.y) < 4.0, "tapped, she rushes at the bear and stops a cell and three quarters short of it (%.2f cells)" % ((player.position.x - was.x) / CELL))
+	check(is_equal_approx(float(b.get(&"nerve")), 5.0), "it takes one part of the ring (%.2f)" % float(b.get(&"nerve")))
+	check(float((a.get(&"_mage_waits") as Dictionary)[&"charge"]) > 4.5 and float((a.get(&"_mage_waits") as Dictionary)[&"charge"]) <= 5.0, "and Charge waits its five seconds in a visit")
+	await wait(0.9)
+	check(absf((was.x - b.position.x) - 2.0 * CELL) < 8.0 and absf(b.position.y - was.y) < 4.0, "the bear is pushed back two cells along her rush (%d px)" % int(was.x - b.position.x))
+	await wait(0.5)
+	check(b.call(&"is_about") and b.get(&"state") == 0, "and then walks back towards its food")
+	await click(mid)
+	await wait(0.2)
+	check(int(a.get(&"charges")) == charges + 1, "a tap in the wait does nothing")
+	# Charge, aimed past a bear standing off its line.
+	stand_animal(b, yard + Vector2(-4.0 * CELL, -1.0 * CELL))
+	await stand(yard)
+	await rest()
+	was = b.position
+	await aim_and_fire(mid, Vector2(-120, 0))
+	await until(func() -> bool: return not a.get(&"_charging"), 2.0)
+	await wait(0.2)
+	check(is_equal_approx(float(b.get(&"nerve")), 5.0) and player.position.x > was.x and player.position.x < was.x + 2.2 * CELL, "aimed along a line a cell from its feet, she still meets the bear, which is wider than where it stands (%.2f cells)" % ((player.position.x - was.x) / CELL))
+	# Stomp.
+	stand_animal(b, yard + Vector2(-2.9 * CELL, 0))
+	await stand(yard)
+	await rest()
+	await click(smid)
+	await wait(0.5)
+	check(not b.call(&"is_held") and is_equal_approx(float(b.get(&"nerve")), 6.0), "Stomp with the bear 2.9 cells off: out of reach, nothing held")
+	stand_animal(b, yard + Vector2(-2.6 * CELL, 0))
+	b.set(&"_wait", 0.6)
+	await rest()
+	was = b.position
+	await click(smid)
+	await until(func() -> bool: return b.call(&"is_held"), 1.0)
+	check(b.call(&"is_held") and is_equal_approx(float(b.get(&"nerve")), 5.5) and visual.get(&"sword_away"), "at 2.6 cells, reach counted from its edge: the bear is held and half a part goes (%.2f)" % float(b.get(&"nerve")))
+	await wait(1.0)
+	check(b.call(&"is_held") and b.call(&"is_about") and b.position.distance_to(was) < 1.0 and b.get(&"state") == 1, "held it does not move, and a bear that was about to finish eating has not gone on")
+	await shot("w15_visit_stomp")
+	# Together: Sweep and a bang while it is held.
+	(a.get(&"_mage_waits") as Dictionary).clear()
+	await stand(was + Vector2(2.0 * CELL, 0))
+	Engine.time_scale = 0.12
+	await click(wmid)
+	await real(0.15)
+	check(visual.call(&"acting") == &"spin" and visual.get(&"sword_away"), "Sweep at a bear is the turn, the sword still at her hip")
+	await shot("w16_visit_sweep")
+	Engine.time_scale = 1.0
+	check(is_equal_approx(float(b.get(&"nerve")), 4.5), "Sweep at two cells takes one part from a held bear (%.2f)" % float(b.get(&"nerve")))
+	player.call(&"bang")
+	check(is_equal_approx(float(b.get(&"nerve")), 3.5) and b.call(&"is_held") and b.position.distance_to(was) < 1.0, "and a bang one more: they add up, and it is still held where it stood (%.2f)" % float(b.get(&"nerve")))
+	await until(func() -> bool: return not b.call(&"is_held"), 2.0)
+	await wait(0.8)
+	check(b.call(&"is_about") and b.position.x < was.x - 20.0, "let go, it flinches away")
+	# Sweep's reach.
+	stand_animal(b, yard + Vector2(-2.4 * CELL, 0))
+	await stand(yard)
+	await rest()
+	await click(wmid)
+	await wait(0.3)
+	check(is_equal_approx(float(b.get(&"nerve")), 6.0), "Sweep with the bear 2.4 cells off: out of reach")
+	stand_animal(b, yard + Vector2(-2.2 * CELL, 0))
+	await rest()
+	was = b.position
+	await click(wmid)
+	await wait(0.9)
+	check(is_equal_approx(float(b.get(&"nerve")), 5.0) and absf((was.x - b.position.x) - CELL) < 8.0, "at 2.2 cells it is startled for one part and steps back a cell (%d px)" % int(was.x - b.position.x))
+	# A Hunter and a Mage in the same visit.
 	await set_class(&"hunter")
-	check(button.is_visible_in_tree() and button.get(&"power") == &"arrow", "a Hunter's are there in the same visit, as before")
+	check(button.is_visible_in_tree() and button.get(&"power") == &"arrow" and not visual.get(&"sword") and not visual.get(&"sword_away"), "a Hunter's buttons are there in the same visit, as before")
+	await set_class(&"warrior")
+	# The last part.
+	stand_animal(b, yard + Vector2(-2.2 * CELL, 0), 1.0)
+	await stand(yard)
+	await rest()
+	var tokens: int = state.get(&"tokens")
+	await click(wmid)
+	await wait(0.2)
+	check(b.get(&"state") == 4 and b.get(&"turned_away"), "its last part taken by Sweep: the bear runs for the woods")
+	await until(func() -> bool: return not state.get(&"bear_about"), 30.0)
+	check(not state.get(&"bear_about") and state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "a bear turned away by a Warrior counts and pays 3 Heart Tokens")
+
+	# --- A wolf ---------------------------------------------------------------------
+	var COOP: StringName = state.get(&"COOP")
+	(state.get(&"plans") as Array).append(COOP)
+	(state.get(&"shed") as Dictionary)[&"wood"] = 40
+	(state.get(&"shed") as Dictionary)[&"feather"] = 20
+	var data_coop: Resource = state.call(&"buildable_by_id", COOP)
+	var spot: Vector2i = Vector2i(-1, -1)
+	for y: int in range(13, 0, -1):
+		for x: int in range(17, 2, -1):
+			if spot.x < 0 and sanc.call(&"can_build_at", Vector2i(x, y), data_coop) and sanc.call(&"can_build_at", Vector2i(x, y + 1), data_coop) and x % 3 == 1 and y % 3 == 1:
+				spot = Vector2i(x, y)
+	check(sanc.call(&"try_build", COOP, spot) == &"ok", "a coop is built")
+	state.set(&"attacks_defended", 0)
+	state.set(&"bear_due", -1.0)
+	state.set(&"wolf_warned", true)
+	await stand(yard)
+	state.call(&"call_wolf")
+	await wait(0.5)
+	state.set(&"wolf_howled", float(state.get(&"play_seconds")) - 30.0)
+	await until(func() -> bool: return bear() != null, 4.0)
+	var w: Node2D = bear()
+	if w == null:
+		print("FAIL  no wolf walked out")
+		print("FAILS %d" % (fails + 1))
+		quit(1)
+		return
+	check(w.get(&"ring") == 4 and button.is_visible_in_tree() and visual.get(&"sword_away"), "a wolf is out, its ring four parts; her buttons show and the sword is at her hip")
+	stand_animal(w, yard + Vector2(-4.0 * CELL, 0))
+	await rest()
+	was = w.position
+	await click(mid)
+	await until(func() -> bool: return not a.get(&"_charging"), 2.0)
+	check(absf(player.position.x - (was.x + 1.25 * CELL)) < 4.0 and is_equal_approx(float(w.get(&"nerve")), 3.0), "Charge stops a cell and a quarter short of the wolf and takes one part (%.2f cells, %.2f)" % [(player.position.x - was.x) / CELL, float(w.get(&"nerve"))])
+	await wait(0.9)
+	check(absf((was.x - w.position.x) - 2.0 * CELL) < 8.0, "the wolf is pushed back two cells (%d px)" % int(was.x - w.position.x))
+	stand_animal(w, yard + Vector2(-2.7 * CELL, 0))
+	await stand(yard)
+	await rest()
+	await click(smid)
+	await wait(0.5)
+	check(not w.call(&"is_held"), "Stomp with the wolf 2.7 cells off: out of reach")
+	stand_animal(w, yard + Vector2(-2.4 * CELL, 0))
+	await rest()
+	was = w.position
+	await click(smid)
+	await until(func() -> bool: return w.call(&"is_held"), 1.0)
+	await wait(0.8)
+	check(w.call(&"is_held") and is_equal_approx(float(w.get(&"nerve")), 3.5) and w.position.distance_to(was) < 1.0, "at 2.4 cells the wolf is held and half a part goes (%.2f)" % float(w.get(&"nerve")))
+	await shot("w17_visit_wolf")
+	await until(func() -> bool: return not w.call(&"is_held"), 2.0)
+	stand_animal(w, yard + Vector2(-1.9 * CELL, 0))
+	await rest()
+	await click(wmid)
+	await wait(0.2)
+	check(is_equal_approx(float(w.get(&"nerve")), 3.0), "Sweep at 1.9 cells takes one part from the wolf (%.2f)" % float(w.get(&"nerve")))
+	# Pushed at the coop: never onto it.
+	var coop_at: Vector2 = island.call(&"cell_to_world", (sanc.get(&"origin") as Vector2i) + spot)
+	stand_animal(w, coop_at + Vector2(CELL, 0))
+	await stand(coop_at + Vector2(4.0 * CELL, 0))
+	await rest()
+	check(island.call(&"world_to_cell", w.position) == (sanc.get(&"origin") as Vector2i) + spot + Vector2i(1, 0) and not island.call(&"is_walkable", (sanc.get(&"origin") as Vector2i) + spot), "the wolf stands in the cell beside the coop, and the coop's cell cannot be walked")
+	was = w.position
+	await click(mid)
+	await until(func() -> bool: return not a.get(&"_charging"), 2.0)
+	await wait(1.1)
+	check(is_equal_approx(float(w.get(&"nerve")), 3.0) and island.call(&"is_walkable", island.call(&"world_to_cell", w.position)) and w.position.x >= coop_at.x + CELL * 0.5 - 0.5, "charged towards the coop it loses its part and is not pushed onto it (%d px)" % int(was.x - w.position.x))
+	await shot("w18_visit_coop")
+	stand_animal(w, yard + Vector2(-2.0 * CELL, 0), 0.5)
+	await stand(yard)
+	await rest()
+	tokens = state.get(&"tokens")
+	await click(smid)
+	await until(func() -> bool: return w.call(&"is_held"), 1.0)
+	check(w.call(&"is_held") and not w.call(&"is_about") and not w.get(&"fed"), "its last half part taken by Stomp: held, and it will run, scared and not fed")
+	await until(func() -> bool: return not state.get(&"wolf_about"), 30.0)
+	check(not state.get(&"wolf_about") and state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "a wolf turned away by a Warrior counts and pays 3 Heart Tokens")
+	await wait(0.5)
+	check(not button.is_visible_in_tree() and not visual.get(&"sword_away"), "the visit over, her buttons are put away again")
+	state.set(&"learned_class", &"")
+	state.set(&"trained", false)
+	saved = state.call(&"to_save")
+	var same: bool = true
+	for key: Variant in saved.keys():
+		same = same and keys_before.has(key)
+	check(same and saved.size() == keys_before.size(), "after both visits the save still has the same things in it")
 	print("FAILS %d" % fails)
 	quit(fails)

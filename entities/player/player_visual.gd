@@ -38,6 +38,8 @@ const SWORD_GRIP: Vector2 = Vector2(6.5, 30)
 const STOMP_RAISE: float = 0.18
 var sword: bool = false
 var sword_out: bool = false
+## A bear or a wolf is out: the sword stays at her hip, in her moves too.
+var sword_away: bool = false
 ## One of the Warrior's moves showing (&"slash", &"lunge", &"stomp",
 ## &"spin", or &"" for none), how long it has, and the way it goes.
 var _act: StringName = &""
@@ -176,7 +178,7 @@ func _draw() -> void:
 	var flip: float = turned if named == &"right" or named == &"step" or named == &"shoot" or named == &"cast" or named == &"lunge" or named == &"raise" else 1.0
 	var bob: float = roundf(sin(_time * 2.0) * 2.0) if _moving and named != &"right" and named != &"step" else 0.0
 	bob += lift
-	var worn: bool = sword and not sitting and not sword_out and _act == &""
+	var worn: bool = sword and not sitting and (sword_away or (not sword_out and _act == &""))
 	var lean: float = 0.07 * _facing if _pose == &"reach" else 0.0
 	draw_set_transform(Vector2(0, bob), lean, Vector2(flip, 1.0))
 	if sitting:

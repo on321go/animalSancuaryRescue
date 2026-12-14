@@ -37,7 +37,7 @@ const POWER_WORDS: Dictionary[StringName, String] = {
 	&"wind": "Wind blows a big animal back the way it came. It lands on its feet.",
 	&"blink": "Blink takes you a few steps away in a wink. Use it when something is too close.",
 	&"stomp": "Stomp shakes the ground around you. A big animal close by stops still for a moment. It is never hurt.",
-	&"sweep": "Sweep spins your sword all the way round. The rush of air startles a big animal close by, and it hops back.",
+	&"sweep": "Sweep spins you right round. Near a big animal your sword stays at your hip, and the rush of air makes it hop back.",
 }
 const POWER_PROMPTS: Dictionary[StringName, String] = {
 	&"trap": "Tap the Shock trap", &"wind": "Tap Wind", &"blink": "Tap Blink",
