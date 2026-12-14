@@ -63,6 +63,22 @@ const TRAP_COOLDOWN: float = 6.0
 const TRAP_TAP_CELLS: float = 5.0
 const TRAP_CELLS: float = 4.0
 const TRAPS_OUT: int = 2
+## The Hunter's dog, her third power (Design Bible: 'The Hunter's dog, as
+## decided'): its wait, how near her an animal or a straw dummy must be for
+## it to be sent, what its bark takes from a ring and how far the animal is
+## pushed, and what it does to a straw dummy it jumps at.
+const DOG: StringName = &"dog"
+const DOG_WAIT: float = 8.0
+const DOG_CELLS: float = 8.0
+const DOG_SCARE: float = 1.0
+const DOG_PUSH: float = 2.0
+const DOG_SHORT_ANIMAL: float = 1.0
+const DOG_SHORT_DUMMY: float = 0.75
+## Added to how short of an animal it stops (the animal's own stand_off, or
+## DOG_SHORT_ANIMAL): the dog's own half length, so the pictures do not meet.
+const DOG_ROOM: float = 0.35
+const DOG_DAMAGE: int = 3
+const DOG_KNOCK: float = 2.0
 ## The Mage (Design Bible: 'The Mage's powers on the test ground'): her
 ## three powers and each one's wait, the staff's bolt, and each power's
 ## numbers. Cells are cells, seconds are seconds.
@@ -138,6 +154,7 @@ const SWEEP_SHOW: float = 0.4
 var auto_shots: int = 0
 var power_shots: int = 0
 var trap_throws: int = 0
+var dog_sends: int = 0
 ## True while she is a Mage (AttackTest sets it from the class learned), and
 ## what she has cast since the test was switched on.
 var mage: bool = false
@@ -387,6 +404,9 @@ func _throw(spot: Vector2) -> void:
 # --- What a power's button asks, whichever power it is ----------------------
 
 func ready_for(power: StringName) -> bool:
+	if power == DOG:
+		var dog: Dog = Dog.find(get_tree())
+		return active() and _mage_waits.get(DOG, 0.0) <= 0.0 and dog != null and dog.can_go()
 	if WARRIOR_WAITS.has(power):
 		# One move at a time.
 		return active() and not _busy() and _mage_waits.get(power, 0.0) <= 0.0
@@ -397,6 +417,8 @@ func ready_for(power: StringName) -> bool:
 
 ## 1 = just used, 0 = ready again.
 func ratio_for(power: StringName) -> float:
+	if power == DOG:
+		return clampf(_mage_waits.get(DOG, 0.0) / DOG_WAIT, 0.0, 1.0)
 	if WARRIOR_WAITS.has(power):
 		return clampf(_mage_waits.get(power, 0.0) / WARRIOR_WAITS[power], 0.0, 1.0)
 	if MAGE_WAITS.has(power):
@@ -425,6 +447,8 @@ func _tap_for(power: StringName) -> bool:
 			return stomp()
 		SWEEP:
 			return sweep()
+		DOG:
+			return dog_tap()
 	return throw_trap_tap() if power == TRAP else fire_tap()
 
 
@@ -450,12 +474,82 @@ func _aimed_for(power: StringName, direction: Vector2) -> bool:
 			return direction != Vector2.ZERO and stomp()
 		SWEEP:
 			return direction != Vector2.ZERO and sweep()
+		DOG:
+			return dog_aimed(direction)
 	return throw_trap_aimed(direction) if power == TRAP else fire_aimed(direction)
 
 
 ## A tap during the wait: only the arrow's short wait keeps one.
 func early_for(power: StringName) -> bool:
-	return false if power == TRAP or MAGE_WAITS.has(power) or WARRIOR_WAITS.has(power) else tap_early()
+	return false if power == TRAP or power == DOG or MAGE_WAITS.has(power) or WARRIOR_WAITS.has(power) else tap_early()
+
+
+# --- The Hunter's dog --------------------------------------------------------
+# Design Bible: 'The Hunter's dog, as decided'. The dog is at her side (Dog);
+# its button sends it at the nearest animal, or with none in reach the
+# nearest straw dummy. It barks an animal back and never touches it.
+
+## What the dog would be sent at just now: the nearest animal within its
+## reach of her, or with none the nearest standing straw dummy, or null.
+func dog_target() -> Node2D:
+	var animal: Node2D = nearest_animal(DOG_CELLS)
+	return animal if animal != null else nearest(DOG_CELLS)
+
+
+## How short of `met` the dog stops to bark, in cells.
+func dog_short(met: Node2D) -> float:
+	if met is PracticeDummy:
+		return DOG_SHORT_DUMMY
+	return DOG_ROOM + (float(met.call(&"stand_off")) if met.has_method(&"stand_off") else DOG_SHORT_ANIMAL)
+
+
+## The dog, tapped: it runs straight in from her side and barks the animal
+## away from her. With nothing in reach nothing is sent and nothing spent.
+func dog_tap() -> bool:
+	var met: Node2D = dog_target()
+	if met == null:
+		return false
+	var to: Vector2 = met.position - player().position
+	return _send_dog(met, to.normalized() if to != Vector2.ZERO else Vector2(player().visual.facing(), 0.0))
+
+
+## The dog, aimed: `direction` is the way to drive the animal. The dog runs
+## round to the far side of it and barks it along that line.
+func dog_aimed(direction: Vector2) -> bool:
+	var met: Node2D = dog_target()
+	if met == null or direction == Vector2.ZERO:
+		return false
+	return _send_dog(met, direction.normalized())
+
+
+func _send_dog(met: Node2D, way: Vector2) -> bool:
+	var dog: Dog = Dog.find(get_tree())
+	if not ready_for(DOG) or dog == null:
+		return false
+	var dummy: PracticeDummy = met as PracticeDummy
+	if not dog.send(met, way, dog_short(met), _dog_barks.bind(met)):
+		return false
+	player().visual.face(met.position.x - player().position.x)
+	_mage_waits[DOG] = DOG_WAIT
+	dog_sends += 1
+	return true
+
+
+## The dog's bark lands, the dog standing at `from`. An animal is pushed
+## away from the dog, as far as there is ground, and loses a part of its
+## ring: it is never hurt. A straw dummy is knocked back.
+func _dog_barks(from: Vector2, met: Node2D) -> void:
+	if not is_instance_valid(met) or met.is_queued_for_deletion():
+		return
+	var away: Vector2 = (met.position - from).normalized()
+	if away == Vector2.ZERO:
+		away = Vector2.RIGHT
+	var dummy: PracticeDummy = met as PracticeDummy
+	if dummy != null:
+		if dummy.is_up():
+			dummy.hit(DOG_DAMAGE, away, _room(dummy.position, away, DOG_KNOCK))
+		return
+	met.call(&"blow", away, DOG_PUSH, DOG_SCARE)
 
 
 func _spend() -> void:

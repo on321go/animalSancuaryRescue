@@ -36,7 +36,9 @@ static var all_powers: bool = false
 ## A Mage (the class learned) has the staff's bolt for the bow; Ice on the
 ## arrow's button, Wind on the trap's, and Blink on a third, straight above
 ## Ice (Design Bible: 'The Mage's powers on the test ground'). A Warrior has
-## the sword's slash; Charge, Stomp and Sweep stand in the same three places
+## the sword's slash; Charge, Stomp and Sweep stand in the same three places,
+## and the Hunter's dog has the third (Design Bible: 'The Hunter's dog, as
+## decided'); so every class has three
 ## (Design Bible: 'The Warrior on the test ground'), and in a bear's or a
 ## wolf's visit too ('The Warrior in a bear's and a wolf's visit'). With no
 ## class the test ground is the Hunter's.
@@ -132,6 +134,8 @@ func _process(_delta: float) -> void:
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
 	var learned: bool = GameState.learned_class != &""
 	_keep_ground(island)
+	# The Hunter's dog: at her side, at the sanctuary, or nowhere.
+	Dog.keep(island)
 	if not (on or learned) or player == null or island == null:
 		_clear(player)
 		return
@@ -151,9 +155,10 @@ func _process(_delta: float) -> void:
 	player.visual.sword = as_warrior
 	var first: StringName = PlayerAttack.CHARGE if as_warrior else PlayerAttack.ICE if as_mage else PlayerAttack.ARROW
 	var second: StringName = PlayerAttack.STOMP if as_warrior else PlayerAttack.WIND if as_mage else PlayerAttack.TRAP
-	var third: StringName = PlayerAttack.SWEEP if as_warrior else PlayerAttack.BLINK
-	var has_third: bool = as_mage or as_warrior
-	if button.power != first:
+	# The Hunter's third is her dog (Design Bible: 'The Hunter's dog, as
+	# decided'), in Blink's place.
+	var third: StringName = PlayerAttack.SWEEP if as_warrior else PlayerAttack.BLINK if as_mage else PlayerAttack.DOG
+	if button.power != first or blink_button.power != third:
 		button.drop()
 		trap_button.drop()
 		blink_button.drop()
@@ -174,7 +179,7 @@ func _process(_delta: float) -> void:
 	trap_button.locked_level = 0 if has_power(second) else GameState.power_level(second)
 	blink_button.locked_level = 0 if has_power(third) else GameState.power_level(third)
 	trap_button.visible = shown and not button.aiming and not blink_button.aiming
-	blink_button.visible = shown and has_third and not button.aiming and not trap_button.aiming
+	blink_button.visible = shown and not button.aiming and not trap_button.aiming
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
 	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
 	blink_button.position = button.position + button.size / 2.0 + BLINK_FROM - blink_button.size * blink_button.scale / 2.0
@@ -292,6 +297,9 @@ func _draw() -> void:
 			if which.power == PlayerAttack.SWEEP:
 				_draw_round_aim(which, PlayerAttack.SWEEP_CELLS)
 				return
+	if blink_button.visible and blink_button.aiming and blink_button.attack != null and blink_button.power == PlayerAttack.DOG:
+		_draw_dog_aim()
+		return
 	if blink_button.visible and blink_button.aiming and blink_button.attack != null:
 		# Blink: a line to where she will land, and a mark there.
 		_draw_trap_aim(blink_button, PlayerAttack.BLINK_CELLS, 0.35, Color("c9a8ff"))
@@ -328,6 +336,36 @@ func _draw() -> void:
 	# The arrow's reach: a bigger mark where it ends.
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT), Vector2(DOT, DOT) * 3.0), Color("5a4a42"))
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT) * 2.0), Color("ffe2a8"))
+
+
+## The dog's aim: the drag is the way the animal is to be driven, so the
+## dots run from the animal (or the straw dummy) the dog would be sent at,
+## as far as its bark pushes, with a mark where the dog will stand to bark.
+func _draw_dog_aim() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
+	var to_screen: Transform2D = get_viewport().get_canvas_transform()
+	var carried: PlayerAttack = blink_button.attack
+	var way: Vector2 = blink_button.aim_direction()
+	var met: Node2D = carried.dog_target()
+	if way == Vector2.ZERO or met == null:
+		var round_her: Vector2 = to_screen * carried.player().position
+		for i: int in 16:
+			_dot(round_her + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
+		return
+	var by: float = to_screen.get_scale().x
+	var from: Vector2 = to_screen * met.position
+	var length: float = PlayerAttack.DOG_PUSH * Biome.CELL * by
+	var along: float = 30.0
+	while along <= length:
+		_dot(from + way * along, 1.0)
+		along += DOT_GAP
+	var to: Vector2 = from + way * length
+	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT), Vector2(DOT, DOT) * 3.0), Color("5a4a42"))
+	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT) * 2.0), Color("ffe2a8"))
+	# Where the dog will bark from: the far side.
+	var stand: Vector2 = from - way * carried.dog_short(met) * Biome.CELL * by
+	for i: int in 8:
+		_dot(stand + Vector2(cos(TAU * i / 8.0), sin(TAU * i / 8.0) * 0.5) * 22.0, 0.8)
 
 
 ## A power that is round her: a ring of dots as far as it reaches, faint

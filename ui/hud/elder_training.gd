@@ -34,13 +34,14 @@ const OFFER: String = "You know your class already. Shall I show you how it is d
 const POWER_OFFER: String = "A new power has come to you. Shall I show you?"
 const POWER_WORDS: Dictionary[StringName, String] = {
 	&"trap": "Throw your Shock trap where a big animal will walk. It holds it still for a moment and gives it a start. It is never hurt.",
+	&"dog": "A dog has come to stay at your side. Tap its button and it runs at a big animal and barks it back. It never bites.",
 	&"wind": "Wind blows a big animal back the way it came. It lands on its feet.",
 	&"blink": "Blink takes you a few steps away in a wink. Use it when something is too close.",
 	&"stomp": "Stomp shakes the ground around you. A big animal close by stops still for a moment. It is never hurt.",
 	&"sweep": "Sweep spins you right round. Near a big animal your sword stays at your hip, and the rush of air makes it hop back.",
 }
 const POWER_PROMPTS: Dictionary[StringName, String] = {
-	&"trap": "Tap the Shock trap", &"wind": "Tap Wind", &"blink": "Tap Blink",
+	&"trap": "Tap the Shock trap", &"dog": "Tap your dog", &"wind": "Tap Wind", &"blink": "Tap Blink",
 	&"stomp": "Tap Stomp", &"sweep": "Tap Sweep",
 }
 ## The powers that are round her, with nothing to aim: held, the button
@@ -184,7 +185,11 @@ static func power_steps(power: StringName, practice: bool, grown: bool) -> Array
 	made.append([Kind.SAY, ("You have grown. " if grown else "") + String(POWER_WORDS[power]), grown])
 	if practice:
 		made.append([Kind.TAP, POWER_PROMPTS[power], false, power])
-		if ROUND_POWERS.has(power):
+		if power == PlayerAttack.DOG:
+			# The drag is the way the animal is to be driven.
+			made.append([Kind.SAY, "Now hold the button, drag the way you want the animal to go, and let go.", false])
+			made.append([Kind.AIM, "Hold, drag the way you want it to go, let go", false, power])
+		elif ROUND_POWERS.has(power):
 			made.append([Kind.SAY, "Now hold the button to see how far it reaches. Slide off it and let go.", false])
 			made.append([Kind.AIM, "Hold, slide off, let go", false, power])
 		else:

@@ -344,7 +344,7 @@ func _run() -> void:
 	await stand(cell_world(Vector2i(212, 80)))
 	await wait(0.3)
 	check(prompt() == "Stand near a straw dummy" and (attack().get(&"auto_shots") as int) == 0, "inside the fence, away from the dummies: the prompt for the automatic attack")
-	check(button.is_visible_in_tree() and button.get(&"power") == &"arrow" and second.is_visible_in_tree() and (second.get(&"locked_level") as int) == 5 and not blink.is_visible_in_tree(), "the Whistling arrow's button is there and the shock trap's is locked until level 5")
+	check(button.is_visible_in_tree() and button.get(&"power") == &"arrow" and second.is_visible_in_tree() and (second.get(&"locked_level") as int) == 5 and blink.is_visible_in_tree() and (blink.get(&"locked_level") as int) == 7, "the Whistling arrow's button is there, the shock trap's is locked until level 5 and the dog's until 7")
 	await shot("t2_prompt")
 	await stand(cell_world(Vector2i(207, 84)))
 	await wait(0.4)

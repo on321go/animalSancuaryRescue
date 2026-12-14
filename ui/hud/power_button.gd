@@ -225,6 +225,12 @@ static func draw_icon(on: CanvasItem, c: Vector2, power: StringName, fade: float
 		on.draw_set_transform(c, 0.0, Vector2(2.0, 2.0))
 		on.draw_texture_rect_region(ShockTrap.SHEET, Rect2(-ShockTrap.PIVOT + Vector2(0, 6), ShockTrap.FRAME), Rect2(Vector2(4, 0) * ShockTrap.FRAME, ShockTrap.FRAME), Color(1, 1, 1, fade))
 		on.draw_set_transform(Vector2.ZERO)
+	elif power == PlayerAttack.DOG:
+		# Her dog: its head, from its own picture, at twice its size.
+		var head: Rect2 = Rect2(20, 0, 38, 38)
+		on.draw_set_transform(c, 0.0, Vector2(2.0, 2.0))
+		on.draw_texture_rect_region(Dog.CALM, Rect2(-head.size / 2.0 + Vector2(-1, 1), head.size), head, Color(1, 1, 1, fade))
+		on.draw_set_transform(Vector2.ZERO)
 	elif power == PlayerAttack.ICE:
 		# Ice: a snowflake.
 		var frost: Color = Color(Color("4aa8e0"), fade)

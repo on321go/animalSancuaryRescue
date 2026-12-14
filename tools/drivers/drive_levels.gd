@@ -6,8 +6,8 @@ extends SceneTree
 ## only a note. A bear scared off is two points and its note says so; level
 ## 5 has its banner with 'New power: Shock trap', the button is unlocked,
 ## the elder's mark is back and her offer shows the power with a tap and an
-## aim to try; then her card is the class card again. Level 7 is a plain
-## banner for a Hunter. A change to the Mage at level 7 has all three, and
+## aim to try; then her card is the class card again. Level 7's banner
+## names a Hunter's dog (drive_dog has the dog itself). A change to the Mage at level 7 has all three, and
 ## 'Not now' still has her words on Wind and Blink. A Mage at level 4 has
 ## two locked buttons. 'Powers: all' unlocks; the settings' '+5 points'.
 ## PHASE=2: the points and the powers shown are saved.
@@ -327,7 +327,7 @@ func _run() -> void:
 	check(state.call(&"points_line") == "3 points to Level 2" and state.call(&"next_power_line") == "", "7 points: '3 points to Level 2', and no power named with no class")
 	state.set(&"points", 9)
 	check(state.call(&"points_line") == "1 point to Level 2", "9 points: '1 point to Level 2'")
-	check(state.call(&"powers_held", &"hunter", 4) == 1 and state.call(&"powers_held", &"hunter", 5) == 2 and state.call(&"powers_held", &"hunter", 7) == 2 and state.call(&"powers_held", &"mage", 6) == 2 and state.call(&"powers_held", &"mage", 7) == 3 and state.call(&"powers_held", &"", 9) == 0, "powers held: one, two at level 5, three at 7 for the Mage, the Hunter's dog not among them")
+	check(state.call(&"powers_held", &"hunter", 4) == 1 and state.call(&"powers_held", &"hunter", 5) == 2 and state.call(&"powers_held", &"hunter", 7) == 3 and state.call(&"powers_held", &"mage", 6) == 2 and state.call(&"powers_held", &"mage", 7) == 3 and state.call(&"powers_held", &"", 9) == 0, "powers held: one, two at level 5, three at 7, for the Hunter (her dog) as for the Mage")
 	check(state.call(&"power_level", &"arrow") == 1 and state.call(&"power_level", &"trap") == 5 and state.call(&"power_level", &"wind") == 5 and state.call(&"power_level", &"blink") == 7, "the level each power comes at")
 
 	# A save from before points.
@@ -368,7 +368,7 @@ func _run() -> void:
 	var e: Node2D = elder()
 	await stand(cell_world(Vector2i(214, 83)))
 	await wait(0.4)
-	check(button.is_visible_in_tree() and second.is_visible_in_tree() and (second.get(&"locked_level") as int) == 5 and not blink.is_visible_in_tree(), "at her ground: the arrow's button, the shock trap's locked until 5, none for the dog")
+	check(button.is_visible_in_tree() and second.is_visible_in_tree() and (second.get(&"locked_level") as int) == 5 and blink.is_visible_in_tree() and blink.get(&"power") == &"dog" and (blink.get(&"locked_level") as int) == 7, "at her ground: the arrow's button, the shock trap's locked until 5, the dog's until 7")
 	check(not test_script.call(&"has_power", &"trap") and test_script.call(&"has_power", &"arrow"), "she has the arrow and not the trap")
 	await shot("l1_locked_hunter")
 	var seen: Image = await screen()
@@ -407,7 +407,7 @@ func _run() -> void:
 	party.call(&"close_banner")
 	await wait(0.5)
 	check((second.get(&"locked_level") as int) == 0 and second.is_visible_in_tree() and test_script.call(&"has_power", &"trap"), "the shock trap's button is unlocked at once")
-	check(state.call(&"next_power_line") == "", "nothing more named for a Hunter: the dog is not built")
+	check(state.call(&"next_power_line") == "Your dog at Level 7", "the next named for a Hunter is her dog, at level 7")
 	check((load("res://ui/hud/elder_training.gd") as Script).call(&"owes_power"), "the elder has a power to show")
 	await stand(cell_world(gate + Vector2i(1, 0)))
 	check(await mark_seen(e), "her mark is back")
@@ -447,10 +447,10 @@ func _run() -> void:
 	# --- Level 7 for a Hunter -------------------------------------------------------
 	state.call(&"add_points", 20)
 	await until(func() -> bool: return party.get(&"banner"), 4.0)
-	check(state.get(&"level") == 7 and party.get(&"title") == "Level 7!" and party.get(&"new_power") == &"" and (party.get(&"lines") as Array)[0] == "60 points", "level 7 is a plain banner for a Hunter (%s)" % str(party.get(&"lines")))
+	check(state.get(&"level") == 7 and party.get(&"title") == "Level 7!" and party.get(&"new_power") == &"dog" and (party.get(&"lines") as Array) == ["New power: Your dog", "The elder will show you"], "level 7's banner for a Hunter names her dog (%s)" % str(party.get(&"lines")))
 	party.call(&"close_banner")
 	await wait(0.5)
-	check(state.call(&"powers_held") == 2 and not (load("res://ui/hud/elder_training.gd") as Script).call(&"owes_power"), "two powers still, and nothing for the elder to show")
+	check(state.call(&"powers_held") == 3 and (load("res://ui/hud/elder_training.gd") as Script).call(&"owes_power"), "three powers now, and the elder has the dog to show")
 
 	# --- A change to the Mage at level 7 --------------------------------------------
 	state.set(&"learned_class", &"mage")

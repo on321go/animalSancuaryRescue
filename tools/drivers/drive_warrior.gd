@@ -579,7 +579,7 @@ func _run() -> void:
 
 	# --- Warrior off ------------------------------------------------------------
 	await set_class(&"")
-	check(not a.get(&"warrior") and not visual.get(&"sword") and not visual.get(&"sword_out") and button.get(&"power") == &"arrow" and stomp_button.get(&"power") == &"trap" and not sweep_button.is_visible_in_tree(), "no class again: the arrow and the trap are back, the third button and the sword are gone")
+	check(not a.get(&"warrior") and not visual.get(&"sword") and not visual.get(&"sword_out") and button.get(&"power") == &"arrow" and stomp_button.get(&"power") == &"trap" and sweep_button.get(&"power") == &"dog", "no class again: the arrow and the trap are back, the third button is the dog's and the sword is gone")
 	await stand(here)
 	put(near, here + Vector2(-3.0 * CELL, 0))
 	near.set(&"life", 6)

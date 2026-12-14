@@ -287,7 +287,7 @@ func _run() -> void:
 	var away: Vector2 = an_home + Vector2(60.0 * CELL, 0)
 	var view: Vector2 = root.get_visible_rect().size
 	var visual: Node = player.get(&"visual")
-	check(button.get(&"power") == &"arrow" and wind_button.get(&"power") == &"trap" and not blink_button.is_visible_in_tree() and not a.get(&"mage") and not visual.get(&"staff"), "Attack on with Mage off: the Hunter's arrow and trap, no third button, no staff")
+	check(button.get(&"power") == &"arrow" and wind_button.get(&"power") == &"trap" and blink_button.is_visible_in_tree() and blink_button.get(&"power") == &"dog" and not a.get(&"mage") and not visual.get(&"staff"), "Attack on with Mage off: the Hunter's arrow, trap and dog, no staff")
 
 	# --- Mage on ---------------------------------------------------------------
 	await switch_mage()
@@ -473,7 +473,7 @@ func _run() -> void:
 	# --- Mage off: the Hunter again ---------------------------------------------
 	await switch_mage()
 	await wait(0.2)
-	check(not a.get(&"mage") and not visual.get(&"staff") and button.get(&"power") == &"arrow" and wind_button.get(&"power") == &"trap" and not blink_button.is_visible_in_tree(), "Mage off: the arrow and the trap are back and Blink's button is gone")
+	check(not a.get(&"mage") and not visual.get(&"staff") and button.get(&"power") == &"arrow" and wind_button.get(&"power") == &"trap" and blink_button.get(&"power") == &"dog", "Mage off: the arrow and the trap are back and the third button is the dog's")
 	near.position = player.position + Vector2(-3.0 * CELL, 0)
 	near.set(&"life", 6)
 	a.set(&"_auto_wait", 0.0)

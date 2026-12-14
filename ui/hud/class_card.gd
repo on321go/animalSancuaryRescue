@@ -4,8 +4,8 @@ extends Control
 ## class'): three tiles, Hunter, Mage and Warrior, each with its picture, its
 ## automatic attack, its first power, the two that come at levels 5 and 7
 ## (greyed, with a padlock, until the player's level has them: Design Bible,
-## 'Powers by level and the level points (step C)'; the Hunter's dog is not
-## built and reads 'Soon') and a Learn button. A tap on a tile learns that class
+## 'Powers by level and the level points (step C)'; the Hunter's third is
+## her dog, at level 7) and a Learn button. A tap on a tile learns that class
 ## (GameState.learn_class) and puts the card away; the class the player has
 ## is marked, and changing costs nothing. The player stands still while it
 ## is up. Once her training is done (ElderTraining) a 'Train again' button

@@ -27,14 +27,14 @@ const POINTS_VISIT: int = 2
 ## The levels a class's second and third powers come at.
 const POWER_LEVELS: Array[int] = [5, 7]
 ## Each class's powers, in the order they come (PlayerAttack's names). The
-## Hunter's third, the dog, is not built: nothing comes to her at level 7.
+## Hunter's third is her dog (Design Bible: 'The Hunter's dog, as decided').
 const CLASS_POWERS: Dictionary[StringName, Array] = {
-	&"hunter": [&"arrow", &"trap"],
+	&"hunter": [&"arrow", &"trap", &"dog"],
 	&"mage": [&"ice", &"wind", &"blink"],
 	&"warrior": [&"charge", &"stomp", &"sweep"],
 }
 const POWER_NAMES: Dictionary[StringName, String] = {
-	&"arrow": "Whistling arrow", &"trap": "Shock trap", &"ice": "Ice", &"wind": "Wind", &"blink": "Blink",
+	&"arrow": "Whistling arrow", &"trap": "Shock trap", &"dog": "Your dog", &"ice": "Ice", &"wind": "Wind", &"blink": "Blink",
 	&"charge": "Charge", &"stomp": "Stomp", &"sweep": "Sweep",
 }
 ## Homes to find by the end of each phase (phase 1 first).
