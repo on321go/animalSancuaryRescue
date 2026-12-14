@@ -59,6 +59,10 @@ const CHARGE_SHORT_CELLS: float = 1.5
 const NOISE_SECONDS: float = 0.8
 const NOISE_LANDS: float = 0.2
 const CHARGE_LONGEST: float = 6.0
+## A pal called from farther off than this, and as far from the player (so
+## out of sight: one at home while she is at the elder's farm), starts its
+## run this many cells from what it runs at, on its own side of it.
+const CHARGE_FROM_CELLS: float = 12.0
 
 @export var follow_speed: float = 300.0
 ## When it has fallen a few cells behind.
@@ -217,6 +221,10 @@ func _process_charge(delta: float) -> void:
 			if not prey_about:
 				_charge_back()
 				return
+			var far: float = CHARGE_FROM_CELLS * Biome.CELL
+			if position.distance_to(_prey.position) > far and (_biome.player == null or position.distance_to(_biome.player.position) > far):
+				var from: Vector2 = _prey.position + (position - _prey.position).normalized() * far
+				position = _biome.cell_to_world(_biome.nearest_walkable(_biome.world_to_cell(from)))
 			charging = Charge.OUT
 			_charge_time = CHARGE_LONGEST
 			_charge_think = 0.0

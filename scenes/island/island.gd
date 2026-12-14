@@ -197,11 +197,23 @@ const LANDMARKS: Array[Array] = [
 	[Obstacle.Kind.WINDMILL, Vector2i(200, 75), Rect2i(-1, -1, 3, 2), 3.0],
 	[Obstacle.Kind.BARN, Vector2i(198, 82), Rect2i(-1, -1, 3, 2), 2.6],
 	[Obstacle.Kind.HAY_SHED, Vector2i(203, 82), Rect2i(-1, 0, 3, 1), 2.2],
+	# The elder's farmhouse, east of them, at the top of her training ground.
+	[Obstacle.Kind.FARMHOUSE, Vector2i(213, 76), Rect2i(-2, -1, 4, 2), 3.0],
 ]
 ## The fenced meadow in Sherman Mills, south of the barn: the fence stands on
 ## the cells round its edge, with a gap for a gate. Nothing else grows in it.
 const PADDOCK: Rect2i = Rect2i(199, 85, 10, 5)
 const PADDOCK_GATE: Vector2i = Vector2i(203, 85)
+## The elder's homestead (Design Bible: 'The elder's homestead'): her
+## training ground, fenced like the meadow and east of it, with a gate in its
+## west side, where she stands, and one in its south side, towards the road.
+const TRAINING: Rect2i = Rect2i(210, 79, 28, 9)
+const TRAINING_GATES: Array[Vector2i] = [Vector2i(210, 83), Vector2i(220, 87)]
+## Where the practice dummies are counted from (AttackTest.DUMMIES): two
+## cells in from the west gate.
+const TRAINING_BASE: Vector2i = Vector2i(212, 83)
+## The elder's cell: outside the west gate, a little to one side of it.
+const ELDER_CELL: Vector2i = Vector2i(208, 82)
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
 	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 81),
@@ -912,8 +924,13 @@ func _grow_meadow(rng: RandomNumberGenerator) -> void:
 			for dx: int in range(-reach, reach + 1):
 				if Vector2(dx, dy).length() <= landmark[3]:
 					kept_clear[(landmark[1] as Vector2i) + Vector2i(dx, dy)] = true
-	for y: int in range(PADDOCK.position.y - 1, PADDOCK.end.y + 1):
-		for x: int in range(PADDOCK.position.x - 1, PADDOCK.end.x + 1):
+	for fenced: Rect2i in [PADDOCK, TRAINING]:
+		for y: int in range(fenced.position.y - 1, fenced.end.y + 1):
+			for x: int in range(fenced.position.x - 1, fenced.end.x + 1):
+				kept_clear[Vector2i(x, y)] = true
+	# And the yard between the farm and the training ground's west gate.
+	for y: int in range(ELDER_CELL.y - 1, ELDER_CELL.y + 3):
+		for x: int in range(ELDER_CELL.x - 2, TRAINING.position.x):
 			kept_clear[Vector2i(x, y)] = true
 	for cell: Vector2i in _meadow_cells:
 		# Each cell throws its own dice, so a change to one part of the map
@@ -1030,14 +1047,20 @@ func _stand_landmarks() -> void:
 			_tree_spots.append(obstacle.position)
 	# The fence round the meadow: a rail along the top and bottom rows, and a
 	# rail down each side that reaches up to the row above.
-	for y: int in range(PADDOCK.position.y, PADDOCK.end.y):
-		for x: int in range(PADDOCK.position.x, PADDOCK.end.x):
+	_fence_round(PADDOCK, [PADDOCK_GATE])
+	# The same fence round the elder's training ground.
+	_fence_round(TRAINING, TRAINING_GATES)
+
+
+func _fence_round(fenced: Rect2i, gates: Array[Vector2i]) -> void:
+	for y: int in range(fenced.position.y, fenced.end.y):
+		for x: int in range(fenced.position.x, fenced.end.x):
 			var cell: Vector2i = Vector2i(x, y)
-			var left: bool = x == PADDOCK.position.x
-			var right: bool = x == PADDOCK.end.x - 1
-			var top: bool = y == PADDOCK.position.y
-			var bottom: bool = y == PADDOCK.end.y - 1
-			if cell == PADDOCK_GATE or not (left or right or top or bottom):
+			var left: bool = x == fenced.position.x
+			var right: bool = x == fenced.end.x - 1
+			var top: bool = y == fenced.position.y
+			var bottom: bool = y == fenced.end.y - 1
+			if gates.has(cell) or not (left or right or top or bottom):
 				continue
 			grid.set_point_solid(cell, true)
 			if top or bottom:

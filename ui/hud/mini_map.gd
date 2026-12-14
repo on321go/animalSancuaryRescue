@@ -85,8 +85,23 @@ func bell_world() -> Vector2:
 	return _island.sanctuary.bell.position
 
 
+## Where the elder stands while there is a class to learn from her, else
+## Vector2.INF: her farm is a walk from the sanctuary.
+func elder_world() -> Vector2:
+	if GameState.phase < 2 or GameState.learned_class != &"" or not is_instance_valid(_island):
+		return Vector2.INF
+	return _island.cell_to_world(Island.ELDER_CELL)
+
+
 func _draw_bear_and_shovel() -> void:
 	var beat: float = fmod(_time, 1.6) / 1.6
+	var elder: Vector2 = elder_world()
+	if elder != Vector2.INF:
+		# The mark over her head, small: a yellow dot that pulses.
+		var elder_at: Vector2 = marker_at(elder)
+		draw_arc(elder_at, 5.0 + beat * 8.0, 0.0, TAU, 20, Color(0.96, 0.79, 0.27, 1.0 - beat), 2.0, true)
+		draw_circle(elder_at, 5.5, Color("5a4a42"))
+		draw_circle(elder_at, 3.5, Color("f6c945"))
 	var bear: Vector2 = bear_world()
 	if bear != Vector2.INF:
 		# A brown bear's head; fainter while it is still in the woods.

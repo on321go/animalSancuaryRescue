@@ -300,7 +300,7 @@ func _run() -> void:
 	island = main.get_tree().get_first_node_in_group(&"island")
 	sanc = main.get_tree().get_first_node_in_group(&"sanctuary")
 	player = main.get_tree().get_first_node_in_group(&"player")
-	gate = (sanc.get(&"origin") as Vector2i) + Vector2i(20, 10)
+	gate = Vector2i(212, 83)  # Island.TRAINING_BASE: the dummies are counted from it
 	bar = hud_card("ActionBar")
 	test = hud_card("AttackTest")
 	button = test.get(&"button")
@@ -352,7 +352,7 @@ func _run() -> void:
 	var row_right: float = row.global_position.x + row.size.x
 	var gap: float = (tmid.x - 54.0) - row_right
 	check(row.visible and gap >= 60.0 and not test_call.is_visible_in_tree(), "the bear row is still there, %d px left of the trap's button at %d wide, and there is no second Call" % [int(gap), int(view.x)])
-	check(group(&"practice_dummy").is_empty() and group(&"animal_dummy").is_empty(), "no dummies stand: the test is off")
+	check(group(&"practice_dummy").size() == 3 and group(&"animal_dummy").size() == 1, "the test is off: the only dummies are the three at the elder's training ground")
 	await shot("v1_buttons")
 
 	# The Whistling arrow, tapped, from six cells: out of a bang's reach.
@@ -587,7 +587,7 @@ func _run() -> void:
 	check(int(a.get(&"auto_shots")) >= autos + 2, "the bear gone, the bow fires at the dummy again (%d)" % (int(a.get(&"auto_shots")) - autos))
 	await switch_test()
 	await wait(0.3)
-	check(attack() == null and dummies().is_empty() and not button.is_visible_in_tree(), "the test off and no class: nothing of it is left")
+	check(attack() == null and dummies().size() == 3 and not button.is_visible_in_tree(), "the test off and no class: nothing of it is left but the training ground's dummies")
 	# Nothing new is saved.
 	var saved: Dictionary = state.call(&"to_save")
 	check(saved.keys() == keys_before and saved.get("learned_class") == "", "the save has the same things in it as before, the class among them")

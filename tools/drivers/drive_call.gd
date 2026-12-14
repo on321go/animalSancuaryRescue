@@ -358,7 +358,7 @@ func _run() -> void:
 		check(stand_ins[0].position.distance_to(player.position) < 3.0 * CELL and player.call(&"call_target") == w and w.position.distance_to(player.position) > 8.0 * CELL, "with the stand-in animal two cells from the player and the wolf far off, Call still finds the wolf (%d px off)" % int(w.position.distance_to(player.position)))
 	attack_test.set(&"on", false)
 	await wait(0.5)
-	check(group(&"animal_dummy").is_empty() and player.call(&"call_target") == w and player.call(&"can_call"), "the test off again: the stand-in is gone and Call is as it was")
+	check(group(&"animal_dummy").size() == 1 and player.call(&"call_target") == w and player.call(&"can_call"), "the test off again: the only stand-in is the one at the elder's training ground and Call is as it was")
 	await click(center(call))
 	went = await watch(w, "")
 	check(went.size() == 3 and is_instance_valid(w) and float(w.get(&"nerve")) == 1.0 and w.call(&"is_about"), "from far away the three run to it and take three of its four parts (%s, %.2f left)" % [str(went), float(w.get(&"nerve")) if is_instance_valid(w) else -1.0])

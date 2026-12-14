@@ -5,8 +5,8 @@ extends Control
 ## powers and a Learn button. A tap on a tile learns that class
 ## (GameState.learn_class) and puts the card away; the class the player has
 ## is marked, and changing costs nothing. The player stands still while it
-## is up. It also keeps the elder standing by the sanctuary's east gate from
-## the moment phase 2 opens (the island is rebuilt each morning).
+## is up. It also keeps the elder standing at her farm (Island.ELDER_CELL)
+## from the moment phase 2 opens (the island is rebuilt each morning).
 
 const PANEL_SIZE: Vector2 = Vector2(780, 500)
 const TILE_SIZE: Vector2 = Vector2(340, 300)
@@ -109,7 +109,7 @@ func _process(_delta: float) -> void:
 	_done.position = panel.position + Vector2(PANEL_SIZE.x / 2.0 - 36.0, PANEL_SIZE.y - 84.0)
 
 
-## She stands by the gate in phase 2, and not before it.
+## She stands at her farm in phase 2, and not before it.
 func _keep_elder() -> void:
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
 	if island == null or island.sanctuary == null:
@@ -122,7 +122,7 @@ func _keep_elder() -> void:
 	for node: Node in standing:
 		if not node.is_queued_for_deletion():
 			return
-	var cell: Vector2i = island.nearest_walkable(island.sanctuary.origin + AttackTest.GATE + Elder.FROM_GATE)
+	var cell: Vector2i = island.nearest_walkable(Island.ELDER_CELL)
 	var elder: Elder = Elder.new()
 	island.grid.set_point_solid(cell, true)
 	elder.position = island.cell_to_world(cell) + Vector2(0, Biome.CELL * 0.3)

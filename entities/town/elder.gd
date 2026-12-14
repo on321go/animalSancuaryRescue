@@ -1,16 +1,15 @@
 class_name Elder
 extends Interactable
 ## The elder, who teaches a class (Design Bible: 'The elder, who teaches a
-## class'). She stands outside the sanctuary's east gate, at the practice
-## ground, once phase 2 has opened (ClassCard puts her there). Tapping her
+## class' and 'The elder's homestead'). She stands at her farm in Sherman
+## Mills, outside the west gate of her training ground (Island.ELDER_CELL),
+## once phase 2 has opened (ClassCard puts her there). Tapping her
 ## opens the card where the Hunter's or the Mage's class is learned, or
 ## changed, for nothing. A mark floats over her until a class is learned.
 ## Until Joey makes her own picture she is drawn with the shopkeeper's.
 
 ## Whose picture she is drawn with (art/town/pixel/<id>.png).
 const WHO: StringName = &"elder"
-## Where she stands, in cells from the gate (AttackTest.GATE).
-const FROM_GATE: Vector2i = Vector2i(2, -2)
 
 var _time: float = 0.0
 

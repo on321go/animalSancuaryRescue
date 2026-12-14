@@ -268,7 +268,7 @@ func _run() -> void:
 	island = main.get_tree().get_first_node_in_group(&"island")
 	sanc = main.get_tree().get_first_node_in_group(&"sanctuary")
 	player = main.get_tree().get_first_node_in_group(&"player")
-	gate = (sanc.get(&"origin") as Vector2i) + Vector2i(20, 10)
+	gate = Vector2i(212, 83)  # Island.TRAINING_BASE: the dummies are counted from it
 	root.get_node("Events").connect(&"journey_noted", func(text: String) -> void: notes.append(text))
 	test = hud_card("AttackTest")
 	button = test.get(&"button")
@@ -277,6 +277,36 @@ func _run() -> void:
 	var card: Control = hud_card("ClassCard")
 	var visual: Node = player.get(&"visual")
 	check(elder() == null and state.get(&"learned_class") == &"" and card != null and not card.get(&"showing") and test != null, "a new game: no elder, no class, the card put away")
+	# Her homestead (Design Bible: 'The elder's homestead'): the farmhouse and
+	# the fenced training ground are part of the island from the start; the
+	# dummies and she herself come with phase 2.
+	var grid: AStarGrid2D = island.get(&"grid")
+	var consts: Dictionary = (island.get_script() as Script).get_script_constant_map()
+	var ground: Rect2i = consts.TRAINING
+	var gates: Array = consts.TRAINING_GATES
+	var house: Node2D = null
+	for thing: Node in (island.get(&"entities") as Node).get_children():
+		if thing.get(&"kind") != null and thing.get(&"cell") == Vector2i(213, 76) and thing.get_script() == load("res://entities/props/obstacle.gd") and int(thing.get(&"kind")) == int((load("res://entities/props/obstacle.gd") as Script).get_script_constant_map().Kind.FARMHOUSE):
+			house = thing
+	var house_solid: bool = true
+	for dy: int in [-1, 0]:
+		for dx: int in range(-2, 2):
+			house_solid = house_solid and grid.is_point_solid(Vector2i(213, 76) + Vector2i(dx, dy))
+	check(house != null and house_solid, "the farmhouse stands north of the training ground and its cells are blocked")
+	var fenced: bool = true
+	var open_inside: bool = true
+	for y: int in range(ground.position.y, ground.end.y):
+		for x: int in range(ground.position.x, ground.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			var edge: bool = x == ground.position.x or x == ground.end.x - 1 or y == ground.position.y or y == ground.end.y - 1
+			if edge:
+				fenced = fenced and grid.is_point_solid(c) != gates.has(c)
+			else:
+				open_inside = open_inside and not grid.is_point_solid(c)
+	check(ground == Rect2i(210, 79, 28, 9) and gates == [Vector2i(210, 83), Vector2i(220, 87)] and fenced and open_inside, "the training ground: a fence on every cell round it but its west and south gates, open ground inside")
+	var from_gate: Vector2i = (sanc.get(&"origin") as Vector2i) + Vector2i(21, 10)
+	check(grid.get_id_path(from_gate, gate).size() > 0 and grid.get_id_path(from_gate, Vector2i(207, 83)).size() > 0, "a way to walk from the sanctuary's east gate to her yard and into the ground (%d cells)" % grid.get_id_path(from_gate, gate).size())
+	check(dummies().is_empty() and group(&"animal_dummy").is_empty() and hud_card("MiniMap").call(&"elder_world") == Vector2.INF, "phase 1: no dummies there and no dot on the mini-map")
 	state.set(&"homes_found", 20)
 	state.set(&"level", 3)
 	state.set(&"celebrated_level", 3)
@@ -294,10 +324,21 @@ func _run() -> void:
 		quit(1)
 		return
 	var cell: Vector2i = island.call(&"world_to_cell", e.position)
-	check(cell == gate + Vector2i(2, -2) and (island.get(&"grid") as AStarGrid2D).is_point_solid(cell), "phase 2: she stands two cells east and two north of the gate, on a cell of her own (%s)" % str(cell - gate))
+	check(cell == Vector2i(208, 82) and grid.is_point_solid(cell) and cell == consts.ELDER_CELL, "phase 2: she stands at her farm, outside the training ground's west gate, on a cell of her own (%s)" % str(cell))
+	var where: Array = []
+	for d: Node2D in dummies():
+		where.append((island.call(&"world_to_cell", d.position) as Vector2i) - gate)
+	check(where.size() == 3 and where.has(Vector2i(4, 2)) and where.has(Vector2i(13, 2)) and group(&"animal_dummy").size() == 1 and island.call(&"world_to_cell", animal().position) == gate + Vector2i(17, 0), "three straw dummies and the stand-in animal stand in the ground, test off and no class (%s)" % str(where))
+	check(attack() == null and not button.is_visible_in_tree(), "with no class: no attack on her and no buttons there")
+	var dot: Vector2 = hud_card("MiniMap").call(&"elder_world")
+	check(dot != Vector2.INF and island.call(&"world_to_cell", dot) == cell, "the mini-map marks where she is while there is a class to learn")
+	await stand(cell_world(Vector2i(207, 84)))
+	await shot("h1_yard")
+	await stand(cell_world(Vector2i(213, 79)))
+	await shot("h2_house")
 	await stand(cell_world(gate + Vector2i(1, 0)))
 	check(await mark_seen(e), "a mark floats over her (read from the screen)")
-	check((rows()[2] as Array) == [false, "Learn a class", "At the east gate"], "the Journey page's row says where")
+	check((rows()[2] as Array) == [false, "Learn a class", "At the elder's farm"], "the Journey page's row says where")
 	await shot("e0_elder")
 
 	# --- Her card ---------------------------------------------------------------
@@ -317,7 +358,18 @@ func _run() -> void:
 	check(((state.call(&"to_save") as Dictionary).get("learned_class") as String) == "mage", "the class is in the save")
 	await stand(cell_world(gate + Vector2i(1, 0)))
 	check(not await mark_seen(e), "her mark is gone")
-	check(not button.is_visible_in_tree() and not wind_button.is_visible_in_tree() and not blink_button.is_visible_in_tree() and group(&"practice_dummy").is_empty(), "no power buttons and no dummies with no bear out")
+	check(hud_card("MiniMap").call(&"elder_world") == Vector2.INF, "and the mini-map's dot with it")
+	await wait(0.3)
+	check(button.is_visible_in_tree() and wind_button.is_visible_in_tree() and blink_button.is_visible_in_tree() and button.get(&"power") == &"ice", "inside the training ground her three buttons show, with no bear out")
+	await shot("h3_ground")
+	await stand(cell_world(Vector2i(207, 84)))
+	await wait(0.3)
+	check(not button.is_visible_in_tree() and not wind_button.is_visible_in_tree() and not blink_button.is_visible_in_tree(), "outside its fence, no power buttons with no bear out")
+	await stand(cell_world((sanc.get(&"origin") as Vector2i) + Vector2i(21, 10)))
+	await wait(0.3)
+	check(not button.is_visible_in_tree(), "nor at the sanctuary's gate")
+	var bolts_before: int = int(a.get(&"bolt_shots"))
+	var autos_before: int = int(a.get(&"auto_shots"))
 	await shot("e2_staff")
 
 	# --- A bear's visit as a Mage ------------------------------------------------
@@ -336,7 +388,7 @@ func _run() -> void:
 	var ring: float = float(b.get(&"ring"))
 	check(button.is_visible_in_tree() and wind_button.is_visible_in_tree() and blink_button.is_visible_in_tree() and button.get(&"power") == &"ice" and wind_button.get(&"power") == &"wind" and blink_button.get(&"power") == &"blink", "with a bear out: Ice, Wind and Blink at the right thumb")
 	await wait(1.6)
-	check(int(a.get(&"bolt_shots")) == 0 and int(a.get(&"auto_shots")) == 0, "the staff's bolt is put away: nothing fired in two seconds four cells from the bear")
+	check(int(a.get(&"bolt_shots")) == bolts_before and int(a.get(&"auto_shots")) == autos_before, "the staff's bolt is put away: nothing fired in two seconds four cells from the bear")
 	var was: Vector2 = b.position
 	await click(center(button))
 	await until(func() -> bool: return b.call(&"is_held"), 2.0)

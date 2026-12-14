@@ -5,10 +5,7 @@ extends Control
 ## build, and the settings' "Attack" test button flips `on`. Nothing of it is
 ## saved, and it is off at each start.
 ##
-## While on: the player carries a PlayerAttack, three practice dummies stand
-## outside the sanctuary's gate (put back each morning, when the island is
-## rebuilt) with a stand-in animal beyond them (AnimalDummy, which can only
-## be startled), and the power's button sits at the lower right, with the
+## While on: the player carries a PlayerAttack and the power's button sits at the lower right, with the
 ## pals' Call button up and to the left of it (Design Bible: 'The Call button
 ## in the test and the Whistling arrow's short wait'), and the shock trap's
 ## button left of it and a little lower (Design Bible: 'The shock trap, in
@@ -20,9 +17,16 @@ extends Control
 ## (GameState.learned_class), test or no test, in every build: she carries
 ## her PlayerAttack all the time, and the Hunter's arrow and trap, or the
 ## Mage's Ice, Wind and Blink, show in the same places while a bear or a
-## wolf is out, beside the action bar's Bang, Carrot or Egg, and Call. No
-## dummies and no second Call then. The test itself (`on`) can only be
-## switched on from a debug build's settings.
+## wolf is out, beside the action bar's Bang, Carrot or Egg, and Call. The
+## test itself (`on`) can only be switched on from a debug build's settings.
+##
+## And it keeps the elder's training ground (Design Bible: 'The elder's
+## homestead'): from phase 2, in every build, three practice dummies stand
+## in the fenced ground at her farm (put back each morning, when the island
+## is rebuilt) with a stand-in animal beyond them (AnimalDummy, which can
+## only be startled). A player with a class has her power buttons and Call
+## while she is inside the fence. With the test on the dummies stand there
+## in any phase.
 
 static var on: bool = false
 ## A Mage (the class learned) has the staff's bolt for the bow; Ice on the
@@ -43,16 +47,14 @@ const TRAP_FROM: Vector2 = Vector2(-150.0, 14.0)
 const TRAP_SIDE: float = 108.0
 ## Blink's middle from Ice's: straight above, the paw's size.
 const BLINK_FROM: Vector2 = Vector2(0.0, -130.0)
-## The gate: where the road leaves the sanctuary to the east, from the
-## sanctuary's corner, and each dummy from the gate: [cells, cells it walks
-## to each side].
-const GATE: Vector2i = Vector2i(20, 10)
+## Each dummy from the training ground's base (Island.TRAINING_BASE): [cells,
+## cells it walks to each side].
 const DUMMIES: Array[Array] = [
 	[Vector2i(4, 2), 0.0],
 	[Vector2i(8, -2), 2.5],
 	[Vector2i(13, 2), 0.0],
 ]
-## The stand-in animal, from the gate: four cells east of the far dummy.
+## The stand-in animal, from the base: four cells east of the far dummy.
 const ANIMAL: Vector2i = Vector2i(17, 0)
 ## The aim line: a square every so many screen pixels, in the joystick's big
 ## pixels.
@@ -96,7 +98,7 @@ func _ready() -> void:
 
 func _on_call_pressed() -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
-	if on and player and player.can_call():
+	if player and player.can_call() and (on or (GameState.learned_class != &"" and at_ground(get_tree().get_first_node_in_group(&"island") as Island, player.position))):
 		player.call_pals()
 
 
@@ -121,6 +123,7 @@ func _process(_delta: float) -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
 	var learned: bool = GameState.learned_class != &""
+	_keep_ground(island)
 	if not (on or learned) or player == null or island == null:
 		_clear(player)
 		return
@@ -129,12 +132,6 @@ func _process(_delta: float) -> void:
 		carried = PlayerAttack.new()
 		carried.name = "Attack"
 		player.add_child(carried)
-	if not on:
-		# A class learned and the test off: no dummies stand.
-		_take_dummies()
-		_for_island = island
-	elif _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty() or get_tree().get_nodes_in_group(&"animal_dummy").is_empty():
-		_put_dummies(island)
 	# A bear or a wolf is out: the action bar shows its row, Call among it.
 	var visit: bool = player.bear() != null or player.wolf_time()
 	# A Mage if that is the class learned; the Hunter otherwise.
@@ -153,7 +150,10 @@ func _process(_delta: float) -> void:
 	blink_button.attack = carried
 	# While one power aims, the other's button and the paw are put away, so
 	# the drag has the corner to itself.
-	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit)
+	# A class learned and the test off: her buttons show in a visit, and at
+	# the elder's training ground.
+	var training: bool = learned and not visit and at_ground(island, player.position)
+	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training)
 	button.visible = shown and not trap_button.aiming and not blink_button.aiming
 	trap_button.visible = shown and not button.aiming and not blink_button.aiming
 	blink_button.visible = shown and as_mage and not button.aiming and not trap_button.aiming
@@ -161,7 +161,7 @@ func _process(_delta: float) -> void:
 	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
 	blink_button.position = button.position + button.size / 2.0 + BLINK_FROM - blink_button.size * blink_button.scale / 2.0
 	# Call: its badge counts the player's pals, grey with none.
-	call_button.visible = on and shown and not visit and not button.aiming and not trap_button.aiming and not blink_button.aiming
+	call_button.visible = (on or training) and shown and not visit and not button.aiming and not trap_button.aiming and not blink_button.aiming
 	call_button.position = button.position + button.size / 2.0 + CALL_FROM - call_button.size / 2.0
 	call_button.cooldown = player.bear_cooldown_ratio(Player.CALL)
 	call_button.count = GameState.pals().size()
@@ -194,19 +194,33 @@ func _clear(player: Player) -> void:
 		blink_button.attack = null
 		call_button.visible = false
 		queue_redraw()
-	_for_island = null
 	if not on and GameState.learned_class == &"":
 		if player:
 			player.visual.staff = false
 			var carried: Node = player.get_node_or_null(^"Attack")
 			if carried:
 				carried.queue_free()
-		for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
-			node.queue_free()
-		for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
-			node.queue_free()
 		for node: Node in get_tree().get_nodes_in_group(&"shock_trap"):
 			node.queue_free()
+
+
+## Inside the fence of the elder's training ground.
+static func at_ground(island: Island, world_pos: Vector2) -> bool:
+	return island != null and Island.TRAINING.grow(-1).has_point(island.world_to_cell(world_pos))
+
+
+## The dummies stand at the elder's training ground from phase 2, or while
+## the test is on; they are stood again when the island has been rebuilt.
+func _keep_ground(island: Island) -> void:
+	if island == null or island.sanctuary == null:
+		return
+	if not (on or GameState.phase >= 2):
+		if _for_island != null:
+			_take_dummies()
+			_for_island = null
+		return
+	if _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty() or get_tree().get_nodes_in_group(&"animal_dummy").is_empty():
+		_put_dummies(island)
 
 
 func _take_dummies() -> void:
@@ -221,7 +235,7 @@ func _put_dummies(island: Island) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"shock_trap"):
 		node.queue_free()
 	_for_island = island
-	var gate: Vector2i = island.sanctuary.origin + GATE
+	var gate: Vector2i = Island.TRAINING_BASE
 	for spot: Array in DUMMIES:
 		var cell: Vector2i = island.nearest_walkable(gate + (spot[0] as Vector2i))
 		var dummy: PracticeDummy = PracticeDummy.new()

@@ -223,7 +223,7 @@ func _run() -> void:
 	island = main.get_tree().get_first_node_in_group(&"island")
 	sanc = main.get_tree().get_first_node_in_group(&"sanctuary")
 	player = main.get_tree().get_first_node_in_group(&"player")
-	gate = (sanc.get(&"origin") as Vector2i) + Vector2i(20, 10)
+	gate = Vector2i(212, 83)  # Island.TRAINING_BASE: the dummies are counted from it
 	var keys_before: Array = (state.call(&"to_save") as Dictionary).keys()
 	test = hud_card("AttackTest")
 	check(OS.is_debug_build() and test != null, "a debug build has the attack test in its HUD")
@@ -346,7 +346,8 @@ func _run() -> void:
 	place_animal(an_home + Vector2(60.0 * CELL, 0))
 	# With nothing in reach a tap throws it four cells the way she faces; a
 	# third throw takes the oldest away.
-	await stand(an_home + Vector2(4.0 * CELL, 0))
+	# From the ground's north-west corner, clear of the dummies and of its fence.
+	await stand(cell_world(gate + Vector2i(0, -3)))
 	player.get(&"visual").call(&"face", 1.0)
 	a.set(&"_trap_cooldown", 0.0)
 	await click(tmid)
