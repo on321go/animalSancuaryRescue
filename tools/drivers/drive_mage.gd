@@ -8,12 +8,13 @@ extends SceneTree
 ## tapped: the nearest dummy frozen four seconds and one taken, its own wait
 ## of eight seconds; nothing in reach, nothing spent; at the animal, frozen
 ## two and a half seconds with nothing taken from its ring. Aimed by a held
-## drag: the world slowed, the other buttons away, a burst six cells off
-## freezing the dummies within a cell and a half and not one two cells off.
+## drag: the world slowed, the other buttons away, a burst at the first
+## dummy or animal on its line wherever along it that is, or six cells off
+## with nothing on it, freezing what is within a cell and a half.
 ## Wind, tapped: a dummy pushed three cells and one taken; aimed: every dummy
-## on the gust and none beside it; the animal blown back three cells, one
-## part. Blink: three cells the way she faces, five along an aim, through a
-## dummy that is left alone, four seconds between. Mage off again: the bow.
+## the whirlwind passes over and none beside it; the animal blown back three
+## cells, one part. Blink: three cells the way she faces, five along an aim,
+## through a dummy that is left alone, one second between. Mage off again: the bow.
 ## The save's keys are unchanged.
 ## No phase 2: nothing new is saved.
 var out: String = OS.get_environment("SHOTS")
@@ -299,7 +300,7 @@ func _run() -> void:
 	check(script_test.get(&"mage") and a.get(&"mage") and visual.get(&"staff") and button.get(&"power") == &"ice" and wind_button.get(&"power") == &"wind" and blink_button.get(&"power") == &"blink", "Mage on: the staff, Ice on the first button, Wind on the second, Blink on a third")
 	check(blink_button.is_visible_in_tree() and bmid.distance_to(mid + Vector2(0, -130)) < 1.5 and is_equal_approx(blink_button.size.x * blink_button.scale.x, 108.0) and mid.distance_to(Vector2(view.x - 150.0, view.y - 170.0)) < 1.5 and wmid.distance_to(mid + Vector2(-150, 14)) < 1.5, "Ice where the arrow's button is, Wind where the trap's is, Blink straight above Ice at the paw's size")
 	check(bmid.distance_to(center(call)) >= 108.0 and bmid.distance_to(mid) >= 116.0 and call.is_visible_in_tree() and bmid.y - 54.0 > 250.0, "Blink is clear of Call by %d px and of Ice by %d, and under the mini-map" % [int(bmid.distance_to(center(call)) - 108.0), int(bmid.distance_to(mid) - 116.0)])
-	check(float(waits[&"ice"]) == 8.0 and float(waits[&"wind"]) == 5.0 and float(waits[&"blink"]) == 4.0, "the waits: Ice 8, Wind 5, Blink 4")
+	check(float(waits[&"ice"]) == 8.0 and float(waits[&"wind"]) == 5.0 and float(waits[&"blink"]) == 1.0, "the waits: Ice 8, Wind 5, Blink 1")
 
 	# --- The staff's bolt ------------------------------------------------------
 	near.position = far.position + Vector2(-9.0 * CELL, 0)
@@ -362,8 +363,8 @@ func _run() -> void:
 	check(not an.call(&"is_held") and an.get(&"state") == 0 and float(an.get(&"nerve")) == 5.0 and int(an.get(&"runs")) == 0, "free after two and a half seconds, standing, unhurt")
 	# Aimed by a held drag: a burst six cells off.
 	place_animal(away)
-	near.position = far.position + Vector2(-2.5 * CELL, 0)
-	walker.position = far.position + Vector2(-1.5 * CELL, 0)
+	near.position = far.position + Vector2(-3.0 * CELL, 0)
+	walker.position = far.position + Vector2(-1.0 * CELL, 0)
 	await stand_by(far, 4.0)
 	await calm()
 	await mouse(mid, true)
@@ -375,9 +376,34 @@ func _run() -> void:
 	check(is_equal_approx(Engine.time_scale, 1.0) and shots_out() == 1, "let go: the world runs again and the shard is thrown")
 	await until(func() -> bool: return shots_out() == 0, 2.0)
 	await wait(0.1)
-	check(int(near.get(&"life")) == 5 and int(walker.get(&"life")) == 5 and float(near.get(&"frozen")) > 2.5 and float(walker.get(&"frozen")) > 2.5 and float(near.get(&"frozen")) <= 3.0, "the burst six cells off freezes both dummies within a cell and a half for three seconds, one each")
-	check(int(far.get(&"life")) == 6 and float(far.get(&"frozen")) == 0.0, "and not the one two cells from it")
+	check(int(far.get(&"life")) == 5 and int(walker.get(&"life")) == 5 and float(far.get(&"frozen")) > 2.5 and float(walker.get(&"frozen")) > 2.5 and float(far.get(&"frozen")) <= 3.0, "it bursts at the first dummy on its line, four cells along and not at the end of its reach: that one and the one a cell behind it frozen three seconds, one each")
+	check(int(near.get(&"life")) == 6 and float(near.get(&"frozen")) == 0.0, "and not the one three cells behind it")
 	await shot("m5_burst")
+	# Nothing on its line: it bursts at the end of its reach.
+	near.position = far.position + Vector2(-20.0 * CELL, 0)
+	walker.position = far.position + Vector2(-22.0 * CELL, 0)
+	var far_home: Vector2 = far.position
+	far.position = far_home + Vector2(-24.0 * CELL, 0)
+	await calm()
+	await wait(1.6)
+	a.call(&"ice_aimed", Vector2.LEFT)
+	await until(func() -> bool: return shots_out() == 0, 2.0)
+	var novas: Array[Node2D] = []
+	for c: Node in player.get_parent().get_children():
+		var sc: Script = c.get_script()
+		if sc and sc.get_global_name() == "OnceFx" and int(c.get(&"kind")) == 10:
+			novas.append(c as Node2D)
+	check(novas.size() == 1 and absf((player.position.x - novas[0].position.x) - 6.0 * CELL) < 3.0, "with nothing on its line it bursts six cells off (%s)" % (str(player.position.x - novas[0].position.x) if novas.size() == 1 else str(novas.size())))
+	far.position = far_home
+	# At the animal on its line, three cells along.
+	place_animal(far_home + Vector2(1.0 * CELL, 0))
+	far.position = far_home + Vector2(-24.0 * CELL, 0)
+	await calm()
+	a.call(&"ice_aimed", Vector2.LEFT)
+	await until(func() -> bool: return shots_out() == 0, 2.0)
+	check(int(an.get(&"freezes")) == 2 and an.call(&"is_held") and float(an.get(&"nerve")) == 6.0, "an animal on its line three cells along is frozen there, nothing taken")
+	far.position = far_home
+	place_animal(away)
 
 	# --- Wind ------------------------------------------------------------------
 	near.position = far.position + Vector2(-9.0 * CELL, 0)
@@ -385,7 +411,9 @@ func _run() -> void:
 	await calm()
 	var was: Vector2 = far.position
 	await click(wmid)
-	await wait(0.5)
+	await wait(0.3)
+	await shot("m6_whirl")
+	await wait(0.7)
 	check(int(a.get(&"wind_casts")) == 1 and absf((was.x - far.position.x) - 3.0 * CELL) < 4.0 and int(far.get(&"life")) == 5 and not a.call(&"ready_for", &"wind") and a.call(&"ready_for", &"ice"), "a tap on Wind pushes the dummy three cells back and takes one (%d px)" % int(was.x - far.position.x))
 	# Aimed: two on the gust, one beside it.
 	far.position = was
@@ -397,9 +425,9 @@ func _run() -> void:
 	var near_was: Vector2 = near.position
 	var walker_was: Vector2 = walker.position
 	a.call(&"wind_aimed", Vector2.LEFT)
-	await wait(0.3)
+	await wait(0.45)
 	await shot("m6_gale")
-	await wait(0.3)
+	await wait(0.8)
 	check(absf((was.x - far.position.x) - 3.0 * CELL) < 4.0 and absf((near_was.x - near.position.x) - 3.0 * CELL) < 4.0 and int(far.get(&"life")) == 5 and int(near.get(&"life")) == 5, "aimed: both dummies on the gust are pushed three cells, one each")
 	check(walker.position.distance_to(walker_was) < 1.0 and int(walker.get(&"life")) == 6, "and the one two cells beside it is not")
 	# The animal.
@@ -410,7 +438,7 @@ func _run() -> void:
 	place_animal(was)
 	await calm()
 	await click(wmid)
-	await wait(1.3)
+	await wait(1.9)
 	check(int(an.get(&"blows")) == 1 and is_equal_approx(float(an.get(&"nerve")), 5.0) and absf((was.x - an.position.x) - 3.0 * CELL) < 6.0 and an.get(&"state") == 0, "the animal is blown back three cells and one part of its ring goes; it stands there unhurt (%d px)" % int(was.x - an.position.x))
 
 	# --- Blink -----------------------------------------------------------------
@@ -428,10 +456,10 @@ func _run() -> void:
 	from = player.position
 	await click(bmid)
 	check(int(a.get(&"blinks")) == 1 and player.position.distance_to(from) < 2.0, "a second tap during its wait does nothing")
-	await wait(3.6)
-	check(not a.call(&"ready_for", &"blink"), "Blink still waiting 3.7 seconds on")
+	await wait(0.4)
+	check(not a.call(&"ready_for", &"blink"), "Blink still waiting about 0.7 seconds on")
 	await wait(0.5)
-	check(a.call(&"ready_for", &"blink"), "and ready after four")
+	check(a.call(&"ready_for", &"blink"), "and ready after one")
 	player.get("camera").call(&"reset_smoothing")
 	await wait(0.2)
 	from = player.position

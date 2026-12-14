@@ -17,8 +17,8 @@ Reads from art_assets (on Joey's Mac, not in git) and writes:
   art/combat/pixel/staff.png        the staff with the blue crystal, the third of the weapon
                                     trio, upright, two source pixels to one
   art/effects/pixel/arrow_flight.png, arrow_hit.png, hit_spark.png, wood_splinter.png,
-  static_burst.png, electrified.png, and the Mage's: arcane_bolt.png, arcane_hit.png,
-  ice_shard.png, freeze_encase.png, ice_shatter.png, frost_nova.png, gale_tunnel.png,
+  static_burst.png, electrified.png, and the Mage's: fireball.png, fireball_hit.png,
+  ice_shard.png, freeze_encase.png, ice_shatter.png, frost_nova.png, tornado.png,
   blink_out.png, teleport_in.png
                                     the PVFX Foundry pack's hard-edged sheets, as they are
 
@@ -52,13 +52,13 @@ EFFECTS = {
     "static_burst": "lightning/static-burst",
     "electrified": "status/electrified",
     # The Mage: the staff's bolt, Ice, Wind and Blink.
-    "arcane_bolt": "projectiles/arcane-bolt-flight",
-    "arcane_hit": "projectiles/arcane-bolt-impact",
+    "fireball": "projectiles/fireball-flight",
+    "fireball_hit": "projectiles/fireball-impact",
     "ice_shard": "projectiles/ice-shard-flight",
     "freeze_encase": "ice/freeze-encase",
     "ice_shatter": "ice/ice-shatter",
     "frost_nova": "ice/frost-nova",
-    "gale_tunnel": "wind/gale-tunnel",
+    "tornado": "wind/tornado",
     "blink_out": "arcane/blink-out",
     "teleport_in": "arcane/teleport-in",
 }

@@ -61,7 +61,7 @@ const TRAPS_OUT: int = 2
 const ICE: StringName = &"ice"
 const WIND: StringName = &"wind"
 const BLINK: StringName = &"blink"
-const MAGE_WAITS: Dictionary[StringName, float] = {ICE: 8.0, WIND: 5.0, BLINK: 4.0}
+const MAGE_WAITS: Dictionary[StringName, float] = {ICE: 8.0, WIND: 5.0, BLINK: 1.0}
 const BOLT_SECONDS: float = 1.2
 const BOLT_DAMAGE: int = 1
 const ICE_TAP_CELLS: float = 6.0
@@ -512,69 +512,57 @@ func ice_aimed(direction: Vector2) -> bool:
 	return true
 
 
-## A gust takes a dummy `way`: it loses a little and is pushed as many of
-## the push's cells as there is ground for.
-func _push(dummy: PracticeDummy, way: Vector2) -> void:
+## A whirlwind takes a dummy `way`: it loses a little and is pushed as many
+## of the push's cells as there is ground for.
+func push(dummy: PracticeDummy, way: Vector2) -> void:
+	var biome: Biome = player().get(&"_biome") as Biome
 	var cells: float = WIND_PUSH
-	while cells > 0.0 and _biome_of(dummy) != null and not _biome_of(dummy).is_walkable(_biome_of(dummy).world_to_cell(dummy.position + way * cells * Biome.CELL)):
+	while cells > 0.0 and biome != null and not biome.is_walkable(biome.world_to_cell(dummy.position + way * cells * Biome.CELL)):
 		cells -= 1.0
 	dummy.hit(WIND_DAMAGE, way, cells)
 	_fx(OnceFx.Kind.DUST, dummy.position)
 
 
-func _biome_of(_dummy: PracticeDummy) -> Biome:
-	return player().get(&"_biome") as Biome
+## A whirlwind sets off from her along `way` and goes `reach` pixels.
+func _whirl(way: Vector2, reach: float) -> void:
+	var who: Player = player()
+	who.visual.shoot(way, BOW_SECONDS)
+	var wind: Whirlwind = Whirlwind.new()
+	wind.attack = self
+	wind.position = who.position + way * Biome.CELL * 0.5
+	wind.way = way
+	wind.reach = reach - Biome.CELL * 0.5
+	who.get_parent().add_child(wind)
+	_spend_mage(WIND)
+	wind_casts += 1
 
 
-## Wind, tapped: a gust at the nearest dummy or animal in reach. A dummy is
-## pushed back and loses a little; an animal is blown back and startled.
+## Wind, tapped: a whirlwind at the nearest dummy or animal in reach. A dummy
+## is pushed back and loses a little; an animal is blown back and startled.
 func wind_tap() -> bool:
 	if not ready_for(WIND):
 		return false
 	var who: Player = player()
 	var target: PracticeDummy = nearest(WIND_TAP_CELLS)
 	var animal: Node2D = _mage_animal(WIND_TAP_CELLS)
-	var way: Vector2
+	var to: Vector2
 	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
-		way = (animal.position - who.position).normalized()
-		animal.call(&"blow", way, WIND_PUSH, WIND_SCARE)
+		to = animal.position - who.position
 	elif target != null:
-		way = (target.position - who.position).normalized()
-		_push(target, way)
+		to = target.position - who.position
 	else:
 		return false
-	who.visual.shoot(way, BOW_SECONDS)
-	_fx(OnceFx.Kind.GUST, _hand() + way * 70.0, way.angle())
-	_spend_mage(WIND)
-	wind_casts += 1
+	_whirl(to.normalized(), to.length() + Biome.CELL * 0.25)
 	return true
 
 
-## Wind, aimed: a gust along `direction` that takes every dummy, and the
-## animal, standing on it.
+## Wind, aimed: a whirlwind along `direction` that takes every dummy, and
+## the animal, it passes over.
 func wind_aimed(direction: Vector2) -> bool:
 	if not ready_for(WIND) or direction == Vector2.ZERO:
 		return false
-	var who: Player = player()
-	var way: Vector2 = direction.normalized()
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
-		var dummy: PracticeDummy = node as PracticeDummy
-		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and _on_gust(dummy.position, way):
-			_push(dummy, way)
-	for animal: Node2D in animals(get_tree()):
-		if animal.has_method(&"blow") and _on_gust(animal.position, way):
-			animal.call(&"blow", way, WIND_PUSH, WIND_SCARE)
-	who.visual.shoot(way, BOW_SECONDS)
-	_fx(OnceFx.Kind.GALE, who.position + Vector2(0, -30) + way * WIND_CELLS * Biome.CELL * 0.5, way.angle(), 1.5)
-	_spend_mage(WIND)
-	wind_casts += 1
+	_whirl(direction.normalized(), WIND_CELLS * Biome.CELL)
 	return true
-
-
-func _on_gust(at: Vector2, way: Vector2) -> bool:
-	var to: Vector2 = at - player().position
-	var along: float = to.dot(way)
-	return along >= 0.0 and along <= WIND_CELLS * Biome.CELL and absf(to.cross(way)) <= WIND_HALF_CELLS * Biome.CELL
 
 
 ## Blink, tapped: the way she faces. Aimed: along `direction`, farther.

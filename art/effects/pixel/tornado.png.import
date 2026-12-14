@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kxmyjs75w0da"
-path="res://.godot/imported/arcane_bolt.png-fe316636e4c12f90ab33f4862017fdca.ctex"
+uid="uid://bonafx8hb062h"
+path="res://.godot/imported/tornado.png-e2ed30957587c4dd2e3dd004fbffce65.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/effects/pixel/arcane_bolt.png"
-dest_files=["res://.godot/imported/arcane_bolt.png-fe316636e4c12f90ab33f4862017fdca.ctex"]
+source_file="res://art/effects/pixel/tornado.png"
+dest_files=["res://.godot/imported/tornado.png-e2ed30957587c4dd2e3dd004fbffce65.ctex"]
 
 [params]
 

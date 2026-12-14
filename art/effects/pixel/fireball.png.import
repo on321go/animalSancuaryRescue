@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cur20hneoygvq"
-path="res://.godot/imported/gale_tunnel.png-22763e0c4a36e735cd7584ad02b739c7.ctex"
+uid="uid://cdnxkbgta5kak"
+path="res://.godot/imported/fireball.png-eaf8947845d47f41562a37f5fbc23204.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/effects/pixel/gale_tunnel.png"
-dest_files=["res://.godot/imported/gale_tunnel.png-22763e0c4a36e735cd7584ad02b739c7.ctex"]
+source_file="res://art/effects/pixel/fireball.png"
+dest_files=["res://.godot/imported/fireball.png-eaf8947845d47f41562a37f5fbc23204.ctex"]
 
 [params]
 

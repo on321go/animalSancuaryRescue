@@ -20,7 +20,8 @@ var _view: StringName = &"side"
 ## The bow: seconds it still shows, and the way it points.
 const BOW: Texture2D = preload("res://art/combat/pixel/bow.png")
 var _bow_left: float = 0.0
-## A Mage: shoot() shows her casting stance and her staff, not the bow.
+## A Mage: she carries her staff all the time, and shoot() raises it in her
+## casting stance; no bow.
 const STAFF: Texture2D = preload("res://art/combat/pixel/staff.png")
 var staff: bool = false
 var _bow_toward: Vector2 = Vector2.RIGHT
@@ -118,11 +119,15 @@ func _draw() -> void:
 	else:
 		draw_texture(picture, Vector2(roundf(-extent.x / 2.0), -extent.y + 3.0))
 	draw_set_transform(Vector2.ZERO)
-	if _bow_left > 0.0 and not sitting and staff:
-		# The staff upright in her leading fist, leaning the way she casts.
-		var side: float = signf(_bow_toward.x) if absf(_bow_toward.x) > 0.01 else _facing
+	if staff and not sitting:
+		# The staff: carried upright at her side, and raised in her leading
+		# fist, leaning the way she casts, while she casts.
+		var side: float = signf(_bow_toward.x) if _bow_left > 0.0 and absf(_bow_toward.x) > 0.01 else _facing
 		var extent_staff: Vector2 = STAFF.get_size()
-		draw_set_transform(Vector2(28.0 * side, -50.0), 0.25 * side)
+		if _bow_left > 0.0:
+			draw_set_transform(Vector2(28.0 * side, -50.0), 0.25 * side)
+		else:
+			draw_set_transform(Vector2(19.0 * side, -30.0 + bob), 0.08 * side)
 		draw_texture(STAFF, (-extent_staff / 2.0).round())
 		draw_set_transform(Vector2.ZERO)
 	elif _bow_left > 0.0 and not sitting:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lpcxrcekfeo7"
-path="res://.godot/imported/arcane_hit.png-1901779789a2e5d19d730f515cd26ca6.ctex"
+uid="uid://jbfep4us582p"
+path="res://.godot/imported/fireball_hit.png-d641153035d6afbd7beaf6367ed15c01.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/effects/pixel/arcane_hit.png"
-dest_files=["res://.godot/imported/arcane_hit.png-1901779789a2e5d19d730f515cd26ca6.ctex"]
+source_file="res://art/effects/pixel/fireball_hit.png"
+dest_files=["res://.godot/imported/fireball_hit.png-d641153035d6afbd7beaf6367ed15c01.ctex"]
 
 [params]
 
