@@ -1,7 +1,8 @@
 class_name PowerButton
 extends Control
 ## A power's button at the right thumb (Design Bible: 'The attack test on the
-## girl'): the Whistling arrow's, or with `power` set the shock trap's, each
+## girl'): the Whistling arrow's, or with `power` set the shock trap's, or
+## one of the Mage's (Ice, Wind, Blink), each
 ## with its own wait. A tap fires the power at once, at the nearest target. Held for a
 ## moment, the world slows to a tenth and the drag from the button's middle
 ## aims: letting go outside the button fires that way, letting go on it
@@ -179,6 +180,32 @@ func _draw() -> void:
 		# The shock trap: the pack's device on the ground, crackling.
 		draw_set_transform(c + sunk, 0.0, Vector2(2.0, 2.0))
 		draw_texture_rect_region(ShockTrap.SHEET, Rect2(-ShockTrap.PIVOT + Vector2(0, 6), ShockTrap.FRAME), Rect2(Vector2(4, 0) * ShockTrap.FRAME, ShockTrap.FRAME), Color(1, 1, 1, fade))
+		draw_set_transform(Vector2.ZERO)
+	elif power == PlayerAttack.ICE:
+		# Ice: a snowflake.
+		var frost: Color = Color(Color("4aa8e0"), fade)
+		for i: int in 3:
+			var arm: Vector2 = Vector2.UP.rotated(PI / 3.0 * i) * 34.0
+			draw_line(c + sunk - arm, c + sunk + arm, frost, 7.0, true)
+			for end: float in [-1.0, 1.0]:
+				draw_line(c + sunk + arm * end * 0.62, c + sunk + arm * end * 0.62 + arm.rotated(0.9 * end) * 0.3 * end, frost, 5.0, true)
+				draw_line(c + sunk + arm * end * 0.62, c + sunk + arm * end * 0.62 + arm.rotated(-0.9 * end) * 0.3 * end, frost, 5.0, true)
+		draw_circle(c + sunk, 7.0, Color(Color("d8f2ff"), fade))
+	elif power == PlayerAttack.WIND:
+		# Wind: three lines blowing to the right, the ends curling.
+		var air: Color = Color(Color("6fae9a"), fade)
+		for i: int in 3:
+			var y: float = -20.0 + i * 20.0
+			var reach: float = 26.0 - absf(i - 1) * 10.0 + 8.0
+			draw_line(c + sunk + Vector2(-34, y), c + sunk + Vector2(reach, y), air, 6.5, true)
+			draw_arc(c + sunk + Vector2(reach, y - 8.0), 8.0, -PI / 2.0, PI / 2.0, 8, air, 6.5, true)
+	elif power == PlayerAttack.BLINK:
+		# Blink: a spark with four points, and where she was.
+		var spark: Color = Color(Color("9a6ae0"), fade)
+		draw_set_transform(c + sunk)
+		draw_colored_polygon(PackedVector2Array([Vector2(8, -34), Vector2(16, -8), Vector2(42, 0), Vector2(16, 8), Vector2(8, 34), Vector2(0, 8), Vector2(-26, 0), Vector2(0, -8)]), spark)
+		for i: int in 3:
+			draw_circle(Vector2(-40.0 + i * 3.0, 22.0 - i * 9.0), 4.0 - i, Color(Color("c9a8ff"), fade))
 		draw_set_transform(Vector2.ZERO)
 	else:
 		# The Whistling arrow: an arrow going up and to the right, and its sound.

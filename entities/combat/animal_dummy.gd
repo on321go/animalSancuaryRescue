@@ -10,7 +10,9 @@ extends Node2D
 ## It is not a Wolf or a Bear: it starts no visit, eats nothing, is not in
 ## the groups "bear" or "animal", and nothing of it is saved. Attacks find it
 ## in the group "animal_dummy", and only to startle it; a shock trap also
-## holds it still for a moment, which takes nothing more. The pals can be
+## holds it still for a moment, which takes nothing more. The Mage's Ice
+## freezes it where it stands and takes nothing at all (freeze); her Wind
+## blows it back and startles it (blow). The pals can be
 ## called at it (the group "call_target"): a pal's noise startles it too.
 ## The picture is the wolf's, at the wolf's height.
 
@@ -44,6 +46,9 @@ var startles: int = 0
 var runs: int = 0
 ## Times a shock trap has held it still.
 var stuns: int = 0
+## Times Ice has frozen it, and times Wind has blown it back.
+var freezes: int = 0
+var blows: int = 0
 
 var _biome: Biome
 var _home: Vector2
@@ -57,6 +62,8 @@ var _time: float = 0.0
 var _hold: float = 0.0
 var _run_next: bool = false
 var _run_to: Vector2
+## Seconds of ice still on it, for the bits that break off as it ends.
+var _frozen: float = 0.0
 
 static var _pictures: Dictionary[String, Texture2D] = {}
 
@@ -108,6 +115,38 @@ func shock(from: Vector2, parts: float, hold: float) -> bool:
 	crackle.lasts = hold
 	add_child(crackle)
 	return startle(from, parts)
+
+
+## The Mage's Ice closes over it. It is not hurt and loses nothing: it
+## stands frozen for `hold` seconds, its ring not filling back, and then the
+## ice breaks off it. False if it has already turned to go.
+func freeze(hold: float) -> bool:
+	if not is_about():
+		return false
+	freezes += 1
+	_hold = maxf(_hold, hold)
+	_frozen = hold
+	var ice: OnceFx = OnceFx.new()
+	ice.kind = OnceFx.Kind.ENCASE
+	ice.stays = hold
+	ice.speed = 4.0
+	# Seen through, so that what is in it still shows.
+	ice.modulate.a = 0.8
+	ice.scale = Vector2(1.3, 1.3)
+	add_child(ice)
+	return true
+
+
+## The Mage's Wind blows it `cells` along `way`, as far as it can stand, and
+## startles it: `parts` of its ring go. It is not hurt. False if it has
+## already turned to go.
+func blow(way: Vector2, cells: float, parts: float) -> bool:
+	if not startle(position - way.normalized() * Biome.CELL, parts):
+		return false
+	blows += 1
+	if state == State.FLINCH and not _run_next:
+		_to = _far_along(way.normalized(), cells)
+	return true
 
 
 ## A noise at `from` (a place on the ground). `parts` of the ring go (one,
@@ -164,6 +203,12 @@ func _far_along(way: Vector2, cells: float) -> Vector2:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _frozen > 0.0:
+		_frozen = maxf(0.0, _frozen - delta)
+		if _frozen <= 0.0:
+			var bits: OnceFx = OnceFx.new()
+			bits.kind = OnceFx.Kind.SHATTER
+			add_child(bits)
 	match state:
 		State.STANDING, State.FLINCH:
 			_quiet += delta

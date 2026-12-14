@@ -154,6 +154,20 @@ func _ready() -> void:
 			hunter.queue_redraw()
 		)
 		_panel.add_child(hunter)
+		# And the Mage, on the attack test's ground: with Attack on, the staff
+		# and Ice, Wind and Blink in place of the bow, the arrow and the trap.
+		# Not saved; off at each start.
+		var mage: BaseButton = BaseButton.new()
+		mage.name = "TestMage"
+		mage.focus_mode = Control.FOCUS_NONE
+		mage.size = TEST_HALF_SIZE
+		mage.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22 + TEST_HALF_SIZE.y + 4)
+		mage.draw.connect(func() -> void: _draw_test_half(mage, "Mage: " + ("on" if AttackTest.mage else "off"), Color("e6dcf6") if AttackTest.mage else Color("f4e3c8")))
+		mage.pressed.connect(func() -> void:
+			AttackTest.mage = not AttackTest.mage
+			mage.queue_redraw()
+		)
+		_panel.add_child(mage)
 	visible = false
 
 

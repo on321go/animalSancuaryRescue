@@ -23,6 +23,11 @@ extends Control
 ## bar's Bang, Carrot or Egg, and Call. No dummies and no second Call then.
 
 static var on: bool = false
+## With the test on: a Mage, not a Hunter (the settings' 'Mage' button). The
+## staff's bolt for the bow; Ice on the arrow's button, Wind on the trap's,
+## and Blink on a third, straight above Ice (Design Bible: 'The Mage's
+## powers on the test ground'). Not saved; off at each start.
+static var mage: bool = false
 
 ## The button's middle, in from the right edge (and the safe area) and up
 ## from the bottom: the joystick's place, mirrored.
@@ -35,6 +40,8 @@ const CALL_SIDE: float = 108.0
 ## of the paw, and its size, the paw's.
 const TRAP_FROM: Vector2 = Vector2(-150.0, 14.0)
 const TRAP_SIDE: float = 108.0
+## Blink's middle from Ice's: straight above, the paw's size.
+const BLINK_FROM: Vector2 = Vector2(0.0, -130.0)
 ## The gate: where the road leaves the sanctuary to the east, from the
 ## sanctuary's corner, and each dummy from the gate: [cells, cells it walks
 ## to each side].
@@ -54,6 +61,8 @@ const DOT_GAP: float = 18.0
 var button: PowerButton
 ## The shock trap's button: the same kind, with its own power and wait.
 var trap_button: PowerButton
+## The Mage's third: Blink. Shown only while she is a Mage.
+var blink_button: PowerButton
 ## The pals' button: Player.call_pals, the action bar's Call by another door.
 var call_button: ActionButton
 var _for_island: Node
@@ -70,6 +79,11 @@ func _ready() -> void:
 	trap_button.scale = Vector2.ONE * (TRAP_SIDE / PowerButton.SIDE)
 	trap_button.visible = false
 	add_child(trap_button)
+	blink_button = PowerButton.new()
+	blink_button.power = PlayerAttack.BLINK
+	blink_button.scale = Vector2.ONE * (TRAP_SIDE / PowerButton.SIDE)
+	blink_button.visible = false
+	add_child(blink_button)
 	call_button = ActionButton.new()
 	call_button.icon = &"call"
 	call_button.custom_minimum_size = Vector2(CALL_SIDE, CALL_SIDE)
@@ -122,17 +136,32 @@ func _process(_delta: float) -> void:
 		_put_dummies(island)
 	# A bear or a wolf is out: the action bar shows its row, Call among it.
 	var visit: bool = player.bear() != null or player.wolf_time()
+	# A Mage only on the test ground: in a visit with the test off she is
+	# the Hunter she has learned to be.
+	var as_mage: bool = on and mage
+	carried.mage = as_mage
+	player.visual.staff = as_mage
+	var first: StringName = PlayerAttack.ICE if as_mage else PlayerAttack.ARROW
+	var second: StringName = PlayerAttack.WIND if as_mage else PlayerAttack.TRAP
+	if button.power != first:
+		button.drop()
+		trap_button.drop()
+		button.power = first
+		trap_button.power = second
 	button.attack = carried
 	trap_button.attack = carried
+	blink_button.attack = carried
 	# While one power aims, the other's button and the paw are put away, so
 	# the drag has the corner to itself.
 	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit)
-	button.visible = shown and not trap_button.aiming
-	trap_button.visible = shown and not button.aiming
+	button.visible = shown and not trap_button.aiming and not blink_button.aiming
+	trap_button.visible = shown and not button.aiming and not blink_button.aiming
+	blink_button.visible = shown and as_mage and not button.aiming and not trap_button.aiming
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
 	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
+	blink_button.position = button.position + button.size / 2.0 + BLINK_FROM - blink_button.size * blink_button.scale / 2.0
 	# Call: its badge counts the player's pals, grey with none.
-	call_button.visible = on and shown and not visit and not button.aiming and not trap_button.aiming
+	call_button.visible = on and shown and not visit and not button.aiming and not trap_button.aiming and not blink_button.aiming
 	call_button.position = button.position + button.size / 2.0 + CALL_FROM - call_button.size / 2.0
 	call_button.cooldown = player.bear_cooldown_ratio(Player.CALL)
 	call_button.count = GameState.pals().size()
@@ -147,6 +176,8 @@ func _process(_delta: float) -> void:
 	# While she aims the trap she turns the way it will go.
 	if trap_button.aiming and trap_button.aim_direction() != Vector2.ZERO:
 		player.visual.face(trap_button.aim_direction().x)
+	if blink_button.aiming and blink_button.aim_direction() != Vector2.ZERO:
+		player.visual.face(blink_button.aim_direction().x)
 	queue_redraw()
 
 
@@ -158,11 +189,15 @@ func _clear(player: Player) -> void:
 		trap_button.drop()
 		trap_button.visible = false
 		trap_button.attack = null
+		blink_button.drop()
+		blink_button.visible = false
+		blink_button.attack = null
 		call_button.visible = false
 		queue_redraw()
 	_for_island = null
 	if not on and GameState.learned_class != PlayerAttack.HUNTER:
 		if player:
+			player.visual.staff = false
 			var carried: Node = player.get_node_or_null(^"Attack")
 			if carried:
 				carried.queue_free()
@@ -198,10 +233,21 @@ func _put_dummies(island: Island) -> void:
 
 
 func _draw() -> void:
+	if blink_button.visible and blink_button.aiming and blink_button.attack != null:
+		# Blink: a line to where she will land, and a mark there.
+		_draw_trap_aim(blink_button, PlayerAttack.BLINK_CELLS, 0.35, Color("c9a8ff"))
+		return
 	if trap_button.visible and trap_button.aiming and trap_button.attack != null:
-		_draw_trap_aim()
+		if trap_button.power == PlayerAttack.WIND:
+			_draw_wind_aim()
+		else:
+			_draw_trap_aim()
 		return
 	if not button.visible or not button.aiming or button.attack == null:
+		return
+	if button.power == PlayerAttack.ICE:
+		# Ice: a line to where it will burst, and a ring as wide as the frost.
+		_draw_trap_aim(button, PlayerAttack.ICE_CELLS, PlayerAttack.ICE_BURST_CELLS, Color("9fe8ff"))
 		return
 	# The slowed world, a little darker, under the buttons and the cards.
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
@@ -233,24 +279,46 @@ func _dot(at: Vector2, strength: float) -> void:
 
 ## The trap's aim: dots from her feet to where it will land, and a ring of
 ## dots there as wide as what sets it off.
-func _draw_trap_aim() -> void:
+## The gust's aim: its two edges, from her to as far as it blows.
+func _draw_wind_aim() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
 	var to_screen: Transform2D = get_viewport().get_canvas_transform()
-	var player: Player = trap_button.attack.player()
-	var from: Vector2 = to_screen * player.position
+	var from: Vector2 = to_screen * (trap_button.attack.player().position + Vector2(0, -30))
 	var way: Vector2 = trap_button.aim_direction()
 	if way == Vector2.ZERO:
 		for i: int in 16:
 			_dot(from + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
 		return
-	var to: Vector2 = to_screen * trap_button.attack.trap_spot(way)
+	var by: float = to_screen.get_scale().x
+	var length: float = PlayerAttack.WIND_CELLS * Biome.CELL * by
+	var half: Vector2 = way.orthogonal() * PlayerAttack.WIND_HALF_CELLS * Biome.CELL * by
+	var along: float = 36.0
+	while along <= length:
+		_dot(from + way * along + half, 1.0)
+		_dot(from + way * along - half, 1.0)
+		along += DOT_GAP
+
+
+func _draw_trap_aim(which: PowerButton = null, cells: float = PlayerAttack.TRAP_CELLS, ring_cells: float = ShockTrap.DUMMY_CELLS, tint: Color = Color("9fe8ff")) -> void:
+	if which == null:
+		which = trap_button
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
+	var to_screen: Transform2D = get_viewport().get_canvas_transform()
+	var player: Player = which.attack.player()
+	var from: Vector2 = to_screen * player.position
+	var way: Vector2 = which.aim_direction()
+	if way == Vector2.ZERO:
+		for i: int in 16:
+			_dot(from + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
+		return
+	var to: Vector2 = to_screen * which.attack.trap_spot(way, cells)
 	var length: float = from.distance_to(to)
 	var along: float = 36.0
 	while along < length - 12.0:
 		_dot(from + (to - from).normalized() * along, 1.0)
 		along += DOT_GAP
-	var reach: float = ShockTrap.DUMMY_CELLS * Biome.CELL * to_screen.get_scale().x
+	var reach: float = ring_cells * Biome.CELL * to_screen.get_scale().x
 	for i: int in 14:
 		_dot(to + Vector2(cos(TAU * i / 14.0), sin(TAU * i / 14.0) * 0.5) * reach, 1.0)
 	draw_rect(Rect2((to - Vector2(DOT, DOT)).snappedf(DOT), Vector2(DOT, DOT) * 2.0), Color("5a4a42"))
-	draw_rect(Rect2((to - Vector2(DOT, DOT)).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT)), Color("9fe8ff"))
+	draw_rect(Rect2((to - Vector2(DOT, DOT)).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT)), tint)

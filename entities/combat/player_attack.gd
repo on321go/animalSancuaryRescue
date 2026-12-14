@@ -55,12 +55,45 @@ const TRAP_COOLDOWN: float = 6.0
 const TRAP_TAP_CELLS: float = 5.0
 const TRAP_CELLS: float = 4.0
 const TRAPS_OUT: int = 2
+## The Mage (Design Bible: 'The Mage's powers on the test ground'): her
+## three powers and each one's wait, the staff's bolt, and each power's
+## numbers. Cells are cells, seconds are seconds.
+const ICE: StringName = &"ice"
+const WIND: StringName = &"wind"
+const BLINK: StringName = &"blink"
+const MAGE_WAITS: Dictionary[StringName, float] = {ICE: 8.0, WIND: 5.0, BLINK: 4.0}
+const BOLT_SECONDS: float = 1.2
+const BOLT_DAMAGE: int = 1
+const ICE_TAP_CELLS: float = 6.0
+const ICE_CELLS: float = 6.0
+const ICE_BURST_CELLS: float = 1.5
+const ICE_FREEZE: float = 4.0
+const ICE_BURST_FREEZE: float = 3.0
+const ICE_HOLD: float = 2.5
+const ICE_DAMAGE: int = 1
+const WIND_TAP_CELLS: float = 5.0
+const WIND_CELLS: float = 6.0
+const WIND_HALF_CELLS: float = 0.75
+const WIND_PUSH: float = 3.0
+const WIND_DAMAGE: int = 1
+const WIND_SCARE: float = 1.0
+const BLINK_TAP_CELLS: float = 3.0
+const BLINK_CELLS: float = 5.0
 
 ## Arrows loosed by the automatic attack, and the power's shots, since the
 ## test was switched on: for whoever is counting.
 var auto_shots: int = 0
 var power_shots: int = 0
 var trap_throws: int = 0
+## True while she is a Mage on the test ground (AttackTest sets it), and
+## what she has cast since the test was switched on.
+var mage: bool = false
+var bolt_shots: int = 0
+var ice_casts: int = 0
+var wind_casts: int = 0
+var blinks: int = 0
+## Seconds each of the Mage's powers still has to wait.
+var _mage_waits: Dictionary[StringName, float] = {}
 
 var _auto_wait: float = 0.0
 var _cooldown: float = 0.0
@@ -281,25 +314,43 @@ func _throw(spot: Vector2) -> void:
 # --- What a power's button asks, whichever power it is ----------------------
 
 func ready_for(power: StringName) -> bool:
+	if MAGE_WAITS.has(power):
+		return active() and _mage_waits.get(power, 0.0) <= 0.0
 	return trap_ready() if power == TRAP else power_ready()
 
 
 ## 1 = just used, 0 = ready again.
 func ratio_for(power: StringName) -> float:
+	if MAGE_WAITS.has(power):
+		return clampf(_mage_waits.get(power, 0.0) / MAGE_WAITS[power], 0.0, 1.0)
 	return clampf(_trap_cooldown / TRAP_COOLDOWN, 0.0, 1.0) if power == TRAP else power_ratio()
 
 
 func tap_for(power: StringName) -> bool:
+	match power:
+		ICE:
+			return ice_tap()
+		WIND:
+			return wind_tap()
+		BLINK:
+			return blink_tap()
 	return throw_trap_tap() if power == TRAP else fire_tap()
 
 
 func aimed_for(power: StringName, direction: Vector2) -> bool:
+	match power:
+		ICE:
+			return ice_aimed(direction)
+		WIND:
+			return wind_aimed(direction)
+		BLINK:
+			return blink_aimed(direction)
 	return throw_trap_aimed(direction) if power == TRAP else fire_aimed(direction)
 
 
 ## A tap during the wait: only the arrow's short wait keeps one.
 func early_for(power: StringName) -> bool:
-	return false if power == TRAP else tap_early()
+	return false if power == TRAP or MAGE_WAITS.has(power) else tap_early()
 
 
 func _spend() -> void:
@@ -329,6 +380,8 @@ func _loose(toward: Vector2) -> Arrow:
 func _process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_trap_cooldown = maxf(0.0, _trap_cooldown - delta)
+	for power: StringName in _mage_waits:
+		_mage_waits[power] = maxf(0.0, _mage_waits[power] - delta)
 	_auto_wait = maxf(0.0, _auto_wait - delta)
 	if not active():
 		_early_tap = false
@@ -341,8 +394,217 @@ func _process(delta: float) -> void:
 	var target: PracticeDummy = nearest(AUTO_CELLS)
 	if target == null:
 		return
+	if mage:
+		# The staff's bolt, by itself, in the bow's place.
+		_bolt(target)
+		auto_shots += 1
+		_auto_wait = BOLT_SECONDS
+		return
 	var arrow: Arrow = _loose(target.chest() - _hand())
 	arrow.target = target
 	arrow.damage = AUTO_DAMAGE
 	auto_shots += 1
 	_auto_wait = AUTO_SECONDS
+
+
+# --- The Mage ---------------------------------------------------------------
+# Design Bible: 'The Mage's powers on the test ground'. With `mage` set the
+# staff's bolt takes the bow's place and Ice, Wind and Blink the arrow's and
+# the trap's. They are for the test ground: towards an animal each has only
+# its harmless form, for the test's stand-in (what answers freeze and blow),
+# and none of them finds a real bear or wolf.
+
+## The automatic bolt, weaker than the bow.
+func _bolt(target: PracticeDummy) -> void:
+	var toward: Vector2 = target.chest() - _hand()
+	player().visual.shoot(toward, BOW_SECONDS)
+	var shot: MageShot = _shot(toward)
+	shot.target = target
+	shot.damage = BOLT_DAMAGE
+	bolt_shots += 1
+
+
+func _shot(toward: Vector2) -> MageShot:
+	var who: Player = player()
+	var shot: MageShot = MageShot.new()
+	shot.position = _hand() + toward.normalized() * 30.0
+	shot.rotation = toward.angle()
+	who.get_parent().add_child(shot)
+	return shot
+
+
+## The nearest animal within `cells` that the Mage's powers have a form for.
+func _mage_animal(cells: float) -> Node2D:
+	var who: Player = player()
+	var best: Node2D = null
+	var best_away: float = cells * Biome.CELL
+	for animal: Node2D in animals(get_tree()):
+		if not animal.has_method(&"freeze"):
+			continue
+		var away: float = animal.position.distance_to(who.position)
+		if away <= best_away:
+			best = animal
+			best_away = away
+	return best
+
+
+func _fx(kind: OnceFx.Kind, at: Vector2, turn: float = 0.0, big: float = 1.0) -> void:
+	var fx: OnceFx = OnceFx.new()
+	fx.kind = kind
+	fx.position = at
+	fx.rotation = turn
+	fx.scale = Vector2(big, big)
+	fx.z_index = 1
+	player().get_parent().add_child(fx)
+
+
+## Ice, tapped: a shard at the nearest dummy or animal in reach. A dummy is
+## frozen and loses a little; an animal is frozen for a moment by a shard
+## that lands beside it, and loses nothing. With none in reach nothing is
+## cast and nothing is spent.
+func ice_tap() -> bool:
+	if not ready_for(ICE):
+		return false
+	var who: Player = player()
+	var target: PracticeDummy = nearest(ICE_TAP_CELLS)
+	var animal: Node2D = _mage_animal(ICE_TAP_CELLS)
+	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
+		var toward: Vector2 = who.position - animal.position
+		var spot: Vector2 = animal.position + toward.normalized() * minf(BESIDE_CELLS * Biome.CELL, toward.length() * 0.5)
+		who.visual.shoot(spot - _hand(), BOW_SECONDS)
+		var beside: MageShot = _shot(spot - _hand())
+		beside.ice = true
+		beside.to_ground = true
+		beside.ground = spot
+		beside.beside = animal
+		beside.hold = ICE_HOLD
+	elif target != null:
+		who.visual.shoot(target.chest() - _hand(), BOW_SECONDS)
+		var shard: MageShot = _shot(target.chest() - _hand())
+		shard.ice = true
+		shard.target = target
+		shard.damage = ICE_DAMAGE
+		shard.freeze = ICE_FREEZE
+	else:
+		return false
+	_spend_mage(ICE)
+	ice_casts += 1
+	return true
+
+
+## Ice, aimed: thrown along `direction`, it bursts into frost where it lands
+## and freezes every dummy, and the animal, within the burst.
+func ice_aimed(direction: Vector2) -> bool:
+	if not ready_for(ICE) or direction == Vector2.ZERO:
+		return false
+	var spot: Vector2 = trap_spot(direction, ICE_CELLS)
+	player().visual.shoot(direction, BOW_SECONDS)
+	var shard: MageShot = _shot(spot - _hand())
+	shard.ice = true
+	shard.to_ground = true
+	shard.ground = spot
+	shard.burst_cells = ICE_BURST_CELLS
+	shard.damage = ICE_DAMAGE
+	shard.freeze = ICE_BURST_FREEZE
+	shard.hold = ICE_HOLD
+	_spend_mage(ICE)
+	ice_casts += 1
+	return true
+
+
+## A gust takes a dummy `way`: it loses a little and is pushed as many of
+## the push's cells as there is ground for.
+func _push(dummy: PracticeDummy, way: Vector2) -> void:
+	var cells: float = WIND_PUSH
+	while cells > 0.0 and _biome_of(dummy) != null and not _biome_of(dummy).is_walkable(_biome_of(dummy).world_to_cell(dummy.position + way * cells * Biome.CELL)):
+		cells -= 1.0
+	dummy.hit(WIND_DAMAGE, way, cells)
+	_fx(OnceFx.Kind.DUST, dummy.position)
+
+
+func _biome_of(_dummy: PracticeDummy) -> Biome:
+	return player().get(&"_biome") as Biome
+
+
+## Wind, tapped: a gust at the nearest dummy or animal in reach. A dummy is
+## pushed back and loses a little; an animal is blown back and startled.
+func wind_tap() -> bool:
+	if not ready_for(WIND):
+		return false
+	var who: Player = player()
+	var target: PracticeDummy = nearest(WIND_TAP_CELLS)
+	var animal: Node2D = _mage_animal(WIND_TAP_CELLS)
+	var way: Vector2
+	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
+		way = (animal.position - who.position).normalized()
+		animal.call(&"blow", way, WIND_PUSH, WIND_SCARE)
+	elif target != null:
+		way = (target.position - who.position).normalized()
+		_push(target, way)
+	else:
+		return false
+	who.visual.shoot(way, BOW_SECONDS)
+	_fx(OnceFx.Kind.GUST, _hand() + way * 70.0, way.angle())
+	_spend_mage(WIND)
+	wind_casts += 1
+	return true
+
+
+## Wind, aimed: a gust along `direction` that takes every dummy, and the
+## animal, standing on it.
+func wind_aimed(direction: Vector2) -> bool:
+	if not ready_for(WIND) or direction == Vector2.ZERO:
+		return false
+	var who: Player = player()
+	var way: Vector2 = direction.normalized()
+	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+		var dummy: PracticeDummy = node as PracticeDummy
+		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and _on_gust(dummy.position, way):
+			_push(dummy, way)
+	for animal: Node2D in animals(get_tree()):
+		if animal.has_method(&"blow") and _on_gust(animal.position, way):
+			animal.call(&"blow", way, WIND_PUSH, WIND_SCARE)
+	who.visual.shoot(way, BOW_SECONDS)
+	_fx(OnceFx.Kind.GALE, who.position + Vector2(0, -30) + way * WIND_CELLS * Biome.CELL * 0.5, way.angle(), 1.5)
+	_spend_mage(WIND)
+	wind_casts += 1
+	return true
+
+
+func _on_gust(at: Vector2, way: Vector2) -> bool:
+	var to: Vector2 = at - player().position
+	var along: float = to.dot(way)
+	return along >= 0.0 and along <= WIND_CELLS * Biome.CELL and absf(to.cross(way)) <= WIND_HALF_CELLS * Biome.CELL
+
+
+## Blink, tapped: the way she faces. Aimed: along `direction`, farther.
+func blink_tap() -> bool:
+	return _blink(trap_spot(Vector2(player().visual.facing(), 0.0), BLINK_TAP_CELLS))
+
+
+func blink_aimed(direction: Vector2) -> bool:
+	if direction == Vector2.ZERO:
+		return false
+	return _blink(trap_spot(direction, BLINK_CELLS))
+
+
+## She is gone from where she stands and is at `spot`. With nowhere to go
+## nothing happens and nothing is spent.
+func _blink(spot: Vector2) -> bool:
+	var who: Player = player()
+	if not ready_for(BLINK) or spot.distance_to(who.position) < Biome.CELL * 0.25:
+		return false
+	_fx(OnceFx.Kind.BLINK_OUT, who.position)
+	who.visual.face(spot.x - who.position.x)
+	who.stop()
+	who.position = spot
+	_fx(OnceFx.Kind.TELEPORT_IN, spot)
+	_spend_mage(BLINK)
+	blinks += 1
+	return true
+
+
+func _spend_mage(power: StringName) -> void:
+	_mage_waits[power] = MAGE_WAITS[power]
+	# The automatic bolt waits its turn after a power.
+	_auto_wait = maxf(_auto_wait, BOLT_SECONDS * 0.5)

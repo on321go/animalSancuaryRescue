@@ -12,8 +12,14 @@ Reads from art_assets (on Joey's Mac, not in git) and writes:
                                     shoot to the right, two source pixels to one
   art/combat/pixel/dummy.png        the Village pack's training dummy being hit: seven
                                     frames in a row, each cut to the same box
+  art/player/pixel/girl_cast.png    the girl casting, her fist thrown out, facing right:
+                                    Joey's action pose (07_54_06 PM-3), made the same way
+  art/combat/pixel/staff.png        the staff with the blue crystal, the third of the weapon
+                                    trio, upright, two source pixels to one
   art/effects/pixel/arrow_flight.png, arrow_hit.png, hit_spark.png, wood_splinter.png,
-  static_burst.png, electrified.png
+  static_burst.png, electrified.png, and the Mage's: arcane_bolt.png, arcane_hit.png,
+  ice_shard.png, freeze_encase.png, ice_shatter.png, frost_nova.png, gale_tunnel.png,
+  blink_out.png, teleport_in.png
                                     the PVFX Foundry pack's hard-edged sheets, as they are
 
 Run Godot with --import afterwards.
@@ -30,6 +36,10 @@ GIRL_SIZE = 7.4        # source pixels to one picture pixel, as for her other pi
 SHOOT_HEIGHT = 80      # her head then matches the standing picture's (90 tall, upright)
 POSE = "actio-avatars/ChatGPT Image Dec 11, 2026 at 07_54_05 PM-2.png"
 BOW = "actio-avatars/Drawn Ornate Bow with Taut String.png"
+CAST = "actio-avatars/ChatGPT Image Dec 11, 2026 at 07_54_06 PM-3.png"
+# The staff is the right-hand third of the trio's picture.
+TRIO = "actio-avatars/Fantasy JRPG Weapon Trio.png"
+STAFF_BOX = (990, 90, 1330, 960)
 DUMMY = "new-assets/Epic RPG World - The Village V2.2/NPCs/blacksmith/trainning dummy-hit1-noflash.png"
 DUMMY_FRAME = 128
 FX = "pvfx-foundry-thirteen-spritesheets/effects/%s/strict/grid/sprite-sheet.png"
@@ -41,6 +51,16 @@ EFFECTS = {
     # The shock trap: lying armed and going off, and what it stuns.
     "static_burst": "lightning/static-burst",
     "electrified": "status/electrified",
+    # The Mage: the staff's bolt, Ice, Wind and Blink.
+    "arcane_bolt": "projectiles/arcane-bolt-flight",
+    "arcane_hit": "projectiles/arcane-bolt-impact",
+    "ice_shard": "projectiles/ice-shard-flight",
+    "freeze_encase": "ice/freeze-encase",
+    "ice_shatter": "ice/ice-shatter",
+    "frost_nova": "ice/frost-nova",
+    "gale_tunnel": "wind/gale-tunnel",
+    "blink_out": "arcane/blink-out",
+    "teleport_in": "arcane/teleport-in",
 }
 
 
@@ -50,9 +70,9 @@ def keep(im, path):
     print(path, im.size)
 
 
-def girl(root):
+def girl(root, pose=POSE, out="art/player/pixel/girl_shoot.png"):
     cleaner.OUTLINE = 0.30
-    rgb, al = cleaner.clean(os.path.join(root, POSE), GIRL_SIZE)[:2]
+    rgb, al = cleaner.clean(os.path.join(root, pose), GIRL_SIZE)[:2]
     rgb = rgb.astype(int)
     al = al.copy()
     # The drawn shadow under her and the paper caught between her legs: pale and low.
@@ -70,7 +90,7 @@ def girl(root):
     im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
     im = im.crop(im.getbbox())
     im = im.resize((round(im.width * SHOOT_HEIGHT / im.height), SHOOT_HEIGHT), Image.NEAREST)
-    keep(im, "art/player/pixel/girl_shoot.png")
+    keep(im, out)
 
 
 def bow(root):
@@ -80,6 +100,16 @@ def bow(root):
     im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
     im = im.crop(im.getbbox()).transpose(Image.FLIP_LEFT_RIGHT)
     keep(im, "art/combat/pixel/bow.png")
+
+
+def staff(root):
+    cleaner.OUTLINE = 0.30
+    cut = "/tmp/staff_cut.png"
+    Image.open(os.path.join(root, TRIO)).convert("RGB").crop(STAFF_BOX).save(cut)
+    rgb, al = cleaner.clean(cut, 8.0, holes=400)[:2]
+    rgb, al = cleaner.halve(rgb, al, (0, 0))
+    im = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
+    keep(im.crop(im.getbbox()), "art/combat/pixel/staff.png")
 
 
 def dummy(root):
@@ -106,6 +136,8 @@ def effects(root):
 if __name__ == "__main__":
     root = sys.argv[1] if len(sys.argv) > 1 else "art_assets"
     girl(root)
+    girl(root, CAST, "art/player/pixel/girl_cast.png")
     bow(root)
+    staff(root)
     dummy(root)
     effects(root)

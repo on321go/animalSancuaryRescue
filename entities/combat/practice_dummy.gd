@@ -32,6 +32,9 @@ var hits: int = 0
 ## Seconds it is still stunned for (a shock trap), and the times it has been.
 var stunned: float = 0.0
 var stuns: int = 0
+## Seconds it is still frozen for (the Mage's Ice), and the times it has been.
+var frozen: float = 0.0
+var freezes: int = 0
 
 var _biome: Biome
 var _home: Vector2
@@ -102,8 +105,34 @@ func shock(seconds: float, amount: int) -> void:
 	add_child(crackle)
 
 
+## Ice closes over it: `amount` is taken, and if it still stands it is held
+## where it is for `seconds`, in the ice, which then breaks off it.
+func freeze(seconds: float, amount: int) -> void:
+	if not is_up():
+		return
+	freezes += 1
+	hit(amount, Vector2.ZERO)
+	if not is_up():
+		return
+	stunned = seconds
+	frozen = seconds
+	var ice: OnceFx = OnceFx.new()
+	ice.kind = OnceFx.Kind.ENCASE
+	ice.stays = seconds
+	ice.speed = 4.0
+	# Seen through, so that what is in it still shows.
+	ice.modulate.a = 0.8
+	add_child(ice)
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	if frozen > 0.0:
+		frozen = maxf(0.0, frozen - delta)
+		if frozen <= 0.0 and is_up():
+			var bits: OnceFx = OnceFx.new()
+			bits.kind = OnceFx.Kind.SHATTER
+			add_child(bits)
 	if _hit_time >= 0.0:
 		_hit_time += delta
 		if _hit_time >= FRAMES * FRAME_SECONDS:

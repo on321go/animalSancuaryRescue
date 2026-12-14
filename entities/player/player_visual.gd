@@ -20,6 +20,9 @@ var _view: StringName = &"side"
 ## The bow: seconds it still shows, and the way it points.
 const BOW: Texture2D = preload("res://art/combat/pixel/bow.png")
 var _bow_left: float = 0.0
+## A Mage: shoot() shows her casting stance and her staff, not the bow.
+const STAFF: Texture2D = preload("res://art/combat/pixel/staff.png")
+var staff: bool = false
 var _bow_toward: Vector2 = Vector2.RIGHT
 
 
@@ -102,10 +105,10 @@ func _draw() -> void:
 	elif _moving and fmod(_time, TAU) < PI:
 		named = &"step"
 	elif _bow_left > 0.0 and not _moving and not posed:
-		named = &"shoot"
+		named = &"cast" if staff else &"shoot"
 	var picture: Texture2D = _pixel_picture(named)
 	var extent: Vector2 = picture.get_size()
-	var flip: float = _facing if named == &"right" or named == &"step" or named == &"shoot" else 1.0
+	var flip: float = _facing if named == &"right" or named == &"step" or named == &"shoot" or named == &"cast" else 1.0
 	var bob: float = roundf(sin(_time * 2.0) * 2.0) if _moving and named != &"right" and named != &"step" else 0.0
 	var lean: float = 0.07 * _facing if _pose == &"reach" else 0.0
 	draw_set_transform(Vector2(0, bob), lean, Vector2(flip, 1.0))
@@ -115,7 +118,14 @@ func _draw() -> void:
 	else:
 		draw_texture(picture, Vector2(roundf(-extent.x / 2.0), -extent.y + 3.0))
 	draw_set_transform(Vector2.ZERO)
-	if _bow_left > 0.0 and not sitting:
+	if _bow_left > 0.0 and not sitting and staff:
+		# The staff upright in her leading fist, leaning the way she casts.
+		var side: float = signf(_bow_toward.x) if absf(_bow_toward.x) > 0.01 else _facing
+		var extent_staff: Vector2 = STAFF.get_size()
+		draw_set_transform(Vector2(28.0 * side, -50.0), 0.25 * side)
+		draw_texture(STAFF, (-extent_staff / 2.0).round())
+		draw_set_transform(Vector2.ZERO)
+	elif _bow_left > 0.0 and not sitting:
 		# The bow in her leading hand, turned the way the arrow goes; drawn
 		# the other way up when it points left, so its grip stays in her hand.
 		var out: Vector2 = Vector2(_bow_toward.x, _bow_toward.y * 0.6).normalized() * 30.0
