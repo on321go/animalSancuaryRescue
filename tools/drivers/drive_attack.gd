@@ -739,7 +739,8 @@ func _run() -> void:
 	var off: int = 0
 	for f: Node2D in friends:
 		if int(f.get(&"charging")) != 0: off += 1
-	check(off == 3 and call.disabled and float(player.call(&"bear_cooldown_ratio", -3)) > 0.9, "a tap sets all three off, and Call starts its twelve seconds")
+	check(off == 3 and call.disabled and float(player.call(&"bear_cooldown_ratio", -3)) > 0.9, "a tap sets all three off, and Call starts its wait")
+	check(is_equal_approx(float(player.get(&"_call_wait")), 2.0) and float(player.get(&"call_cooldown")) == 12.0, "called at the stand-in animal the wait is two seconds, a visit's twelve untouched (%.1f)" % float(player.get(&"_call_wait")))
 	check(int(a.get(&"power_shots")) == 0 and (a.call(&"power_ready") as bool) and (player.get(&"input_enabled") as bool), "the Whistling arrow is not spent by it, and the player is not held still")
 	# Two noises can land in one frame, so the startles are counted, not the
 	# frames in which the ring went down.
@@ -747,22 +748,30 @@ func _run() -> void:
 	var pictured: bool = false
 	var worst: int = 0
 	var whole: bool = true
+	var early: bool = false
 	while t_call < 12.0 and int(an.get(&"startles")) < 3:
 		await process_frame
 		t_call += root.get_process_delta_time()
+		early = early or (player.call(&"can_call") as bool)
 		worst = maxi(worst, int(an.get(&"state")))
 		whole = whole and is_equal_approx(6.0 - float(an.get(&"nerve")), float(int(an.get(&"startles"))))
 		if int(an.get(&"startles")) > 0 and not pictured:
 			pictured = true
 			await shot("h2_pal_noise")
 	check(int(an.get(&"startles")) == 3 and whole and is_equal_approx(float(an.get(&"nerve")), 3.0), "each pal's noise takes one whole part: three gone, three left (%.1f, %.1f s)" % [float(an.get(&"nerve")), t_call])
-	var ratio: float = player.call(&"bear_cooldown_ratio", -3)
-	check(not (player.call(&"can_call") as bool) and call.disabled and ratio > 0.05 and ratio < 0.95, "Call is on its wait (%.2f)" % ratio)
+	check(not early and not (player.call(&"can_call") as bool) and call.disabled, "until the last pal has made its noise Call stays faded (%.1f s in)" % t_call)
 	check(int(an.get(&"startles")) == 3 and worst <= 1 and an.get(&"life") == null and stuck().is_empty() and an.position.distance_to(an_home) > 20.0, "it was only startled: three flinches and hops, nothing stuck in it or the ground (%d px)" % int(an.position.distance_to(an_home)))
 	var nearest_pal: float = 1.0e9
 	for f: Node2D in friends:
 		nearest_pal = minf(nearest_pal, f.position.distance_to(an.position))
 	check(nearest_pal > CELL * 0.9, "no pal ran into it: the nearest stopped short (%.0f px)" % nearest_pal)
+	# Ready again once the two seconds are up and the last noise is made,
+	# with the pals from home still on their way back.
+	t_call += await until(func() -> bool: return player.call(&"can_call"), 4.0)
+	var trotting: int = 0
+	for f: Node2D in friends:
+		if int(f.get(&"charging")) == 4: trotting += 1
+	check((player.call(&"can_call") as bool) and t_call >= 1.95 and t_call < 5.0 and trotting >= 1, "Call is ready again %.1f s after the tap, with %d of the pals still trotting home" % [t_call, trotting])
 	# A pal at home wanders off its cushion again once it is back, so each is
 	# looked for near its cushion, not on it.
 	await until(func() -> bool: return int(friends[0].get(&"charging")) == 0 and int(friends[1].get(&"charging")) == 0 and int(friends[2].get(&"charging")) == 0, 9.0)
@@ -791,7 +800,35 @@ func _run() -> void:
 	await until(func() -> bool: return int(an.get(&"state")) == 0, 12.0)
 	place_animal(an_home)
 	await wait(0.2)
-	check((player.call(&"can_call") as bool) and not call.disabled, "twelve seconds on, with the animal back, Call is ready again")
+	check((player.call(&"can_call") as bool) and not call.disabled, "with the animal back, Call is ready again")
+	# Two calls, the second while the pals are trotting home from the first.
+	an.set(&"nerve", 6.0)
+	an.set(&"_quiet", 0.0)
+	var had0: int = an.get(&"startles")
+	var runs0: int = an.get(&"runs")
+	await click(center(call))
+	var between: float = await until(func() -> bool: return int(an.get(&"startles")) >= had0 + 3 and (player.call(&"can_call") as bool), 8.0)
+	trotting = 0
+	for f: Node2D in friends:
+		if int(f.get(&"charging")) == 4: trotting += 1
+	check(int(an.get(&"startles")) == had0 + 3 and (player.call(&"can_call") as bool) and not call.disabled and trotting >= 1, "a second call can be made %.1f s after the first, %d pals still trotting home" % [between, trotting])
+	await click(center(call))
+	await process_frame
+	off = 0
+	for f: Node2D in friends:
+		if int(f.get(&"charging")) == 1 or int(f.get(&"charging")) == 2: off += 1
+	check(off == 3 and float(player.call(&"bear_cooldown_ratio", -3)) > 0.9, "the second tap turns all three round from where they are (%d)" % off)
+	var second: float = await until(func() -> bool: return int(an.get(&"state")) >= 2, 8.0)
+	check(int(an.get(&"startles")) == had0 + 6 and int(an.get(&"runs")) == runs0 + 1 and int(an.get(&"state")) >= 2 and second < between, "two calls take six whole parts and it runs off, the second quicker than the first (%d startles, %.1f s)" % [int(an.get(&"startles")) - had0, second])
+	await until(func() -> bool: return int(friends[0].get(&"charging")) == 0 and int(friends[1].get(&"charging")) == 0 and int(friends[2].get(&"charging")) == 0, 9.0)
+	back = 0
+	for i: int in 3:
+		if int(friends[i].get(&"charging")) == 0 and int(friends[i].get(&"mode")) == 0 and friends[i].position.distance_to(cushions[i]) < 5.0 * CELL:
+			back += 1
+	check(back == 3, "and the three are back in the pal space afterwards, still at home (%d)" % back)
+	await until(func() -> bool: return int(an.get(&"state")) == 0, 12.0)
+	place_animal(an_home)
+	await wait(0.2)
 	# The power's aim puts Call away for the drag.
 	await mouse(mid, true)
 	await real(0.3)

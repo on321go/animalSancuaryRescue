@@ -21,9 +21,12 @@ const HOLD_TO_STEER_DELAY: float = 0.22
 ## the player still.
 @export var bang_cooldown: float = 1.5
 @export var bang_pause: float = 0.5
-## Seconds before the pals can be called again, and the seconds between one
-## pal setting off and the next.
+## Seconds before the pals can be called again in a bear's or a wolf's
+## visit, the seconds when they were called at anything else (the attack
+## test's stand-in animal, the undead later), and the seconds between one pal
+## setting off and the next.
 @export var call_cooldown: float = 12.0
+@export var call_cooldown_short: float = 2.0
 @export var call_gap: float = 0.5
 
 ## Keys for the two bear moves' cooldowns, beside the befriending actions'.
@@ -53,6 +56,8 @@ var _hold_time: float = 0.0
 var _steering: bool = false
 var _vehicle: Wagon
 var _cooldowns: Dictionary[int, float] = {}
+## The wait the last call set, for the pie on its button.
+var _call_wait: float = 12.0
 var _action_lock: float = 0.0
 var _face_x: float = 1.0
 
@@ -293,11 +298,13 @@ func pals_to_call() -> Array[Pal]:
 	return found
 
 
-## True while any pal is still charging from the last call.
+## True while any pal from the last call has still to make its noise:
+## waiting its turn, running in or making it. One trotting home afterwards
+## does not count; it can be called again from where it is.
 func pals_charging() -> bool:
 	for node: Node in get_tree().get_nodes_in_group(&"pal"):
 		var pal: Pal = node as Pal
-		if pal and pal.charging != Pal.Charge.NONE:
+		if pal and pal.charging != Pal.Charge.NONE and pal.charging != Pal.Charge.BACK:
 			return true
 	return false
 
@@ -343,7 +350,10 @@ func call_pals() -> int:
 	var pals: Array[Pal] = pals_to_call()
 	if found == null or pals.is_empty():
 		return 0
-	_cooldowns[CALL] = call_cooldown
+	# The wait is the visit's long one at a bear or a wolf, the short one at
+	# anything else.
+	_call_wait = call_cooldown if found is Bear else call_cooldown_short
+	_cooldowns[CALL] = _call_wait
 	visual.face(found.position.x - position.x)
 	for i: int in pals.size():
 		pals[i].charge(found, i * call_gap)
@@ -353,7 +363,7 @@ func call_pals() -> int:
 ## 1 = just used, 0 = ready again.
 func bear_cooldown_ratio(key: int) -> float:
 	if key == CALL:
-		return clampf(_cooldowns.get(key, 0.0) / call_cooldown, 0.0, 1.0)
+		return clampf(_cooldowns.get(key, 0.0) / _call_wait, 0.0, 1.0)
 	return clampf(_cooldowns.get(key, 0.0) / (bang_cooldown if key == BANG or GameState.wolf_about else action_cooldown), 0.0, 1.0)
 
 

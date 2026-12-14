@@ -177,9 +177,12 @@ func join_bang(bear: Bear) -> bool:
 
 
 ## Whether it would answer a call: not while it is being petted or fed, is
-## busy with something else, or is charging already.
+## busy with something else, or is charging already. A pal trotting home
+## after its noise does answer: it turns round from where it is.
 func can_charge() -> bool:
-	return charging == Charge.NONE and not _busy and not _caring and mode != Mode.GOING_HOME
+	if _caring or mode == Mode.GOING_HOME:
+		return false
+	return charging == Charge.BACK or (charging == Charge.NONE and not _busy)
 
 
 ## Called by the player: after `wait` seconds (its turn) it runs at the

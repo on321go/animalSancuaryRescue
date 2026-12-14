@@ -279,6 +279,7 @@ func _run() -> void:
 	await click(center(call))
 	await process_frame
 	check(charging() == 3 and call.disabled and player.call(&"bear_cooldown_ratio", -3) > 0.9, "a tap sets all three off, and the button is on its cooldown")
+	check(float(player.get(&"_call_wait")) == 12.0 and float(player.get(&"call_cooldown_short")) == 2.0, "called at a bear the wait is the visit's twelve seconds, not the short two")
 	check(player.get(&"input_enabled") and float(player.get(&"_action_lock")) <= 0.0 and player.call(&"can_bang"), "the player is not held still: Bang is free while they charge")
 	var steps: Array = [all[0].get(&"charging"), all[1].get(&"charging"), all[2].get(&"charging")]
 	var went: Array[float] = await watch(b, "k3_noise")
@@ -294,7 +295,7 @@ func _run() -> void:
 	check(all[1].position.distance_to(homes[0]) < 6.0 and all[2].position.distance_to(homes[1]) < 6.0 and all[1].get(&"mode") == 0 and all[2].get(&"mode") == 0, "the two from home are back on their cushions, still at home")
 	# Twelve seconds before the next.
 	var ratio: float = player.call(&"bear_cooldown_ratio", -3)
-	check(not player.call(&"can_call") and call.disabled and ratio > 0.2 and ratio < 0.8, "still on its cooldown, the pie part gone (%.2f)" % ratio)
+	check(not player.call(&"can_call") and call.disabled and ratio > 0.2 and ratio < 0.8 and charging() == 0, "every pal home and none charging, it is still on its cooldown, the pie part gone (%.2f)" % ratio)
 	var waited: float = await until(func() -> bool: return player.call(&"can_call"), 14.0)
 	check(player.call(&"can_call") and player.get(&"call_cooldown") == 12.0, "twelve seconds from the tap it is ready again")
 	# A pal being petted does not go; a ring with two left.
