@@ -6,7 +6,10 @@ extends Node2D
 ## with noise. Its nerve is a ring of parts under it, the trust ring in
 ## reverse: each bang of the shovel in range takes one, and so does each pal
 ## that charges it when called (hear_charge), and with none left it turns and
-## runs back to the woods. The parts show again as a row of dots
+## runs back to the woods. For a player who has learned a class, its powers
+## join in, in their harmless forms only: a startle that takes part of the
+## ring (startle), and a shock trap that holds it still for a moment and
+## startles it (shock). Nothing here takes anything but nerve. The parts show again as a row of dots
 ## over its head. Left alone the ring fills back. A thrown
 ## carrot draws it aside to eat, which buys time. Design Bible: 'Phase 2
 ## opens' and what follows it.
@@ -65,6 +68,10 @@ var _carrot_flight: float = 1.0
 var _facing: float = 1.0
 var _moving: bool = false
 var _time: float = 0.0
+## Seconds a shock trap still holds it where it stands, and whether it runs
+## for the woods when that ends (its ring was emptied while it was held).
+var _hold: float = 0.0
+var _run_next: bool = false
 
 ## True once it has turned to go because it was turned away: scared off by
 ## noise, or (a wolf) sent home fed.
@@ -136,7 +143,22 @@ func _ready() -> void:
 
 ## True while it can still be scared or fed: not once it has turned to go.
 func is_about() -> bool:
-	return state != State.FLEEING and state != State.LEAVING
+	return state != State.FLEEING and state != State.LEAVING and not _run_next
+
+
+## True while a shock trap holds it still.
+func is_held() -> bool:
+	return _hold > 0.0
+
+
+## Its middle, for an arrow's line, and how near that line may pass before
+## the arrow would be seen going through it.
+func body() -> Vector2:
+	return position + Vector2(0, -tall() * 0.45)
+
+
+func body_radius() -> float:
+	return tall() * 0.38
 
 
 func in_reach(from: Vector2) -> bool:
@@ -161,20 +183,56 @@ func hear_charge(from: Vector2) -> bool:
 	return _noise(from)
 
 
-func _noise(from: Vector2) -> bool:
-	nerve -= 1.0
+## A power's harmless form (PlayerAttack): a noise at `from`, a place on the
+## ground, that takes `parts` of the ring, with a flinch to match: half a
+## part is half the step back and half the stop. No range: the power has its
+## own reach. False once it has turned to go. It is never hurt.
+func startle(from: Vector2, parts: float = 1.0) -> bool:
+	if not is_about():
+		return false
+	var lines: OnceFx = OnceFx.new()
+	lines.kind = OnceFx.Kind.SHOCK
+	# Above the row of dots, so that the part going out can be seen.
+	lines.position = Vector2(0, -tall() - 66.0)
+	add_child(lines)
+	return _noise(from, parts)
+
+
+## A shock trap goes off at `from`, beside it. It is not hurt: it is held
+## still, crackling, for `hold` seconds, `parts` of its ring go at once, and
+## when the hold ends it flinches away, or runs for the woods if its ring is
+## empty. Held, it does not walk, eat or get nerve back; bangs and pals still
+## count. False once it has turned to go.
+func shock(from: Vector2, parts: float, hold: float) -> bool:
+	if not is_about():
+		return false
+	_hold = hold
+	var crackle: OnceFx = OnceFx.new()
+	crackle.kind = OnceFx.Kind.ELECTRIFIED
+	crackle.lasts = hold
+	add_child(crackle)
+	return startle(from, parts)
+
+
+func _noise(from: Vector2, parts: float = 1.0) -> bool:
+	nerve -= parts
 	_quiet = 0.0
 	if nerve <= 0.001:
 		nerve = 0.0
+		if _hold > 0.0:
+			# Held by a shock trap: it runs when the hold ends.
+			_run_next = true
+			_moving = false
+			return true
 		_go_home(true)
 		return true
 	var away: Vector2 = (position - from).normalized() if position.distance_to(from) > 1.0 else Vector2.UP
-	_flinch_to = position + away * _flinch_step()
+	_flinch_to = position + away * _flinch_step() * minf(parts, 1.0)
 	if not _biome.is_walkable(_biome.world_to_cell(_flinch_to)):
 		_flinch_to = position
 	_facing = signf(from.x - position.x) if absf(from.x - position.x) > 1.0 else _facing
 	state = State.FLINCH
-	_wait = FLINCH_SECONDS
+	_wait = FLINCH_SECONDS * minf(parts, 1.0)
 	_moving = false
 	return true
 
@@ -251,6 +309,16 @@ func _advance(step: float) -> bool:
 func _process(delta: float) -> void:
 	_time += delta
 	_carrot_flight = minf(1.0, _carrot_flight + delta / CARROT_FLIGHT)
+	if _hold > 0.0:
+		# Held where it stands by a shock trap: the flinch, or the run, waits,
+		# and so does everything else.
+		_hold = maxf(0.0, _hold - delta)
+		_moving = false
+		if _hold <= 0.0 and _run_next:
+			_run_next = false
+			_go_home(true)
+		queue_redraw()
+		return
 	if is_about():
 		_quiet += delta
 		if _quiet >= _refill_seconds():
@@ -320,7 +388,7 @@ func drawn_size() -> Vector2:
 
 
 func _draw() -> void:
-	var away: bool = not is_about()
+	var away: bool = state == State.FLEEING or state == State.LEAVING
 	var picture: Texture2D = _picture(_back() if away else _angry())
 	var extent: Vector2 = picture.get_size()
 	# Both views are drawn to one scale, the side view's.
@@ -342,7 +410,7 @@ func _draw() -> void:
 				draw_arc(Vector2.ZERO, radius, from + 0.03, from + part - 0.17, 14, Color("ff6a3d"), maxf(3.0, 8.0 * left), true)
 	var lift: float = 0.0
 	var shake: float = 0.0
-	if state == State.FLINCH:
+	if state == State.FLINCH or _hold > 0.0:
 		shake = roundf(sin(_time * 40.0) * 3.0)
 	elif state == State.EATING:
 		lift = -absf(sin(_time * 7.0)) * 4.0

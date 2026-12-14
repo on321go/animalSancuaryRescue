@@ -140,6 +140,20 @@ func _ready() -> void:
 			attack.queue_redraw()
 		)
 		_panel.add_child(attack)
+		# And the class, until the elder teaches it: Hunter, on or off. With it
+		# on, the arrow and the shock trap join a bear's or a wolf's visit.
+		# Not saved; none at each start.
+		var hunter: BaseButton = BaseButton.new()
+		hunter.name = "TestClass"
+		hunter.focus_mode = Control.FOCUS_NONE
+		hunter.size = TEST_HALF_SIZE
+		hunter.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22)
+		hunter.draw.connect(func() -> void: _draw_test_half(hunter, "Hunter: " + ("on" if GameState.learned_class == PlayerAttack.HUNTER else "off"), Color("dfeed8") if GameState.learned_class == PlayerAttack.HUNTER else Color("f4e3c8")))
+		hunter.pressed.connect(func() -> void:
+			GameState.learned_class = &"" if GameState.learned_class == PlayerAttack.HUNTER else PlayerAttack.HUNTER
+			hunter.queue_redraw()
+		)
+		_panel.add_child(hunter)
 	visible = false
 
 

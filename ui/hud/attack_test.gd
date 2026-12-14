@@ -15,6 +15,12 @@ extends Control
 ## place of the snap trap'). While a power's button aims, this draws the
 ## dimmed world and the dotted line the arrow will take, or the line to
 ## where the trap will land.
+##
+## It also keeps the two power buttons for a player who has learned the
+## Hunter's class (GameState.learned_class), test or no test: she carries
+## her PlayerAttack all the time, and the arrow's and the trap's buttons
+## show in the same places while a bear or a wolf is out, beside the action
+## bar's Bang, Carrot or Egg, and Call. No dummies and no second Call then.
 
 static var on: bool = false
 
@@ -99,7 +105,8 @@ func _right_inset() -> float:
 func _process(_delta: float) -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
-	if not on or player == null or island == null:
+	var hunter: bool = GameState.learned_class == PlayerAttack.HUNTER
+	if not (on or hunter) or player == null or island == null:
 		_clear(player)
 		return
 	var carried: PlayerAttack = player.get_node_or_null(^"Attack") as PlayerAttack
@@ -107,19 +114,25 @@ func _process(_delta: float) -> void:
 		carried = PlayerAttack.new()
 		carried.name = "Attack"
 		player.add_child(carried)
-	if _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty() or get_tree().get_nodes_in_group(&"animal_dummy").is_empty():
+	if not on:
+		# A class learned and the test off: no dummies stand.
+		_take_dummies()
+		_for_island = island
+	elif _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty() or get_tree().get_nodes_in_group(&"animal_dummy").is_empty():
 		_put_dummies(island)
+	# A bear or a wolf is out: the action bar shows its row, Call among it.
+	var visit: bool = player.bear() != null or player.wolf_time()
 	button.attack = carried
 	trap_button.attack = carried
 	# While one power aims, the other's button and the paw are put away, so
 	# the drag has the corner to itself.
-	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors()
+	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit)
 	button.visible = shown and not trap_button.aiming
 	trap_button.visible = shown and not button.aiming
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
 	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
 	# Call: its badge counts the player's pals, grey with none.
-	call_button.visible = shown and not button.aiming and not trap_button.aiming
+	call_button.visible = on and shown and not visit and not button.aiming and not trap_button.aiming
 	call_button.position = button.position + button.size / 2.0 + CALL_FROM - call_button.size / 2.0
 	call_button.cooldown = player.bear_cooldown_ratio(Player.CALL)
 	call_button.count = GameState.pals().size()
@@ -148,7 +161,7 @@ func _clear(player: Player) -> void:
 		call_button.visible = false
 		queue_redraw()
 	_for_island = null
-	if not on:
+	if not on and GameState.learned_class != PlayerAttack.HUNTER:
 		if player:
 			var carried: Node = player.get_node_or_null(^"Attack")
 			if carried:
@@ -161,11 +174,15 @@ func _clear(player: Player) -> void:
 			node.queue_free()
 
 
-func _put_dummies(island: Island) -> void:
+func _take_dummies() -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
 		node.queue_free()
 	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
 		node.queue_free()
+
+
+func _put_dummies(island: Island) -> void:
+	_take_dummies()
 	for node: Node in get_tree().get_nodes_in_group(&"shock_trap"):
 		node.queue_free()
 	_for_island = island

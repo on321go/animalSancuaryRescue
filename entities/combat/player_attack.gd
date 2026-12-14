@@ -12,6 +12,13 @@ extends Node
 ## "practice_dummy" only. The test's stand-in animal (AnimalDummy, the group
 ## "animal_dummy") is never fired at by the bow; the power has its harmless
 ## form for it, which startles and takes nothing but nerve: half a part.
+##
+## A player who has learned the Hunter's class (GameState.learned_class)
+## carries this all the time, and in a bear's or a wolf's visit the two
+## powers have the same harmless forms for the real animal (Design Bible:
+## 'The Hunter's powers in a bear's and a wolf's visit'): animals() is the
+## one place that says which animals a power may startle. The bow still
+## finds straw dummies only, and during a visit it is put away altogether.
 
 ## The automatic attack: its reach in cells, the seconds between arrows and
 ## what one takes.
@@ -22,6 +29,10 @@ const AUTO_DAMAGE: int = 1
 ## shot's, what it takes and how many cells it pushes a dummy back. The wait
 ## is the Whistling arrow's own: each power says its own when it is built.
 const POWER_COOLDOWN: float = 1.0
+## The Whistling arrow's wait while a bear or a wolf is out.
+const VISIT_COOLDOWN: float = 2.0
+## The class whose powers these are (GameState.learned_class).
+const HUNTER: StringName = &"hunter"
 ## What its startle takes from an animal's ring: half a part. A pal's charge
 ## takes a whole one.
 const POWER_SCARE: float = 0.5
@@ -53,6 +64,8 @@ var trap_throws: int = 0
 
 var _auto_wait: float = 0.0
 var _cooldown: float = 0.0
+## The wait the arrow's last shot set, for the pie on its button.
+var _cooldown_from: float = POWER_COOLDOWN
 ## A tap that came just before the power was ready, waiting for it.
 var _early_tap: bool = false
 var _trap_cooldown: float = 0.0
@@ -86,15 +99,36 @@ func nearest(cells: float) -> PracticeDummy:
 	return best
 
 
-## The nearest stand-in animal that can be startled within `cells`, or null.
-func nearest_animal(cells: float) -> AnimalDummy:
+## A bear or a wolf is out, or a wolf has howled: the bear row's time.
+func visit() -> bool:
 	var who: Player = player()
-	var best: AnimalDummy = null
+	return who != null and (who.bear() != null or who.wolf_time())
+
+
+## Every animal a power may startle just now: the test's stand-in always, a
+## real bear or wolf only for a player who has learned the Hunter's class.
+## Each answers is_about(), body(), startle(from, parts) and
+## shock(from, parts, hold), and none of those can hurt it.
+static func animals(tree: SceneTree) -> Array[Node2D]:
+	var found: Array[Node2D] = []
+	for node: Node in tree.get_nodes_in_group(&"animal_dummy"):
+		var stand_in: AnimalDummy = node as AnimalDummy
+		if stand_in != null and stand_in.is_about() and not stand_in.is_queued_for_deletion():
+			found.append(stand_in)
+	if GameState.learned_class == HUNTER:
+		for node: Node in tree.get_nodes_in_group(&"bear"):
+			var visitor: Bear = node as Bear
+			if visitor != null and visitor.is_about() and not visitor.is_queued_for_deletion():
+				found.append(visitor)
+	return found
+
+
+## The nearest animal that can be startled within `cells`, or null.
+func nearest_animal(cells: float) -> Node2D:
+	var who: Player = player()
+	var best: Node2D = null
 	var best_away: float = cells * Biome.CELL
-	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
-		var animal: AnimalDummy = node as AnimalDummy
-		if animal == null or not animal.is_about() or animal.is_queued_for_deletion():
-			continue
+	for animal: Node2D in animals(get_tree()):
 		var away: float = animal.position.distance_to(who.position)
 		if away <= best_away:
 			best = animal
@@ -108,7 +142,7 @@ func power_ready() -> bool:
 
 ## 1 = just used, 0 = ready again.
 func power_ratio() -> float:
-	return clampf(_cooldown / POWER_COOLDOWN, 0.0, 1.0)
+	return clampf(_cooldown / _cooldown_from, 0.0, 1.0)
 
 
 ## A tap that found the power not ready: kept if the wait is nearly over
@@ -128,7 +162,7 @@ func fire_tap() -> bool:
 	if not power_ready():
 		return false
 	var target: PracticeDummy = nearest(TAP_CELLS)
-	var animal: AnimalDummy = nearest_animal(TAP_CELLS)
+	var animal: Node2D = nearest_animal(TAP_CELLS)
 	var who: Player = player()
 	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
 		var toward: Vector2 = who.position - animal.position
@@ -198,7 +232,7 @@ func throw_trap_tap() -> bool:
 		return false
 	var who: Player = player()
 	var target: PracticeDummy = nearest(TRAP_TAP_CELLS)
-	var animal: AnimalDummy = nearest_animal(TRAP_TAP_CELLS)
+	var animal: Node2D = nearest_animal(TRAP_TAP_CELLS)
 	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
 		# Beside the animal, on her side of it: never on it.
 		var toward: Vector2 = who.position - animal.position
@@ -269,7 +303,9 @@ func early_for(power: StringName) -> bool:
 
 
 func _spend() -> void:
-	_cooldown = POWER_COOLDOWN
+	# Two seconds in a bear's or a wolf's visit, one on the test ground.
+	_cooldown_from = VISIT_COOLDOWN if visit() else POWER_COOLDOWN
+	_cooldown = _cooldown_from
 	power_shots += 1
 	# The automatic arrow waits its turn after a power.
 	_auto_wait = maxf(_auto_wait, AUTO_SECONDS * 0.5)
@@ -299,7 +335,8 @@ func _process(delta: float) -> void:
 	elif _early_tap and _cooldown <= 0.0:
 		_early_tap = false
 		fire_tap()
-	if _auto_wait > 0.0 or not active():
+	# While a bear or a wolf is out the bow is put away, straw dummies or not.
+	if _auto_wait > 0.0 or not active() or visit():
 		return
 	var target: PracticeDummy = nearest(AUTO_CELLS)
 	if target == null:

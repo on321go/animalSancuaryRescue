@@ -178,6 +178,12 @@ var bear_warned: bool = false
 var bear_about: bool = false
 var bear_out: bool = false
 var wolf_about: bool = false
+## The class the player has learned: &"" for none, &"hunter". Not saved
+## yet: until the elder exists a debug build's settings set it ('Class:
+## Hunter'), and the elder will set it for real. With a class learned its
+## powers join the shovel in a bear's or a wolf's visit, in their harmless
+## forms (Design Bible: 'The Hunter's powers in a bear's and a wolf's visit').
+var learned_class: StringName = &""
 ## The first howl's card has been shown; wolf visits over; the time played
 ## after which the next wolf comes with a dusk (below zero: none is on its
 ## way); when the wolf about now howled. The first three are saved.

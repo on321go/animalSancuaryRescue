@@ -6,8 +6,9 @@ extends Node2D
 ## goes off once and is gone. A straw dummy is stunned and loses a little.
 ## An animal is never hurt: it is held still for a moment and startled, which
 ## takes two parts of its ring, and that is all.
-## It finds dummies in the group "practice_dummy" and animals in the group
-## "animal_dummy", and nothing else.
+## It finds dummies in the group "practice_dummy" and the animals of
+## PlayerAttack.animals() (the test's stand-in, and for a player who has
+## learned the class a real bear or wolf), and nothing else.
 ## The picture is the PVFX Foundry pack's static burst, at twice its size:
 ## its device-on-the-ground frames while it flies and lies armed, the whole
 ## sheet (OnceFx.Kind.BURST) as it goes off.
@@ -99,13 +100,10 @@ func _look() -> void:
 		best.shock(STUN_SECONDS, DAMAGE)
 		_go_off()
 		return
-	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
-		var animal: AnimalDummy = node as AnimalDummy
-		if animal == null or not animal.is_about() or animal.is_queued_for_deletion():
-			continue
+	for animal: Node2D in PlayerAttack.animals(get_tree()):
 		if animal.position.distance_to(position) <= ANIMAL_CELLS * Biome.CELL:
 			# Beside it, never on it: the noise comes from the trap's place.
-			animal.shock(position, SCARE, HOLD_SECONDS)
+			animal.call(&"shock", position, SCARE, HOLD_SECONDS)
 			_go_off()
 			return
 

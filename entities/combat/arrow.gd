@@ -6,8 +6,10 @@ extends Node2D
 ## Towards an animal it has only its harmless form (Design Bible: 'The animal
 ## dummy and the Whistling arrow's harmless form'): sent at one, it lands in
 ## the ground beside it; aimed, it startles one it passes near, and drops
-## into the ground short of one that stands on its line. It finds animals in
-## the group "animal_dummy" only, and all it can do to one is startle it.
+## into the ground short of one that stands on its line. The animals it may
+## startle are PlayerAttack.animals(): the test's stand-in, and for a player
+## who has learned the class a real bear or wolf. All it can do to one is
+## startle it.
 ## The picture is the PVFX Foundry pack's arrow, at twice its size.
 
 const SHEET: Texture2D = preload("res://art/effects/pixel/arrow_flight.png")
@@ -30,7 +32,7 @@ var reach: float = 0.0
 var pierce: bool = false
 ## Sent at an animal: the animal, and the place on the ground beside it
 ## where the arrow lands.
-var beside: AnimalDummy
+var beside: Node2D
 var ground: Vector2
 ## An aimed one startles animals near its line (the Whistling arrow does;
 ## nothing else is aimed yet).
@@ -44,7 +46,7 @@ const NEAR_CELLS: float = 1.5
 const SHORT_CELLS: float = 0.75
 
 var _struck: Array[PracticeDummy] = []
-var _startled: Array[AnimalDummy] = []
+var _startled: Array[Node2D] = []
 var _time: float = 0.0
 
 
@@ -63,7 +65,7 @@ func _process(delta: float) -> void:
 			position = ground
 			_stick()
 			if is_instance_valid(beside):
-				beside.startle(ground, scare)
+				beside.call(&"startle", ground, scare)
 			queue_free()
 			return
 		position += heading * step
@@ -110,28 +112,28 @@ func _process(delta: float) -> void:
 ## animal is startled (true: the arrow has ended). One near its line: it is
 ## startled once, as the arrow comes level with it, away from the line.
 func _past_animals(step: float) -> bool:
-	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
-		var animal: AnimalDummy = node as AnimalDummy
-		if animal == null or not animal.is_about() or _startled.has(animal) or animal.is_queued_for_deletion():
+	for animal: Node2D in PlayerAttack.animals(get_tree()):
+		if _startled.has(animal):
 			continue
-		var to: Vector2 = animal.body() - position
+		var middle: Vector2 = animal.call(&"body")
+		var to: Vector2 = middle - position
 		var along: float = to.dot(heading)
 		var off: float = absf(to.cross(heading))
 		if along < 0.0:
 			continue
 		# From its middle down to its feet: noises are places on the ground.
-		var feet: Vector2 = animal.position - animal.body()
-		if off <= AnimalDummy.BODY_RADIUS:
+		var feet: Vector2 = animal.position - middle
+		if off <= ((animal as Bear).body_radius() if animal is Bear else AnimalDummy.BODY_RADIUS):
 			var stop: float = maxf(0.0, along - SHORT_CELLS * Biome.CELL)
 			if stop <= step:
 				position += heading * stop
 				rotation = heading.angle()
 				_stick()
-				animal.startle(position + feet, scare)
+				animal.call(&"startle", position + feet, scare)
 				return true
 		elif off <= NEAR_CELLS * Biome.CELL and along <= step:
 			_startled.append(animal)
-			animal.startle(position + heading * along + feet, scare)
+			animal.call(&"startle", position + heading * along + feet, scare)
 	return false
 
 
