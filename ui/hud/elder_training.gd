@@ -186,9 +186,9 @@ static func power_steps(power: StringName, practice: bool, grown: bool) -> Array
 	if practice:
 		made.append([Kind.TAP, POWER_PROMPTS[power], false, power])
 		if power == PlayerAttack.DOG:
-			# The drag is the way the animal is to be driven.
-			made.append([Kind.SAY, "Now hold the button, drag the way you want the animal to go, and let go.", false])
-			made.append([Kind.AIM, "Hold, drag the way you want it to go, let go", false, power])
+			# The drag is the way the dog is sent, from her.
+			made.append([Kind.SAY, "Now hold the button, drag towards the animal, and let go. Your dog runs that way.", false])
+			made.append([Kind.AIM, "Hold, drag towards it, let go", false, power])
 		elif ROUND_POWERS.has(power):
 			made.append([Kind.SAY, "Now hold the button to see how far it reaches. Slide off it and let go.", false])
 			made.append([Kind.AIM, "Hold, slide off, let go", false, power])

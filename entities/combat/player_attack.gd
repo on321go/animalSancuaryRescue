@@ -77,6 +77,8 @@ const DOG_SHORT_DUMMY: float = 0.75
 ## Added to how short of an animal it stops (the animal's own stand_off, or
 ## DOG_SHORT_ANIMAL): the dog's own half length, so the pictures do not meet.
 const DOG_ROOM: float = 0.35
+## Aimed, how near its line an animal or a straw dummy must stand (cells).
+const DOG_HALF_CELLS: float = 1.0
 const DOG_DAMAGE: int = 3
 const DOG_KNOCK: float = 2.0
 ## The Mage (Design Bible: 'The Mage's powers on the test ground'): her
@@ -513,11 +515,36 @@ func dog_tap() -> bool:
 	return _send_dog(met, to.normalized() if to != Vector2.ZERO else Vector2(player().visual.facing(), 0.0))
 
 
-## The dog, aimed: `direction` is the way to drive the animal. The dog runs
-## round to the far side of it and barks it along that line.
+## What the dog would be sent at along `direction` from her: the first
+## animal or standing straw dummy on that line within the dog's reach, or
+## null. The line is wide (DOG_HALF_CELLS, and a real bear's or wolf's edge)
+## so that a rough aim finds it.
+func dog_on_line(direction: Vector2) -> Node2D:
+	if direction == Vector2.ZERO:
+		return null
+	var who: Player = player()
+	var way: Vector2 = direction.normalized()
+	var standing: Array[Node2D] = animals(get_tree())
+	for dummy: PracticeDummy in _dummies_within(DOG_CELLS + 1.0):
+		standing.append(dummy)
+	var met: Node2D = null
+	var best: float = DOG_CELLS * Biome.CELL
+	for other: Node2D in standing:
+		var to: Vector2 = other.position - who.position
+		var along: float = to.dot(way)
+		var wide: float = DOG_HALF_CELLS + (float(other.call(&"edge")) if other.has_method(&"edge") else 0.0)
+		if along > 0.0 and along <= best and absf(to.cross(way)) <= wide * Biome.CELL:
+			met = other
+			best = along
+	return met
+
+
+## The dog, aimed: it runs out from her along `direction`, as her other
+## powers go, at the first animal or straw dummy on that line, and barks it
+## on the same way. With nothing on the line nothing is sent or spent.
 func dog_aimed(direction: Vector2) -> bool:
-	var met: Node2D = dog_target()
-	if met == null or direction == Vector2.ZERO:
+	var met: Node2D = dog_on_line(direction)
+	if met == null:
 		return false
 	return _send_dog(met, direction.normalized())
 

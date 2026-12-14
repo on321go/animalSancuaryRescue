@@ -11,9 +11,8 @@ extends Interactable
 ## wild animal. While she is a Mage or a Warrior it waits at the sanctuary,
 ## beside the pal space, and cannot be sent.
 ##
-## Sent by its button (PlayerAttack.dog_tap, dog_aimed) it runs at an animal,
-## stops short of it on the side it was told, turns to its angry picture and
-## barks. What the bark does is the sender's to say (`_on_bark`): a bear, a
+## Sent by its button (PlayerAttack.dog_tap, dog_aimed) it runs out from her
+## at an animal, stops short of it, turns to its angry picture and barks. What the bark does is the sender's to say (`_on_bark`): a bear, a
 ## wolf or the test's stand-in is pushed away from the dog and loses a part
 ## of its ring, never hurt; a straw dummy is knocked back. Then the dog is
 ## hers again. A bear and a wolf take no notice of it otherwise.

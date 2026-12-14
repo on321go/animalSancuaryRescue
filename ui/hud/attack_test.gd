@@ -338,34 +338,26 @@ func _draw() -> void:
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT) * 2.0), Color("ffe2a8"))
 
 
-## The dog's aim: the drag is the way the animal is to be driven, so the
-## dots run from the animal (or the straw dummy) the dog would be sent at,
-## as far as its bark pushes, with a mark where the dog will stand to bark.
+## The dog's aim: dots from her along the drag, as far as the dog is sent,
+## as her other powers' are, with a mark at the end.
 func _draw_dog_aim() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
 	var to_screen: Transform2D = get_viewport().get_canvas_transform()
 	var carried: PlayerAttack = blink_button.attack
 	var way: Vector2 = blink_button.aim_direction()
-	var met: Node2D = carried.dog_target()
-	if way == Vector2.ZERO or met == null:
-		var round_her: Vector2 = to_screen * carried.player().position
+	var from: Vector2 = to_screen * carried.player().position
+	if way == Vector2.ZERO:
 		for i: int in 16:
-			_dot(round_her + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
+			_dot(from + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
 		return
-	var by: float = to_screen.get_scale().x
-	var from: Vector2 = to_screen * met.position
-	var length: float = PlayerAttack.DOG_PUSH * Biome.CELL * by
-	var along: float = 30.0
+	var length: float = PlayerAttack.DOG_CELLS * Biome.CELL * to_screen.get_scale().x
+	var along: float = 36.0
 	while along <= length:
 		_dot(from + way * along, 1.0)
 		along += DOT_GAP
 	var to: Vector2 = from + way * length
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT), Vector2(DOT, DOT) * 3.0), Color("5a4a42"))
 	draw_rect(Rect2((to - Vector2(DOT, DOT) * 1.5).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT) * 2.0), Color("ffe2a8"))
-	# Where the dog will bark from: the far side.
-	var stand: Vector2 = from - way * carried.dog_short(met) * Biome.CELL * by
-	for i: int in 8:
-		_dot(stand + Vector2(cos(TAU * i / 8.0), sin(TAU * i / 8.0) * 0.5) * 22.0, 0.8)
 
 
 ## A power that is round her: a ring of dots as far as it reaches, faint

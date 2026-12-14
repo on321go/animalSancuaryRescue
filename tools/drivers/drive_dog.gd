@@ -5,8 +5,9 @@ extends SceneTree
 ## test on: the dog at her side and calm, its button the third, in Blink's
 ## place; tapped, it runs in from her side, turns angry and barks, and the
 ## stand-in animal loses one part and is pushed two cells away from the dog;
-## the wait is 8 seconds; aimed, the drag is the way the animal is driven
-## and the dog barks from the far side; with nothing in reach nothing is
+## the wait is 8 seconds; aimed, the dotted line runs from her as her other
+## powers' do, the dog runs out along it at the first animal on it and barks
+## it on that way, and with nothing on the line nothing is sent; with nothing in reach nothing is
 ## sent or spent; with no animal in reach a straw dummy loses three and is
 ## pushed two cells. It trots after her, turns up beside her after a jump,
 ## hangs about for a pat. With 'Powers: mine': no dog and a padlock with 7
@@ -318,7 +319,7 @@ func _run() -> void:
 	var words: Dictionary = training.get_script_constant_map()["POWER_WORDS"]
 	check(words[&"dog"] == "A dog has come to stay at your side. Tap its button and it runs at a big animal and barks it back. It never bites.", "the elder's words for the dog")
 	var shown_steps: Array = training.call(&"power_steps", &"dog", true, true)
-	check(shown_steps.size() == 4 and shown_steps[0][1] == "You have grown. " + String(words[&"dog"]) and shown_steps[1][1] == "Tap your dog" and shown_steps[2][1] == "Now hold the button, drag the way you want the animal to go, and let go." and shown_steps[3][1] == "Hold, drag the way you want it to go, let go", "her steps for it: her words, 'Tap your dog', then the hold and the drag")
+	check(shown_steps.size() == 4 and shown_steps[0][1] == "You have grown. " + String(words[&"dog"]) and shown_steps[1][1] == "Tap your dog" and shown_steps[2][1] == "Now hold the button, drag towards the animal, and let go. Your dog runs that way." and shown_steps[3][1] == "Hold, drag towards it, let go", "her steps for it: her words, 'Tap your dog', then the hold and the drag")
 	check(dog() == null, "a new game has no dog")
 
 	var here: Vector2 = cell_world(gate + Vector2i(10, 0))
@@ -390,22 +391,36 @@ func _run() -> void:
 		await click(dmid)
 		await wait(0.2)
 		check(int(a.get(&"dog_sends")) == sends and int(d.get(&"sent")) == 0, "a tap during the wait sends nothing")
-		# Aimed: the drag is the way the animal goes.
+		# Aimed: a line from her, the way the dog is sent.
 		place_animal(here + Vector2(4.0 * CELL, 0))
+		put(dummies_all[1], here + Vector2(2.0 * CELL, 2.5 * CELL))
 		await fresh()
 		was = an.position
+		check(a.call(&"dog_on_line", Vector2.RIGHT) == an and a.call(&"dog_on_line", Vector2.UP) == null and a.call(&"dog_on_line", Vector2.LEFT) == null, "on a line to the right the animal is met, and not the straw two and a half cells off it; up and to the left nothing is")
 		await mouse(dmid, true)
 		await real(0.3)
 		check(dog_button.get(&"aiming") and is_equal_approx(Engine.time_scale, 0.1) and not button.is_visible_in_tree() and not trap_button.is_visible_in_tree(), "held, the dog's button aims: the world at a tenth and the other buttons put away")
 		await move(dmid + Vector2(0, -150))
 		await shot("d3_aim")
+		var line_from: Vector2 = on_screen(player.position) + Vector2(0, -36.0 - 18.0 * 3)
+		var seen: Image = await screen()
+		var dots: int = 0
+		for dy: int in range(-6, 7):
+			for dx: int in range(-6, 7):
+				if seen.get_pixelv(Vector2i(win(line_from)) + Vector2i(dx, dy)).is_equal_approx(Color("fff7e8")):
+					dots += 1
+		check(dots > 0, "the dotted line starts from her, up the screen with the drag, though the animal is to her right")
 		await mouse(dmid + Vector2(0, -150), false)
-		check(int(d.get(&"sent")) == 1 and int((a.get(&"aims") as Dictionary).get(&"dog", 0)) == 1, "let go with the drag up, the dog is sent")
+		await wait(0.2)
+		check(int(d.get(&"sent")) == 0 and a.call(&"ready_for", &"dog") and int((a.get(&"aims") as Dictionary).get(&"dog", 0)) == 0, "let go with nothing on the line: nothing is sent and nothing is spent")
+		await aim_and_fire(dmid, Vector2(150, 0))
+		check(int(d.get(&"sent")) == 1 and int((a.get(&"aims") as Dictionary).get(&"dog", 0)) == 1, "let go with the drag towards the animal, the dog is sent")
 		await until(func() -> bool: return int(d.get(&"sent")) == 2, 4.0)
-		check(int(d.get(&"sent")) == 2 and absf(d.position.x - was.x) < 14.0 and absf(d.position.y - (was.y + 1.35 * CELL)) < 14.0, "it runs round to the far side: under the animal, a cell and a third off (%d, %d px)" % [int(d.position.x - was.x), int(d.position.y - was.y)])
+		check(int(d.get(&"sent")) == 2 and absf(d.position.x - (was.x - 1.35 * CELL)) < 14.0 and absf(d.position.y - was.y) < 14.0, "it runs out along the line and stops short of the animal, on her side (%d, %d px)" % [int(d.position.x - was.x), int(d.position.y - was.y)])
 		await until(func() -> bool: return int(d.get(&"sent")) == 0, 2.0)
 		await wait(1.0)
-		check(is_equal_approx(float(an.get(&"nerve")), 5.0) and absf(an.position.x - was.x) < 8.0 and absf((was.y - an.position.y) - 2.0 * CELL) < 10.0, "and barks it two cells up the screen, the way of the drag (%d, %d px)" % [int(an.position.x - was.x), int(an.position.y - was.y)])
+		check(is_equal_approx(float(an.get(&"nerve")), 5.0) and absf((an.position.x - was.x) - 2.0 * CELL) < 10.0 and absf(an.position.y - was.y) < 8.0, "and barks it two cells on along the line (%d, %d px)" % [int(an.position.x - was.x), int(an.position.y - was.y)])
+		put(dummies_all[1], off + Vector2(3.0 * CELL, 0))
 		# Nothing in reach.
 		place_animal(off + Vector2(0, 8.0 * CELL))
 		await fresh()
@@ -563,17 +578,20 @@ func _run() -> void:
 	await click(dmid)
 	await until(func() -> bool: return int(d.get(&"sent")) == 0, 4.0)
 	check(is_equal_approx(float(b.get(&"nerve")), 3.0), "a bang and a bark take two parts between them (%.2f)" % float(b.get(&"nerve")))
-	# Aimed: driven the way of the drag.
+	# Aimed: along a line from her.
 	await wait(1.2)
 	stand_animal(b, yard + Vector2(-4.0 * CELL, 0), 5.0)
 	await fresh()
 	was = b.position
 	await aim_and_fire(dmid, Vector2(0, -150))
+	await wait(0.2)
+	check(int(d.get(&"sent")) == 0 and a.call(&"ready_for", &"dog"), "aimed up the screen with the bear to her left: nothing is sent or spent")
+	await aim_and_fire(dmid, Vector2(-150, 30))
 	await until(func() -> bool: return int(d.get(&"sent")) == 2, 4.0)
-	check(int(d.get(&"sent")) == 2 and d.position.y > was.y + CELL, "aimed up the screen, the dog runs round under the bear (%d, %d px)" % [int(d.position.x - was.x), int(d.position.y - was.y)])
+	check(int(d.get(&"sent")) == 2 and d.position.x > was.x + 1.5 * CELL, "aimed roughly at the bear, the dog runs out from her and stops on her side of it (%d, %d px)" % [int(d.position.x - was.x), int(d.position.y - was.y)])
 	await until(func() -> bool: return int(d.get(&"sent")) == 0, 2.0)
 	await wait(1.1)
-	check(is_equal_approx(float(b.get(&"nerve")), 4.0) and was.y - b.position.y > 1.0 * CELL, "and the bear is driven up the screen (%d, %d px)" % [int(b.position.x - was.x), int(b.position.y - was.y)])
+	check(is_equal_approx(float(b.get(&"nerve")), 4.0) and was.x - b.position.x > 1.5 * CELL, "and the bear is barked on along the line, away from her (%d, %d px)" % [int(b.position.x - was.x), int(b.position.y - was.y)])
 	# The last part.
 	stand_animal(b, yard + Vector2(-4.0 * CELL, 0), 1.0)
 	await fresh()
