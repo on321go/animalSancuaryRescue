@@ -16,18 +16,19 @@ extends Control
 ## dimmed world and the dotted line the arrow will take, or the line to
 ## where the trap will land.
 ##
-## It also keeps the two power buttons for a player who has learned the
-## Hunter's class (GameState.learned_class), test or no test: she carries
-## her PlayerAttack all the time, and the arrow's and the trap's buttons
-## show in the same places while a bear or a wolf is out, beside the action
-## bar's Bang, Carrot or Egg, and Call. No dummies and no second Call then.
+## It also keeps the power buttons for a player who has learned a class
+## (GameState.learned_class), test or no test, in every build: she carries
+## her PlayerAttack all the time, and the Hunter's arrow and trap, or the
+## Mage's Ice, Wind and Blink, show in the same places while a bear or a
+## wolf is out, beside the action bar's Bang, Carrot or Egg, and Call. No
+## dummies and no second Call then. The test itself (`on`) can only be
+## switched on from a debug build's settings.
 
 static var on: bool = false
-## With the test on: a Mage, not a Hunter (the settings' 'Mage' button). The
-## staff's bolt for the bow; Ice on the arrow's button, Wind on the trap's,
-## and Blink on a third, straight above Ice (Design Bible: 'The Mage's
-## powers on the test ground'). Not saved; off at each start.
-static var mage: bool = false
+## A Mage (the class learned) has the staff's bolt for the bow; Ice on the
+## arrow's button, Wind on the trap's, and Blink on a third, straight above
+## Ice (Design Bible: 'The Mage's powers on the test ground'). With no class
+## the test ground is the Hunter's.
 
 ## The button's middle, in from the right edge (and the safe area) and up
 ## from the bottom: the joystick's place, mirrored.
@@ -119,8 +120,8 @@ func _right_inset() -> float:
 func _process(_delta: float) -> void:
 	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
-	var hunter: bool = GameState.learned_class == PlayerAttack.HUNTER
-	if not (on or hunter) or player == null or island == null:
+	var learned: bool = GameState.learned_class != &""
+	if not (on or learned) or player == null or island == null:
 		_clear(player)
 		return
 	var carried: PlayerAttack = player.get_node_or_null(^"Attack") as PlayerAttack
@@ -136,9 +137,8 @@ func _process(_delta: float) -> void:
 		_put_dummies(island)
 	# A bear or a wolf is out: the action bar shows its row, Call among it.
 	var visit: bool = player.bear() != null or player.wolf_time()
-	# A Mage only on the test ground: in a visit with the test off she is
-	# the Hunter she has learned to be.
-	var as_mage: bool = on and mage
+	# A Mage if that is the class learned; the Hunter otherwise.
+	var as_mage: bool = GameState.learned_class == PlayerAttack.MAGE
 	carried.mage = as_mage
 	player.visual.staff = as_mage
 	var first: StringName = PlayerAttack.ICE if as_mage else PlayerAttack.ARROW
@@ -195,7 +195,7 @@ func _clear(player: Player) -> void:
 		call_button.visible = false
 		queue_redraw()
 	_for_island = null
-	if not on and GameState.learned_class != PlayerAttack.HUNTER:
+	if not on and GameState.learned_class == &"":
 		if player:
 			player.visual.staff = false
 			var carried: Node = player.get_node_or_null(^"Attack")

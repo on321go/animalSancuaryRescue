@@ -8,7 +8,7 @@ extends Node2D
 ## bursts into frost at the first dummy or animal on its line, wherever
 ## along it that is, or at the end of its reach. It can hurt nothing but a PracticeDummy. The animals it may
 ## freeze are PlayerAttack.animals(), and all it does to one is hold it
-## still: nothing is taken, not even from its ring.
+## still and startle it: `scare` parts of its ring go, and nothing else.
 ## The pictures are the PVFX Foundry pack's, at twice their size.
 
 const BOLT: Texture2D = preload("res://art/effects/pixel/fireball.png")
@@ -39,6 +39,8 @@ var ground: Vector2
 ## An animal beside that place, frozen for `hold` seconds as it lands.
 var beside: Node2D
 var hold: float = 0.0
+## What the freeze takes from that animal's ring, in parts.
+var scare: float = 0.0
 ## More than 0: it bursts into frost there, and every dummy and animal
 ## within this many cells is frozen.
 var burst_cells: float = 0.0
@@ -121,7 +123,7 @@ func _land_on(dummy: PracticeDummy) -> void:
 func _land_on_ground() -> void:
 	if burst_cells <= 0.0:
 		if is_instance_valid(beside):
-			beside.call(&"freeze", hold)
+			beside.call(&"freeze", hold, position, scare)
 		return
 	var frost: OnceFx = OnceFx.new()
 	frost.kind = OnceFx.Kind.NOVA
@@ -135,7 +137,7 @@ func _land_on_ground() -> void:
 			dummy.freeze(freeze, damage)
 	for animal: Node2D in PlayerAttack.animals(get_tree()):
 		if animal.has_method(&"freeze") and animal.position.distance_to(position) <= burst_cells * Biome.CELL:
-			animal.call(&"freeze", hold)
+			animal.call(&"freeze", hold, position, scare)
 
 
 func _draw() -> void:

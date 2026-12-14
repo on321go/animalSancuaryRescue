@@ -1,0 +1,180 @@
+class_name ClassCard
+extends Control
+## The card the elder opens (Design Bible: 'The elder, who teaches a
+## class'): two tiles, Hunter and Mage, each with its picture, its three
+## powers and a Learn button. A tap on a tile learns that class
+## (GameState.learn_class) and puts the card away; the class the player has
+## is marked, and changing costs nothing. The player stands still while it
+## is up. It also keeps the elder standing by the sanctuary's east gate from
+## the moment phase 2 opens (the island is rebuilt each morning).
+
+const PANEL_SIZE: Vector2 = Vector2(780, 500)
+const TILE_SIZE: Vector2 = Vector2(340, 300)
+const TILE_TOP: float = 104.0
+const TILES: Array[Dictionary] = [
+	{
+		"class": &"hunter", "name": "Hunter", "picture": "res://art/player/pixel/girl_shoot.png", "weapon": "res://art/combat/pixel/bow.png",
+		"lines": ["Whistling arrow: a startle", "Shock trap: holds it still", "A bow that fires by itself"],
+	},
+	{
+		"class": &"mage", "name": "Mage", "picture": "res://art/player/pixel/girl_cast.png", "weapon": "res://art/combat/pixel/staff.png",
+		"lines": ["Ice: frozen for a moment", "Wind: blown back", "Blink: a quick jump"],
+	},
+]
+
+var showing: bool = false
+## The two tiles, Hunter's then Mage's.
+var tiles: Array[BaseButton] = []
+
+var _done: IconButton
+## Each tile's picture and its weapon's, loaded before anything is drawn.
+var _pictures: Array[Texture2D] = []
+var _weapons: Array[Texture2D] = []
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for i: int in TILES.size():
+		_pictures.append(load(TILES[i]["picture"]) as Texture2D)
+		_weapons.append(load(TILES[i]["weapon"]) as Texture2D)
+		var tile: BaseButton = BaseButton.new()
+		tile.name = "Learn" + String(TILES[i]["name"])
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.size = TILE_SIZE
+		tile.visible = false
+		tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tile.draw.connect(_draw_tile.bind(tile, i))
+		tile.pressed.connect(_on_tile.bind(i))
+		add_child(tile)
+		tiles.append(tile)
+	_done = IconButton.new()
+	_done.icon = &"tick"
+	_done.custom_minimum_size = Vector2(72, 72)
+	_done.size = Vector2(72, 72)
+	_done.pressed.connect(close)
+	_done.visible = false
+	add_child(_done)
+	Events.elder_visited.connect(open)
+	Events.morning_started.connect(func(_day: int) -> void: close())
+
+
+func open() -> void:
+	showing = true
+	_done.visible = true
+	for tile: BaseButton in tiles:
+		tile.visible = true
+		tile.queue_redraw()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_set_player_input(false)
+	queue_redraw()
+
+
+func close() -> void:
+	if not showing:
+		return
+	showing = false
+	_done.visible = false
+	for tile: BaseButton in tiles:
+		tile.visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_set_player_input(true)
+	queue_redraw()
+
+
+func panel_rect() -> Rect2:
+	return Rect2(((size - PANEL_SIZE) / 2.0).round(), PANEL_SIZE)
+
+
+func _on_tile(i: int) -> void:
+	GameState.learn_class(TILES[i]["class"])
+	close()
+
+
+func _set_player_input(enabled: bool) -> void:
+	var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if player:
+		player.input_enabled = enabled
+
+
+func _process(_delta: float) -> void:
+	_keep_elder()
+	if not showing:
+		return
+	var panel: Rect2 = panel_rect()
+	var gap: float = (PANEL_SIZE.x - TILE_SIZE.x * tiles.size()) / (tiles.size() + 1.0)
+	for i: int in tiles.size():
+		tiles[i].position = panel.position + Vector2(gap + (TILE_SIZE.x + gap) * i, TILE_TOP).round()
+	_done.position = panel.position + Vector2(PANEL_SIZE.x / 2.0 - 36.0, PANEL_SIZE.y - 84.0)
+
+
+## She stands by the gate in phase 2, and not before it.
+func _keep_elder() -> void:
+	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
+	if island == null or island.sanctuary == null:
+		return
+	var standing: Array[Node] = get_tree().get_nodes_in_group(&"elder")
+	if GameState.phase < 2:
+		for node: Node in standing:
+			node.queue_free()
+		return
+	for node: Node in standing:
+		if not node.is_queued_for_deletion():
+			return
+	var cell: Vector2i = island.nearest_walkable(island.sanctuary.origin + AttackTest.GATE + Elder.FROM_GATE)
+	var elder: Elder = Elder.new()
+	island.grid.set_point_solid(cell, true)
+	elder.position = island.cell_to_world(cell) + Vector2(0, Biome.CELL * 0.3)
+	island.entities.add_child(elder)
+
+
+func _draw() -> void:
+	if not showing:
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.2, 0.1, 0.45))
+	var panel: Rect2 = panel_rect()
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("fffaf0")
+	style.border_color = Color("e2c98f")
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(32)
+	draw_style_box(style, panel)
+	var font: Font = get_theme_default_font()
+	var title: String = "Learn a class" if GameState.learned_class == &"" else "Change your class"
+	var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+	draw_string(font, panel.position + Vector2((PANEL_SIZE.x - width) / 2.0, 54), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("5a4a42"))
+	var under: String = "Its powers scare a bear or a wolf off. Nothing here can hurt an animal."
+	width = font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	draw_string(font, panel.position + Vector2((PANEL_SIZE.x - width) / 2.0, 86), under, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("8a7a6c"))
+
+
+func _draw_tile(tile: BaseButton, i: int) -> void:
+	var what: Dictionary = TILES[i]
+	var mine: bool = GameState.learned_class == what["class"]
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("dfeed8") if mine else (Color("e8cfa6") if tile.button_pressed else Color("f4e3c8"))
+	style.border_color = Color("7fb069") if mine else Color("e2c98f")
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(22)
+	tile.draw_style_box(style, Rect2(Vector2.ZERO, TILE_SIZE))
+	var font: Font = get_theme_default_font()
+	var picture: Texture2D = _pictures[i]
+	var extent: Vector2 = picture.get_size() * 1.5
+	tile.draw_texture_rect(picture, Rect2(Vector2(24, 150.0 - extent.y).round(), extent), false)
+	# Her weapon, in her leading hand.
+	var held: Vector2 = _weapons[i].get_size() * 2.0
+	tile.draw_texture_rect(_weapons[i], Rect2(Vector2(128.0 - held.x, 150.0 - held.y).round(), held), false)
+	tile.draw_string(font, Vector2(150, 56), what["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("5a4a42"))
+	var lines: Array = what["lines"]
+	for n: int in lines.size():
+		tile.draw_string(font, Vector2(24, 190.0 + 26.0 * n), lines[n], HORIZONTAL_ALIGNMENT_LEFT, TILE_SIZE.x - 40.0, 19, Color("5a4a42"))
+	# Its button: Learn, or the mark that this is hers.
+	var knob: Rect2 = Rect2(150, 78, 166, 50)
+	var face: StyleBoxFlat = StyleBoxFlat.new()
+	face.bg_color = Color("7fb069") if mine else Color("f6c945")
+	face.set_corner_radius_all(18)
+	tile.draw_style_box(face, knob)
+	var word: String = "Your class" if mine else "Learn"
+	var across: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	tile.draw_string(font, knob.position + Vector2((knob.size.x - across) / 2.0, 33), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fffaf0") if mine else Color("5a4a42"))

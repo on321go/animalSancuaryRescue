@@ -289,7 +289,7 @@ func _run() -> void:
 	events.emit_signal(&"journey_requested")
 	await wait(0.4)
 	var rows: Array = bag.call(&"journey_rows")
-	check(rows.size() == 4 and rows[0] == [true, "Phase 1 complete", ""] and rows[1] == [false, "Defend the sanctuary", "0 of 2 attacks"] and rows[2] == [false, "Learn a class", "Soon"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "Soon"], "the Journey page's list is now four rows: phase 1 complete, then phase 2's three")
+	check(rows.size() == 4 and rows[0] == [true, "Phase 1 complete", ""] and rows[1] == [false, "Defend the sanctuary", "0 of 2 attacks"] and rows[2] == [false, "Learn a class", "At the east gate"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "Soon"], "the Journey page's list is now four rows: phase 1 complete, then phase 2's three")
 	check(await ticks_on_screen(bag, 4) == [true, false, false, false] and panel.size.y == 636.0, "on the screen: the first ticked, the others not, on a shorter card")
 	await shot("k7_journey_done")
 	bag.call(&"close")

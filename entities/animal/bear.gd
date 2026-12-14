@@ -214,6 +214,47 @@ func shock(from: Vector2, parts: float, hold: float) -> bool:
 	return startle(from, parts)
 
 
+## The Mage's Ice closes over it (Design Bible: 'The Mage's powers in a
+## bear's and a wolf's visit'). It is not hurt: it is held still in the ice
+## for `hold` seconds, `parts` of its ring go as by a noise at `from`, and
+## when the ice breaks it flinches away, or runs if its ring is empty. Held,
+## it does not walk, eat or get nerve back. False once it has turned to go.
+func freeze(hold: float, from: Vector2 = Vector2.ZERO, parts: float = 0.0) -> bool:
+	if not is_about():
+		return false
+	_hold = maxf(_hold, hold)
+	var ice: OnceFx = OnceFx.new()
+	ice.kind = OnceFx.Kind.ENCASE
+	ice.stays = hold
+	ice.speed = 4.0
+	# Seen through, so that what is in it still shows.
+	ice.modulate.a = 0.8
+	ice.scale = Vector2.ONE * (tall() / 60.0)
+	add_child(ice)
+	if parts > 0.0:
+		_noise(from, parts)
+	return true
+
+
+## The Mage's Wind blows it up to `cells` along `way`, as far as there is
+## ground, and startles it: `parts` of its ring go. It is not hurt. False
+## once it has turned to go.
+func blow(way: Vector2, cells: float, parts: float) -> bool:
+	var along: Vector2 = way.normalized()
+	if not startle(position - along * Biome.CELL, parts):
+		return false
+	if state == State.FLINCH and not _run_next:
+		var best: Vector2 = position
+		var steps: int = int(ceilf(cells * 4.0))
+		for i: int in range(1, steps + 1):
+			var at: Vector2 = position + along * cells * Biome.CELL * i / steps
+			if not _biome.is_walkable(_biome.world_to_cell(at)):
+				break
+			best = at
+		_flinch_to = best
+	return true
+
+
 func _noise(from: Vector2, parts: float = 1.0) -> bool:
 	nerve -= parts
 	_quiet = 0.0

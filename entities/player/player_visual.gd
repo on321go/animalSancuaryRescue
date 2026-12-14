@@ -24,6 +24,7 @@ var _bow_left: float = 0.0
 ## casting stance; no bow.
 const STAFF: Texture2D = preload("res://art/combat/pixel/staff.png")
 var staff: bool = false
+const STAFF_BIG: float = 2.0
 var _bow_toward: Vector2 = Vector2.RIGHT
 
 
@@ -124,10 +125,11 @@ func _draw() -> void:
 		# fist, leaning the way she casts, while she casts.
 		var side: float = signf(_bow_toward.x) if _bow_left > 0.0 and absf(_bow_toward.x) > 0.01 else _facing
 		var extent_staff: Vector2 = STAFF.get_size()
+		# Drawn at twice its picture's size: as tall as she is.
 		if _bow_left > 0.0:
-			draw_set_transform(Vector2(28.0 * side, -50.0), 0.25 * side)
+			draw_set_transform(Vector2(30.0 * side, -52.0), 0.25 * side, Vector2(STAFF_BIG, STAFF_BIG))
 		else:
-			draw_set_transform(Vector2(19.0 * side, -30.0 + bob), 0.08 * side)
+			draw_set_transform(Vector2(22.0 * side, -43.0 + bob), 0.08 * side, Vector2(STAFF_BIG, STAFF_BIG))
 		draw_texture(STAFF, (-extent_staff / 2.0).round())
 		draw_set_transform(Vector2.ZERO)
 	elif _bow_left > 0.0 and not sitting:

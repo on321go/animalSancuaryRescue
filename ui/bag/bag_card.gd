@@ -269,7 +269,9 @@ func journey_rows() -> Array[Array]:
 		rows.append([true, "Phase 1 complete", "" if done >= all else "%d of %d" % [done, all]])
 		var defended: int = mini(GameState.attacks_defended, GameState.ATTACKS_GOAL)
 		rows.append([defended >= GameState.ATTACKS_GOAL, GameState.PHASE_2_LABELS[0], "%d of %d attacks" % [defended, GameState.ATTACKS_GOAL]])
-		for i: int in range(1, GameState.PHASE_2_LABELS.size()):
+		var learned: bool = GameState.learned_class != &""
+		rows.append([learned, GameState.PHASE_2_LABELS[1], GameState.class_title() if learned else "At the east gate"])
+		for i: int in range(2, GameState.PHASE_2_LABELS.size()):
 			rows.append([false, GameState.PHASE_2_LABELS[i], "Soon"])
 		return rows
 	for item: StringName in GameState.CHECKLIST:

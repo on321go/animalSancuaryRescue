@@ -140,34 +140,20 @@ func _ready() -> void:
 			attack.queue_redraw()
 		)
 		_panel.add_child(attack)
-		# And the class, until the elder teaches it: Hunter, on or off. With it
-		# on, the arrow and the shock trap join a bear's or a wolf's visit.
-		# Not saved; none at each start.
+		# And the class, without a walk to the elder: none, Hunter, Mage, round
+		# and round. It sets the real value, which is saved with the game.
 		var hunter: BaseButton = BaseButton.new()
 		hunter.name = "TestClass"
 		hunter.focus_mode = Control.FOCUS_NONE
 		hunter.size = TEST_HALF_SIZE
 		hunter.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22)
-		hunter.draw.connect(func() -> void: _draw_test_half(hunter, "Hunter: " + ("on" if GameState.learned_class == PlayerAttack.HUNTER else "off"), Color("dfeed8") if GameState.learned_class == PlayerAttack.HUNTER else Color("f4e3c8")))
+		hunter.draw.connect(func() -> void: _draw_test_half(hunter, "Class: " + ("none" if GameState.learned_class == &"" else GameState.class_title()), Color("f4e3c8") if GameState.learned_class == &"" else (Color("e6dcf6") if GameState.learned_class == PlayerAttack.MAGE else Color("dfeed8"))))
 		hunter.pressed.connect(func() -> void:
-			GameState.learned_class = &"" if GameState.learned_class == PlayerAttack.HUNTER else PlayerAttack.HUNTER
+			var round_and_round: Array[StringName] = [&"", PlayerAttack.HUNTER, PlayerAttack.MAGE]
+			GameState.learned_class = round_and_round[(round_and_round.find(GameState.learned_class) + 1) % round_and_round.size()]
 			hunter.queue_redraw()
 		)
 		_panel.add_child(hunter)
-		# And the Mage, on the attack test's ground: with Attack on, the staff
-		# and Ice, Wind and Blink in place of the bow, the arrow and the trap.
-		# Not saved; off at each start.
-		var mage: BaseButton = BaseButton.new()
-		mage.name = "TestMage"
-		mage.focus_mode = Control.FOCUS_NONE
-		mage.size = TEST_HALF_SIZE
-		mage.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22 + TEST_HALF_SIZE.y + 4)
-		mage.draw.connect(func() -> void: _draw_test_half(mage, "Mage: " + ("on" if AttackTest.mage else "off"), Color("e6dcf6") if AttackTest.mage else Color("f4e3c8")))
-		mage.pressed.connect(func() -> void:
-			AttackTest.mage = not AttackTest.mage
-			mage.queue_redraw()
-		)
-		_panel.add_child(mage)
 	visible = false
 
 

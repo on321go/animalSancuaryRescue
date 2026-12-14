@@ -217,13 +217,9 @@ func mend() -> void:
 
 
 func switch_mage() -> void:
-	var settings: Control = hud_card("SettingsCard")
-	settings.call(&"open")
-	await wait(0.3)
-	var flip: BaseButton = find_named(settings, "TestMage") as BaseButton
-	await click(center(flip))
-	await wait(0.2)
-	settings.call(&"close")
+	# The class learned is what makes her a Mage (drive_elder taps the
+	# settings' class button and the elder's card).
+	state.set(&"learned_class", &"" if state.get(&"learned_class") == &"mage" else &"mage")
 	await wait(0.4)
 
 func shots_out() -> int:
@@ -267,7 +263,7 @@ func _run() -> void:
 	var call: Control = test.get(&"call_button")
 	var settings: Control = hud_card("SettingsCard")
 	var script_test: Script = test.get_script()
-	check(OS.is_debug_build() and find_named(settings, "TestMage") != null and not script_test.get(&"mage"), "a debug build's settings have the Mage button, off at the start")
+	check(OS.is_debug_build() and find_named(settings, "TestClass") != null and find_named(settings, "TestMage") == null and state.get(&"learned_class") == &"", "a debug build's settings have the class button and no Mage button, and no class at the start")
 
 	# --- The test on, Mage off: the Hunter ------------------------------------
 	await stand(cell_world(gate + Vector2i(1, 0)))
@@ -297,7 +293,7 @@ func _run() -> void:
 	var mid: Vector2 = center(button)
 	var wmid: Vector2 = wind_button.global_position + wind_button.size * wind_button.scale / 2.0
 	var bmid: Vector2 = blink_button.global_position + blink_button.size * blink_button.scale / 2.0
-	check(script_test.get(&"mage") and a.get(&"mage") and visual.get(&"staff") and button.get(&"power") == &"ice" and wind_button.get(&"power") == &"wind" and blink_button.get(&"power") == &"blink", "Mage on: the staff, Ice on the first button, Wind on the second, Blink on a third")
+	check(state.get(&"learned_class") == &"mage" and a.get(&"mage") and visual.get(&"staff") and button.get(&"power") == &"ice" and wind_button.get(&"power") == &"wind" and blink_button.get(&"power") == &"blink", "Mage on: the staff, Ice on the first button, Wind on the second, Blink on a third")
 	check(blink_button.is_visible_in_tree() and bmid.distance_to(mid + Vector2(0, -130)) < 1.5 and is_equal_approx(blink_button.size.x * blink_button.scale.x, 108.0) and mid.distance_to(Vector2(view.x - 150.0, view.y - 170.0)) < 1.5 and wmid.distance_to(mid + Vector2(-150, 14)) < 1.5, "Ice where the arrow's button is, Wind where the trap's is, Blink straight above Ice at the paw's size")
 	check(bmid.distance_to(center(call)) >= 108.0 and bmid.distance_to(mid) >= 116.0 and call.is_visible_in_tree() and bmid.y - 54.0 > 250.0, "Blink is clear of Call by %d px and of Ice by %d, and under the mini-map" % [int(bmid.distance_to(center(call)) - 108.0), int(bmid.distance_to(mid) - 116.0)])
 	check(float(waits[&"ice"]) == 8.0 and float(waits[&"wind"]) == 5.0 and float(waits[&"blink"]) == 1.0, "the waits: Ice 8, Wind 5, Blink 1")
@@ -354,13 +350,13 @@ func _run() -> void:
 	var an_at: Vector2 = an.position
 	await click(mid)
 	await until(func() -> bool: return int(an.get(&"freezes")) == 1, 1.5)
-	check(int(an.get(&"freezes")) == 1 and an.call(&"is_held") and int(an.get(&"startles")) == 0 and float(an.get(&"nerve")) == 5.0, "at the animal: frozen where it stands, nothing taken from its ring")
+	check(int(an.get(&"freezes")) == 1 and an.call(&"is_held") and int(an.get(&"startles")) == 1 and float(an.get(&"nerve")) == 4.5, "at the animal: frozen where it stands, half a part of its ring gone")
 	await wait(1.0)
 	await shot("m3_animal_frozen")
 	await wait(1.0)
-	check(an.call(&"is_held") and an.position.distance_to(an_at) < 1.0 and float(an.get(&"nerve")) == 5.0, "two seconds on it is still frozen, in its place, and its ring has not filled back")
+	check(an.call(&"is_held") and an.position.distance_to(an_at) < 1.0 and float(an.get(&"nerve")) == 4.5, "two seconds on it is still frozen, in its place, and its ring has not filled back")
 	await wait(0.8)
-	check(not an.call(&"is_held") and an.get(&"state") == 0 and float(an.get(&"nerve")) == 5.0 and int(an.get(&"runs")) == 0, "free after two and a half seconds, standing, unhurt")
+	check(not an.call(&"is_held") and an.get(&"state") == 1 and float(an.get(&"nerve")) == 4.5 and int(an.get(&"runs")) == 0, "free after two and a half seconds, hopping half a cell off, unhurt")
 	# Aimed by a held drag: a burst six cells off.
 	place_animal(away)
 	near.position = far.position + Vector2(-3.0 * CELL, 0)
@@ -401,7 +397,7 @@ func _run() -> void:
 	await calm()
 	a.call(&"ice_aimed", Vector2.LEFT)
 	await until(func() -> bool: return shots_out() == 0, 2.0)
-	check(int(an.get(&"freezes")) == 2 and an.call(&"is_held") and float(an.get(&"nerve")) == 6.0, "an animal on its line three cells along is frozen there, nothing taken")
+	check(int(an.get(&"freezes")) == 2 and an.call(&"is_held") and float(an.get(&"nerve")) == 5.5, "an animal on its line three cells along is frozen there, half a part gone")
 	far.position = far_home
 	place_animal(away)
 

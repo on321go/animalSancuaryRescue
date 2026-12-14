@@ -117,10 +117,11 @@ func shock(from: Vector2, parts: float, hold: float) -> bool:
 	return startle(from, parts)
 
 
-## The Mage's Ice closes over it. It is not hurt and loses nothing: it
-## stands frozen for `hold` seconds, its ring not filling back, and then the
-## ice breaks off it. False if it has already turned to go.
-func freeze(hold: float) -> bool:
+## The Mage's Ice closes over it. It is not hurt: it stands frozen for
+## `hold` seconds, its ring not filling back, `parts` of its ring go as by a
+## noise at `from`, and then the ice breaks off it and it hops away. False
+## if it has already turned to go.
+func freeze(hold: float, from: Vector2 = Vector2.ZERO, parts: float = 0.0) -> bool:
 	if not is_about():
 		return false
 	freezes += 1
@@ -134,6 +135,8 @@ func freeze(hold: float) -> bool:
 	ice.modulate.a = 0.8
 	ice.scale = Vector2(1.3, 1.3)
 	add_child(ice)
+	if parts > 0.0:
+		startle(from, parts)
 	return true
 
 

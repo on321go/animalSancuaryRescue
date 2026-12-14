@@ -178,11 +178,12 @@ var bear_warned: bool = false
 var bear_about: bool = false
 var bear_out: bool = false
 var wolf_about: bool = false
-## The class the player has learned: &"" for none, &"hunter". Not saved
-## yet: until the elder exists a debug build's settings set it ('Class:
-## Hunter'), and the elder will set it for real. With a class learned its
-## powers join the shovel in a bear's or a wolf's visit, in their harmless
-## forms (Design Bible: 'The Hunter's powers in a bear's and a wolf's visit').
+## The class the player has learned: &"" for none, &"hunter" or &"mage".
+## The elder teaches it (learn_class) and it is saved; a debug build's
+## settings can set it too ('Class'). With a class learned its powers join
+## the shovel in a bear's or a wolf's visit, in their harmless forms (Design
+## Bible: 'The Hunter's powers in a bear's and a wolf's visit' and 'The
+## Mage's powers in a bear's and a wolf's visit').
 var learned_class: StringName = &""
 ## The first howl's card has been shown; wolf visits over; the time played
 ## after which the next wolf comes with a dusk (below zero: none is on its
@@ -872,6 +873,7 @@ func to_save() -> Dictionary:
 		"celebrated_phase": celebrated_phase,
 		"has_shovel": has_shovel,
 		"attacks_defended": attacks_defended,
+		"learned_class": String(learned_class),
 		"bear_warned": bear_warned,
 		"bear_visits": bear_visits,
 		"bear_due": bear_due,
@@ -1011,6 +1013,7 @@ func load_save(data: Dictionary) -> void:
 	celebrated_phase = int(data.get("celebrated_phase", 1))
 	has_shovel = bool(data.get("has_shovel", false))
 	attacks_defended = int(data.get("attacks_defended", 0))
+	learned_class = StringName(String(data.get("learned_class", "")))
 	bear_warned = bool(data.get("bear_warned", false))
 	bear_about = false
 	bear_out = false
@@ -1068,6 +1071,7 @@ func reset() -> void:
 	celebrated_phase = 1
 	has_shovel = false
 	attacks_defended = 0
+	learned_class = &""
 	bear_warned = false
 	bear_about = false
 	bear_out = false
@@ -1401,6 +1405,22 @@ func bear_left(scared: bool) -> void:
 	if scared:
 		_turned_away("The bear ran off")
 	Events.bear_gone.emit(scared)
+
+
+## The elder teaches a class, or changes it: &"hunter" or &"mage". The first
+## one learned ticks the Journey page's row, with a note; a change says so.
+func learn_class(which: StringName) -> void:
+	if which == learned_class or which == &"":
+		return
+	var first: bool = learned_class == &""
+	learned_class = which
+	Events.journey_noted.emit(("%s · %s" if first else "%s · now a %s") % [PHASE_2_LABELS[1], class_title()])
+	Events.class_learned.emit(which)
+
+
+## The learned class as the Journey page names it, or "" with none.
+func class_title() -> String:
+	return String(learned_class).capitalize()
 
 
 ## A predator was turned away: it counts as an attack defended, pays a few

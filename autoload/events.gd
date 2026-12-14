@@ -78,6 +78,9 @@ signal storm_spotted
 signal storm_broke
 ## A note for the top of the screen, like a tick's.
 signal journey_noted(text: String)
+## The elder was tapped; and a class was learned, or changed, at her card.
+signal elder_visited
+signal class_learned(which: StringName)
 signal journey_requested
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)

@@ -33,6 +33,7 @@ const POWER_COOLDOWN: float = 1.0
 const VISIT_COOLDOWN: float = 2.0
 ## The class whose powers these are (GameState.learned_class).
 const HUNTER: StringName = &"hunter"
+const MAGE: StringName = &"mage"
 ## What its startle takes from an animal's ring: half a part. A pal's charge
 ## takes a whole one.
 const POWER_SCARE: float = 0.5
@@ -70,6 +71,8 @@ const ICE_BURST_CELLS: float = 1.5
 const ICE_FREEZE: float = 4.0
 const ICE_BURST_FREEZE: float = 3.0
 const ICE_HOLD: float = 2.5
+## What Ice takes from an animal's ring: half a part, the arrow's.
+const ICE_SCARE: float = 0.5
 const ICE_DAMAGE: int = 1
 const WIND_TAP_CELLS: float = 5.0
 const WIND_CELLS: float = 6.0
@@ -85,7 +88,7 @@ const BLINK_CELLS: float = 5.0
 var auto_shots: int = 0
 var power_shots: int = 0
 var trap_throws: int = 0
-## True while she is a Mage on the test ground (AttackTest sets it), and
+## True while she is a Mage (AttackTest sets it from the class learned), and
 ## what she has cast since the test was switched on.
 var mage: bool = false
 var bolt_shots: int = 0
@@ -139,16 +142,17 @@ func visit() -> bool:
 
 
 ## Every animal a power may startle just now: the test's stand-in always, a
-## real bear or wolf only for a player who has learned the Hunter's class.
-## Each answers is_about(), body(), startle(from, parts) and
-## shock(from, parts, hold), and none of those can hurt it.
+## real bear or wolf only for a player who has learned a class.
+## Each answers is_about(), body(), startle(from, parts),
+## shock(from, parts, hold), freeze(hold, from, parts) and
+## blow(way, cells, parts), and none of those can hurt it.
 static func animals(tree: SceneTree) -> Array[Node2D]:
 	var found: Array[Node2D] = []
 	for node: Node in tree.get_nodes_in_group(&"animal_dummy"):
 		var stand_in: AnimalDummy = node as AnimalDummy
 		if stand_in != null and stand_in.is_about() and not stand_in.is_queued_for_deletion():
 			found.append(stand_in)
-	if GameState.learned_class == HUNTER:
+	if GameState.learned_class != &"":
 		for node: Node in tree.get_nodes_in_group(&"bear"):
 			var visitor: Bear = node as Bear
 			if visitor != null and visitor.is_about() and not visitor.is_queued_for_deletion():
@@ -408,11 +412,11 @@ func _process(delta: float) -> void:
 
 
 # --- The Mage ---------------------------------------------------------------
-# Design Bible: 'The Mage's powers on the test ground'. With `mage` set the
-# staff's bolt takes the bow's place and Ice, Wind and Blink the arrow's and
-# the trap's. They are for the test ground: towards an animal each has only
-# its harmless form, for the test's stand-in (what answers freeze and blow),
-# and none of them finds a real bear or wolf.
+# Design Bible: 'The Mage's powers on the test ground' and 'The Mage's powers
+# in a bear's and a wolf's visit'. With `mage` set the staff's bolt takes
+# the bow's place and Ice, Wind and Blink the arrow's and the trap's.
+# Towards an animal each has only its harmless form (what answers freeze and
+# blow): the test's stand-in, and a real bear or wolf in a visit.
 
 ## The automatic bolt, weaker than the bow.
 func _bolt(target: PracticeDummy) -> void:
@@ -478,6 +482,7 @@ func ice_tap() -> bool:
 		beside.ground = spot
 		beside.beside = animal
 		beside.hold = ICE_HOLD
+		beside.scare = ICE_SCARE
 	elif target != null:
 		who.visual.shoot(target.chest() - _hand(), BOW_SECONDS)
 		var shard: MageShot = _shot(target.chest() - _hand())
@@ -507,6 +512,7 @@ func ice_aimed(direction: Vector2) -> bool:
 	shard.damage = ICE_DAMAGE
 	shard.freeze = ICE_BURST_FREEZE
 	shard.hold = ICE_HOLD
+	shard.scare = ICE_SCARE
 	_spend_mage(ICE)
 	ice_casts += 1
 	return true

@@ -261,13 +261,15 @@ func dots(b: Node2D) -> Array[int]:
 			return []
 	return found
 
-func switch_class() -> void:
+## The settings' class button, tapped `taps` times: none, Hunter, Mage, round.
+func switch_class(taps: int = 1) -> void:
 	var settings: Control = hud_card("SettingsCard")
 	settings.call(&"open")
 	await wait(0.3)
 	var flip: BaseButton = find_named(settings, "TestClass") as BaseButton
-	await click(center(flip))
-	await wait(0.2)
+	for i: int in taps:
+		await click(center(flip))
+		await wait(0.2)
 	if out != "" and state.get(&"learned_class") == &"hunter" and not FileAccess.file_exists(out + "/v0_settings.png"):
 		await shot("v0_settings")
 	settings.call(&"close")
@@ -534,8 +536,8 @@ func _run() -> void:
 	check(not state.get(&"wolf_about") and state.get(&"attacks_defended") == 1 and state.get(&"tokens") == tokens + 3, "a wolf turned away by a power counts and pays 3 Heart Tokens")
 
 	# --- The test on and no class: a real bear is left alone -----------------------
-	await switch_class()
-	check(state.get(&"learned_class") == &"" and attack() == null, "the class button again: none, and the attack is off her")
+	await switch_class(2)
+	check(state.get(&"learned_class") == &"" and attack() == null, "the class button twice more, past Mage: none, and the attack is off her")
 	await switch_test()
 	a = attack()
 	var ds: Array[Node2D] = dummies()
@@ -588,6 +590,6 @@ func _run() -> void:
 	check(attack() == null and dummies().is_empty() and not button.is_visible_in_tree(), "the test off and no class: nothing of it is left")
 	# Nothing new is saved.
 	var saved: Dictionary = state.call(&"to_save")
-	check(saved.keys() == keys_before and not saved.has("learned_class"), "the save has the same things in it as before: the class is not saved yet")
+	check(saved.keys() == keys_before and saved.get("learned_class") == "", "the save has the same things in it as before, the class among them")
 	print("FAILS %d" % fails)
 	quit(fails)
