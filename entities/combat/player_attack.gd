@@ -3,9 +3,11 @@ extends Node
 ## The attack test on the girl (Design Bible: 'The attack test on the girl').
 ## A child of the player while the test is switched on (AttackTest). The bow
 ## fires by itself at the nearest practice dummy in range, walking or
-## standing. One power, the Whistling arrow: tapped, it goes to the nearest
-## dummy a little farther off; aimed, it flies straight, farther still, and
-## through every dummy on its line.
+## standing. Two powers, each with its own button and its own wait. The
+## Whistling arrow: tapped, it goes to the nearest dummy a little farther
+## off; aimed, it flies straight, farther still, and through every dummy on
+## its line. The shock trap (ShockTrap): tapped, it is thrown at the nearest
+## dummy or animal; aimed, it is thrown a set way off along the drag.
 ## Nothing here can find a real animal: what is hit comes from the group
 ## "practice_dummy" only. The test's stand-in animal (AnimalDummy, the group
 ## "animal_dummy") is never fired at by the bow; the power has its harmless
@@ -34,16 +36,28 @@ const POWER_KNOCK: float = 1.0
 const BESIDE_CELLS: float = 0.5
 const HAND: Vector2 = Vector2(0, -46)
 const BOW_SECONDS: float = 0.35
+## The shock trap: its own wait, a tap's reach, how far an aimed throw (and a
+## tap with nothing in reach) lands, and how many can lie out at once.
+const TRAP: StringName = &"trap"
+const ARROW: StringName = &"arrow"
+const TRAP_COOLDOWN: float = 6.0
+const TRAP_TAP_CELLS: float = 5.0
+const TRAP_CELLS: float = 4.0
+const TRAPS_OUT: int = 2
 
 ## Arrows loosed by the automatic attack, and the power's shots, since the
 ## test was switched on: for whoever is counting.
 var auto_shots: int = 0
 var power_shots: int = 0
+var trap_throws: int = 0
 
 var _auto_wait: float = 0.0
 var _cooldown: float = 0.0
 ## A tap that came just before the power was ready, waiting for it.
 var _early_tap: bool = false
+var _trap_cooldown: float = 0.0
+## The traps lying out, oldest first.
+var _traps: Array[ShockTrap] = []
 
 
 func player() -> Player:
@@ -156,6 +170,104 @@ func aim_from() -> Vector2:
 	return _hand()
 
 
+# --- The shock trap ---------------------------------------------------------
+
+func trap_ready() -> bool:
+	return active() and _trap_cooldown <= 0.0
+
+
+## Where a trap thrown along `way` from her feet lands: `cells` off, or the
+## last ground before that which can be walked on.
+func trap_spot(way: Vector2, cells: float = TRAP_CELLS) -> Vector2:
+	var who: Player = player()
+	var biome: Biome = who.get(&"_biome") as Biome
+	var best: Vector2 = who.position
+	var steps: int = int(ceilf(cells * 4.0))
+	for i: int in range(1, steps + 1):
+		var at: Vector2 = who.position + way.normalized() * cells * Biome.CELL * i / steps
+		if biome != null and not biome.is_walkable(biome.world_to_cell(at)):
+			break
+		best = at
+	return best
+
+
+## The trap, tapped: thrown at the nearest dummy or animal in a tap's reach,
+## or with none there the set way off, the way she faces.
+func throw_trap_tap() -> bool:
+	if not trap_ready():
+		return false
+	var who: Player = player()
+	var target: PracticeDummy = nearest(TRAP_TAP_CELLS)
+	var animal: AnimalDummy = nearest_animal(TRAP_TAP_CELLS)
+	if animal != null and (target == null or animal.position.distance_to(who.position) < target.position.distance_to(who.position)):
+		# Beside the animal, on her side of it: never on it.
+		var toward: Vector2 = who.position - animal.position
+		_throw(animal.position + toward.normalized() * minf(BESIDE_CELLS * Biome.CELL, toward.length() * 0.5))
+	elif target != null:
+		_throw(target.position)
+	else:
+		_throw(trap_spot(Vector2(who.visual.facing(), 0.0)))
+	return true
+
+
+## The trap, aimed: thrown the set way off along `direction`.
+func throw_trap_aimed(direction: Vector2) -> bool:
+	if not trap_ready() or direction == Vector2.ZERO:
+		return false
+	_throw(trap_spot(direction))
+	return true
+
+
+## The traps lying out or in the air just now.
+func traps() -> Array[ShockTrap]:
+	var live: Array[ShockTrap] = []
+	for trap: ShockTrap in _traps:
+		if is_instance_valid(trap) and not trap.went_off and not trap.is_queued_for_deletion():
+			live.append(trap)
+	_traps = live
+	return live
+
+
+func _throw(spot: Vector2) -> void:
+	var who: Player = player()
+	# A third takes the oldest away.
+	var out: Array[ShockTrap] = traps()
+	while out.size() >= TRAPS_OUT:
+		(out.pop_front() as ShockTrap).fizzle()
+	who.visual.face(spot.x - who.position.x)
+	var trap: ShockTrap = ShockTrap.new()
+	who.get_parent().add_child(trap)
+	trap.throw(_hand(), spot)
+	out.append(trap)
+	_traps = out
+	_trap_cooldown = TRAP_COOLDOWN
+	trap_throws += 1
+
+
+# --- What a power's button asks, whichever power it is ----------------------
+
+func ready_for(power: StringName) -> bool:
+	return trap_ready() if power == TRAP else power_ready()
+
+
+## 1 = just used, 0 = ready again.
+func ratio_for(power: StringName) -> float:
+	return clampf(_trap_cooldown / TRAP_COOLDOWN, 0.0, 1.0) if power == TRAP else power_ratio()
+
+
+func tap_for(power: StringName) -> bool:
+	return throw_trap_tap() if power == TRAP else fire_tap()
+
+
+func aimed_for(power: StringName, direction: Vector2) -> bool:
+	return throw_trap_aimed(direction) if power == TRAP else fire_aimed(direction)
+
+
+## A tap during the wait: only the arrow's short wait keeps one.
+func early_for(power: StringName) -> bool:
+	return false if power == TRAP else tap_early()
+
+
 func _spend() -> void:
 	_cooldown = POWER_COOLDOWN
 	power_shots += 1
@@ -180,6 +292,7 @@ func _loose(toward: Vector2) -> Arrow:
 
 func _process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
+	_trap_cooldown = maxf(0.0, _trap_cooldown - delta)
 	_auto_wait = maxf(0.0, _auto_wait - delta)
 	if not active():
 		_early_tap = false

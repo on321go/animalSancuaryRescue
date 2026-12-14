@@ -29,6 +29,9 @@ var down: float = 0.0
 var walk_cells: float = 0.0
 ## Hits taken since it was put up, for whoever is counting.
 var hits: int = 0
+## Seconds it is still stunned for (a shock trap), and the times it has been.
+var stunned: float = 0.0
+var stuns: int = 0
 
 var _biome: Biome
 var _home: Vector2
@@ -83,6 +86,22 @@ func hit(amount: int, from: Vector2, knock: float = 0.0) -> void:
 	queue_redraw()
 
 
+## A shock trap goes off under it: `amount` is taken, and if it still stands
+## it is held where it is for `seconds`, crackling.
+func shock(seconds: float, amount: int) -> void:
+	if not is_up():
+		return
+	stuns += 1
+	hit(amount, Vector2.ZERO)
+	if not is_up():
+		return
+	stunned = seconds
+	var crackle: OnceFx = OnceFx.new()
+	crackle.kind = OnceFx.Kind.ELECTRIFIED
+	crackle.lasts = seconds
+	add_child(crackle)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if _hit_time >= 0.0:
@@ -96,6 +115,8 @@ func _process(delta: float) -> void:
 		down -= delta
 		if down <= 0.0:
 			life = LIFE
+	elif stunned > 0.0:
+		stunned = maxf(0.0, stunned - delta)
 	elif walk_cells > 0.0:
 		position.x += _heading * WALK * delta
 		if absf(position.x - _home.x) >= walk_cells * Biome.CELL:
@@ -118,7 +139,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, -6), -PI / 2.0 * minf(fall, rise), Vector2(BIG, BIG))
 	else:
 		# A walking one bobs a little as it goes.
-		var bob: float = roundf(absf(sin(_time * 6.0)) * 2.0) if walk_cells > 0.0 and _knock >= 1.0 else 0.0
+		var bob: float = roundf(absf(sin(_time * 6.0)) * 2.0) if walk_cells > 0.0 and _knock >= 1.0 and stunned <= 0.0 else 0.0
 		draw_set_transform(Vector2(0, -bob), 0.0, Vector2(BIG, BIG))
 	draw_texture_rect_region(SHEET, Rect2(-FOOT, FRAME), source)
 	draw_set_transform(Vector2.ZERO)

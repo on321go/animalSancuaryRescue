@@ -9,7 +9,8 @@ extends Node2D
 ## and comes back a little later with a full ring.
 ## It is not a Wolf or a Bear: it starts no visit, eats nothing, is not in
 ## the groups "bear" or "animal", and nothing of it is saved. Attacks find it
-## in the group "animal_dummy", and only to startle it. The pals can be
+## in the group "animal_dummy", and only to startle it; a shock trap also
+## holds it still for a moment, which takes nothing more. The pals can be
 ## called at it (the group "call_target"): a pal's noise startles it too.
 ## The picture is the wolf's, at the wolf's height.
 
@@ -41,6 +42,8 @@ var state: State = State.STANDING
 ## counting.
 var startles: int = 0
 var runs: int = 0
+## Times a shock trap has held it still.
+var stuns: int = 0
 
 var _biome: Biome
 var _home: Vector2
@@ -49,6 +52,11 @@ var _wait: float = 0.0
 var _to: Vector2
 var _facing: float = -1.0
 var _time: float = 0.0
+## Seconds a shock trap still holds it where it stands, and whether it runs
+## off when that ends (its ring was emptied while it was held).
+var _hold: float = 0.0
+var _run_next: bool = false
+var _run_to: Vector2
 
 static var _pictures: Dictionary[String, Texture2D] = {}
 
@@ -67,7 +75,12 @@ func setup(biome: Biome, at: Vector2) -> void:
 
 ## True while it can be startled: not once it has turned to run, or is away.
 func is_about() -> bool:
-	return state == State.STANDING or state == State.FLINCH
+	return (state == State.STANDING or state == State.FLINCH) and not _run_next
+
+
+## True while a shock trap holds it still.
+func is_held() -> bool:
+	return _hold > 0.0
 
 
 ## Its middle, for an arrow's line.
@@ -79,6 +92,22 @@ func body() -> Vector2:
 ## whole part, as a bear takes it.
 func hear_charge(from: Vector2) -> bool:
 	return startle(from)
+
+
+## A shock trap goes off at `from`, beside it. It is not hurt: it is held
+## still, crackling, for `hold` seconds, `parts` of its ring go at once, and
+## when the hold ends it hops away as from any startle, or runs off if its
+## ring is empty. False if it has already turned to go.
+func shock(from: Vector2, parts: float, hold: float) -> bool:
+	if not is_about():
+		return false
+	stuns += 1
+	_hold = hold
+	var crackle: OnceFx = OnceFx.new()
+	crackle.kind = OnceFx.Kind.ELECTRIFIED
+	crackle.lasts = hold
+	add_child(crackle)
+	return startle(from, parts)
 
 
 ## A noise at `from` (a place on the ground). `parts` of the ring go (one,
@@ -101,8 +130,16 @@ func startle(from: Vector2, parts: float = 1.0) -> bool:
 	if nerve <= 0.001:
 		nerve = 0.0
 		runs += 1
-		state = State.FLEEING
-		_to = _far_along(away, RUN_CELLS)
+		_run_to = _far_along(away, RUN_CELLS)
+		if _hold > 0.0:
+			# Held by a shock trap: it runs when the hold ends.
+			_run_next = true
+			_to = position
+			state = State.FLINCH
+			_wait = 0.0
+		else:
+			state = State.FLEEING
+			_to = _run_to
 		queue_redraw()
 		return true
 	_to = _far_along(away, HOP_CELLS * parts)
@@ -133,7 +170,15 @@ func _process(delta: float) -> void:
 			if _quiet >= REFILL_SECONDS:
 				_quiet = 0.0
 				nerve = minf(ring, nerve + 1.0)
-			if state == State.FLINCH:
+			if _hold > 0.0:
+				# Held where it stands: the hop, or the run, waits.
+				_hold = maxf(0.0, _hold - delta)
+				_quiet = 0.0
+			elif _run_next:
+				_run_next = false
+				state = State.FLEEING
+				_to = _run_to
+			elif state == State.FLINCH:
 				position = position.move_toward(_to, 200.0 * delta)
 				_wait -= delta
 				if _wait <= 0.0:

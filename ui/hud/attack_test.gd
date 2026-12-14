@@ -10,9 +10,11 @@ extends Control
 ## rebuilt) with a stand-in animal beyond them (AnimalDummy, which can only
 ## be startled), and the power's button sits at the lower right, with the
 ## pals' Call button up and to the left of it (Design Bible: 'The Call button
-## in the test and the Whistling arrow's short wait'). While the power's
-## button aims, this draws the dimmed world and the dotted line the arrow
-## will take.
+## in the test and the Whistling arrow's short wait'), and the shock trap's
+## button left of it and a little lower (Design Bible: 'The shock trap, in
+## place of the snap trap'). While a power's button aims, this draws the
+## dimmed world and the dotted line the arrow will take, or the line to
+## where the trap will land.
 
 static var on: bool = false
 
@@ -23,6 +25,10 @@ const BUTTON_UP: float = 170.0
 ## Call's middle from the power's: up and to the left.
 const CALL_FROM: Vector2 = Vector2(-118.0, -96.0)
 const CALL_SIDE: float = 108.0
+## The shock trap's middle from the arrow's: left and a little lower, clear
+## of the paw, and its size, the paw's.
+const TRAP_FROM: Vector2 = Vector2(-150.0, 14.0)
+const TRAP_SIDE: float = 108.0
 ## The gate: where the road leaves the sanctuary to the east, from the
 ## sanctuary's corner, and each dummy from the gate: [cells, cells it walks
 ## to each side].
@@ -40,6 +46,8 @@ const DOT: float = 6.0
 const DOT_GAP: float = 18.0
 
 var button: PowerButton
+## The shock trap's button: the same kind, with its own power and wait.
+var trap_button: PowerButton
 ## The pals' button: Player.call_pals, the action bar's Call by another door.
 var call_button: ActionButton
 var _for_island: Node
@@ -51,6 +59,11 @@ func _ready() -> void:
 	button = PowerButton.new()
 	button.visible = false
 	add_child(button)
+	trap_button = PowerButton.new()
+	trap_button.power = PlayerAttack.TRAP
+	trap_button.scale = Vector2.ONE * (TRAP_SIDE / PowerButton.SIDE)
+	trap_button.visible = false
+	add_child(trap_button)
 	call_button = ActionButton.new()
 	call_button.icon = &"call"
 	call_button.custom_minimum_size = Vector2(CALL_SIDE, CALL_SIDE)
@@ -97,11 +110,16 @@ func _process(_delta: float) -> void:
 	if _for_island != island or get_tree().get_nodes_in_group(&"practice_dummy").is_empty() or get_tree().get_nodes_in_group(&"animal_dummy").is_empty():
 		_put_dummies(island)
 	button.attack = carried
-	button.visible = player.input_enabled and not player.is_driving() and not island.indoors()
+	trap_button.attack = carried
+	# While one power aims, the other's button and the paw are put away, so
+	# the drag has the corner to itself.
+	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors()
+	button.visible = shown and not trap_button.aiming
+	trap_button.visible = shown and not button.aiming
 	button.position = Vector2(size.x - _right_inset() - BUTTON_IN, size.y - BUTTON_UP) - button.size / 2.0
-	# Call: its badge counts the player's pals, grey with none. Put away
-	# while the power aims, so the drag has the corner to itself.
-	call_button.visible = button.visible and not button.aiming
+	trap_button.position = button.position + button.size / 2.0 + TRAP_FROM - trap_button.size * trap_button.scale / 2.0
+	# Call: its badge counts the player's pals, grey with none.
+	call_button.visible = shown and not button.aiming and not trap_button.aiming
 	call_button.position = button.position + button.size / 2.0 + CALL_FROM - call_button.size / 2.0
 	call_button.cooldown = player.bear_cooldown_ratio(Player.CALL)
 	call_button.count = GameState.pals().size()
@@ -113,6 +131,9 @@ func _process(_delta: float) -> void:
 	# While she aims, the bow is up and points where the drag points.
 	if button.aiming and button.aim_direction() != Vector2.ZERO:
 		player.visual.shoot(button.aim_direction(), 0.05)
+	# While she aims the trap she turns the way it will go.
+	if trap_button.aiming and trap_button.aim_direction() != Vector2.ZERO:
+		player.visual.face(trap_button.aim_direction().x)
 	queue_redraw()
 
 
@@ -121,6 +142,9 @@ func _clear(player: Player) -> void:
 		button.drop()
 		button.visible = false
 		button.attack = null
+		trap_button.drop()
+		trap_button.visible = false
+		trap_button.attack = null
 		call_button.visible = false
 		queue_redraw()
 	_for_island = null
@@ -133,12 +157,16 @@ func _clear(player: Player) -> void:
 			node.queue_free()
 		for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
 			node.queue_free()
+		for node: Node in get_tree().get_nodes_in_group(&"shock_trap"):
+			node.queue_free()
 
 
 func _put_dummies(island: Island) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
 		node.queue_free()
 	for node: Node in get_tree().get_nodes_in_group(&"animal_dummy"):
+		node.queue_free()
+	for node: Node in get_tree().get_nodes_in_group(&"shock_trap"):
 		node.queue_free()
 	_for_island = island
 	var gate: Vector2i = island.sanctuary.origin + GATE
@@ -153,6 +181,9 @@ func _put_dummies(island: Island) -> void:
 
 
 func _draw() -> void:
+	if trap_button.visible and trap_button.aiming and trap_button.attack != null:
+		_draw_trap_aim()
+		return
 	if not button.visible or not button.aiming or button.attack == null:
 		return
 	# The slowed world, a little darker, under the buttons and the cards.
@@ -181,3 +212,28 @@ func _dot(at: Vector2, strength: float) -> void:
 	var corner: Vector2 = (at - Vector2(DOT, DOT) / 2.0).snappedf(DOT / 2.0)
 	draw_rect(Rect2(corner - Vector2(2, 2), Vector2(DOT + 4, DOT + 4)), Color(Color("5a4a42"), 0.7 * strength))
 	draw_rect(Rect2(corner, Vector2(DOT, DOT)), Color(Color("fff7e8"), strength))
+
+
+## The trap's aim: dots from her feet to where it will land, and a ring of
+## dots there as wide as what sets it off.
+func _draw_trap_aim() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.1, 0.2, 0.28))
+	var to_screen: Transform2D = get_viewport().get_canvas_transform()
+	var player: Player = trap_button.attack.player()
+	var from: Vector2 = to_screen * player.position
+	var way: Vector2 = trap_button.aim_direction()
+	if way == Vector2.ZERO:
+		for i: int in 16:
+			_dot(from + Vector2.RIGHT.rotated(TAU * i / 16.0) * 54.0, 0.55)
+		return
+	var to: Vector2 = to_screen * trap_button.attack.trap_spot(way)
+	var length: float = from.distance_to(to)
+	var along: float = 36.0
+	while along < length - 12.0:
+		_dot(from + (to - from).normalized() * along, 1.0)
+		along += DOT_GAP
+	var reach: float = ShockTrap.DUMMY_CELLS * Biome.CELL * to_screen.get_scale().x
+	for i: int in 14:
+		_dot(to + Vector2(cos(TAU * i / 14.0), sin(TAU * i / 14.0) * 0.5) * reach, 1.0)
+	draw_rect(Rect2((to - Vector2(DOT, DOT)).snappedf(DOT), Vector2(DOT, DOT) * 2.0), Color("5a4a42"))
+	draw_rect(Rect2((to - Vector2(DOT, DOT)).snappedf(DOT) + Vector2(DOT, DOT) * 0.5, Vector2(DOT, DOT)), Color("9fe8ff"))

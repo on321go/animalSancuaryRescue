@@ -12,7 +12,8 @@ Reads from art_assets (on Joey's Mac, not in git) and writes:
                                     shoot to the right, two source pixels to one
   art/combat/pixel/dummy.png        the Village pack's training dummy being hit: seven
                                     frames in a row, each cut to the same box
-  art/effects/pixel/arrow_flight.png, arrow_hit.png, hit_spark.png, wood_splinter.png
+  art/effects/pixel/arrow_flight.png, arrow_hit.png, hit_spark.png, wood_splinter.png,
+  static_burst.png, electrified.png
                                     the PVFX Foundry pack's hard-edged sheets, as they are
 
 Run Godot with --import afterwards.
@@ -37,6 +38,9 @@ EFFECTS = {
     "arrow_hit": "projectiles/arrow-impact",
     "hit_spark": "impacts/hit-spark",
     "wood_splinter": "impacts/wood-splinter",
+    # The shock trap: lying armed and going off, and what it stuns.
+    "static_burst": "lightning/static-burst",
+    "electrified": "status/electrified",
 }
 
 

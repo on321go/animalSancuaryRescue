@@ -35,6 +35,11 @@ func set_motion(motion: Vector2) -> void:
 		_facing = signf(motion.x)
 
 
+## 1 facing right, -1 facing left.
+func facing() -> float:
+	return _facing
+
+
 func face(direction_x: float) -> void:
 	if absf(direction_x) > 0.01:
 		_facing = signf(direction_x)
