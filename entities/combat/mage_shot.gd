@@ -96,7 +96,7 @@ func _met() -> bool:
 	# ground under it is on the line from her feet to there.
 	var whole: float = maxf(_from.distance_to(ground), 1.0)
 	var under: Vector2 = (_from - PlayerAttack.HAND).lerp(ground, clampf(_from.distance_to(position) / whole, 0.0, 1.0))
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+	for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 		var dummy: PracticeDummy = node as PracticeDummy
 		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and dummy.position.distance_to(under) <= NEAR_DUMMY * Biome.CELL:
 			position = dummy.position
@@ -131,7 +131,7 @@ func _land_on_ground() -> void:
 	frost.scale = Vector2.ONE * (burst_cells * Biome.CELL / 100.0)
 	frost.z_index = 1
 	get_parent().add_child(frost)
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+	for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 		var dummy: PracticeDummy = node as PracticeDummy
 		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and dummy.position.distance_to(position) <= burst_cells * Biome.CELL:
 			dummy.freeze(freeze, damage)

@@ -11,6 +11,8 @@ extends Control
 const WIDTH: float = 244.0
 const TOP: float = 120.0
 const MARGIN: float = 16.0
+## A troubled den's skull, from the middle of its head.
+const SKULL_FROM: Vector2 = Vector2(7.0, -6.0)
 ## How many dashes a den's ring is drawn in.
 const DEN_DASHES: int = 10
 
@@ -121,6 +123,21 @@ func _bear_head(head: Vector2, out: float, s: float = 1.0) -> void:
 	draw_circle(head + Vector2(0, 2.0) * s, 2.4 * s, Color("e0b089", out))
 
 
+## A small skull at `at`: undead are at the den it stands beside.
+func _skull(at: Vector2) -> void:
+	draw_circle(at, 4.6, Color("3a2a22"))
+	draw_rect(Rect2(at + Vector2(-3.0, 1.5), Vector2(6.0, 4.5)), Color("3a2a22"))
+	draw_circle(at, 3.4, Color("f4ecd8"))
+	draw_rect(Rect2(at + Vector2(-2.0, 2.0), Vector2(4.0, 3.0)), Color("f4ecd8"))
+	draw_rect(Rect2(at + Vector2(-2.0, -1.0), Vector2(1.5, 1.5)), Color("3a2a22"))
+	draw_rect(Rect2(at + Vector2(0.5, -1.0), Vector2(1.5, 1.5)), Color("3a2a22"))
+
+
+## Whether a skull is drawn beside a den's head: it is found and troubled.
+func den_skull(which: StringName) -> bool:
+	return den_mark(which) != Vector2.INF and GameState.den_troubled(which)
+
+
 ## Where a den's ring sits on the map and how wide it is there: its middle
 ## (x, y) and its radius (z), in screen pixels. Nothing (Vector3.INF) until
 ## the elder has marked the dens, or once that den is found.
@@ -152,6 +169,8 @@ func _draw_den_rings() -> void:
 				_wolf_head(found, 1.0, 0.62)
 			else:
 				_bear_head(found, 1.0, 0.62)
+			if GameState.den_troubled(which):
+				_skull(found + SKULL_FROM)
 			continue
 		var ring: Vector3 = den_ring(which)
 		if ring == Vector3.INF:

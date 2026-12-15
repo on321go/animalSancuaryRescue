@@ -88,7 +88,7 @@ func _look() -> void:
 		return
 	var best: PracticeDummy = null
 	var best_away: float = DUMMY_CELLS * Biome.CELL
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+	for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 		var dummy: PracticeDummy = node as PracticeDummy
 		if dummy == null or not dummy.is_up() or dummy.is_queued_for_deletion():
 			continue

@@ -11,6 +11,12 @@ extends Node2D
 ##
 ## It also keeps watch for its den being found: the player within
 ## Island.DEN_FOUND_CELLS of the den, from phase 2 (GameState.find_den).
+##
+## And it keeps its den's undead (Design Bible: 'Undead targets'): while the
+## den is troubled (GameState.den_troubled) three of them (Undead) stand on
+## the clear ground before the mouth and the animal stays inside, unseen.
+## When the last has crumbled the den is cleared (GameState.clear_den) and
+## the animal comes out again.
 
 enum State { OUT, GOING_IN, INSIDE, COMING_OUT }
 
@@ -27,6 +33,13 @@ const BACK_CELLS: float = 8.0
 const WALK: float = 120.0
 ## It fades over this much of the way at the mouth, in cells.
 const FADE_CELLS: float = 0.9
+## The undead at each den: which kind, and each one's post from the middle
+## of the den's cell, in cells.
+const UNDEAD_KINDS: Dictionary[StringName, StringName] = {&"bear": &"skeleton", &"wolf": &"bandit"}
+const UNDEAD_POSTS: Dictionary[StringName, Array] = {
+	&"bear": [Vector2(-1.5, 2.4), Vector2(0.2, 3.3), Vector2(1.7, 2.6)],
+	&"wolf": [Vector2(-1.4, 1.5), Vector2(0.1, 2.3), Vector2(1.5, 1.6)],
+}
 
 var which: StringName = &"bear"
 var state: State = State.INSIDE
@@ -37,6 +50,9 @@ var _mouth: Vector2
 var _spot: Vector2
 var _facing: float = -1.0
 var _time: float = 0.0
+## The undead it has put out for this trouble, and whether it has.
+var _undead: Array[Undead] = []
+var _kept: bool = false
 
 
 func _init() -> void:
@@ -65,7 +81,7 @@ func tall() -> float:
 
 ## By day, from phase 2, and not while its kind is at the sanctuary.
 func _may_be_out() -> bool:
-	if GameState.phase < 2 or DayClock.is_night():
+	if GameState.phase < 2 or DayClock.is_night() or GameState.den_troubled(which):
 		return false
 	return not (GameState.bear_about and GameState.wolf_about == (which == &"wolf"))
 
@@ -94,6 +110,9 @@ func _process(delta: float) -> void:
 			GameState.find_den(which)
 		if which == &"wolf" and GameState.dens_moved_owed and _island.player.input_enabled:
 			GameState.tell_dens_moved()
+		if which == &"wolf" and GameState.dens_trouble_owed and _island.player.input_enabled:
+			GameState.tell_dens_troubled()
+		_keep_undead()
 	var near: bool = _player_cells(position) < SHY_CELLS
 	match state:
 		State.OUT:
@@ -120,6 +139,44 @@ func _process(delta: float) -> void:
 				if position.is_equal_approx(_spot):
 					state = State.OUT
 	_show()
+
+
+## The undead still standing at this den.
+func undead() -> Array[Undead]:
+	var left: Array[Undead] = []
+	for one: Undead in _undead:
+		if is_instance_valid(one) and not one.is_queued_for_deletion():
+			left.append(one)
+	_undead = left
+	return left
+
+
+## Three undead while the den is troubled; the den cleared when the last
+## has crumbled; none once it is no longer troubled.
+func _keep_undead() -> void:
+	var troubled: bool = GameState.den_troubled(which)
+	if troubled and not _kept:
+		_kept = true
+		for post: Vector2 in UNDEAD_POSTS[which]:
+			var one: Undead = Undead.new()
+			var cell: Vector2i = _island.nearest_walkable(_island.world_to_cell(_den + post * Biome.CELL))
+			var at: Vector2 = _den + post * Biome.CELL if _island.is_walkable(_island.world_to_cell(_den + post * Biome.CELL)) else _island.cell_to_world(cell)
+			_island.entities.add_child(one)
+			one.place(_island, UNDEAD_KINDS[which], which, at, _den)
+			_undead.append(one)
+	elif _kept and not troubled:
+		_kept = false
+		for one: Undead in undead():
+			one.queue_free()
+		_undead.clear()
+	elif _kept and undead().is_empty():
+		_kept = false
+		GameState.clear_den(which)
+
+
+func _exit_tree() -> void:
+	for one: Undead in undead():
+		one.queue_free()
 
 
 func _draw() -> void:

@@ -111,6 +111,8 @@ var _prey: Node2D
 var _charge_time: float = 0.0
 var _charge_think: float = 0.0
 var _noise_made: bool = false
+## Times an undead's swipe has sent it home, for whoever is counting.
+var frights: int = 0
 
 
 func setup(animal_record: Dictionary, biome: Biome, home_pos: Vector2, roam: Rect2) -> void:
@@ -181,6 +183,30 @@ func join_bang(bear: Bear) -> bool:
 		if not _caring and not _busy:
 			_set_moving(_moving, true)
 	)
+	return true
+
+
+## An undead's swipe has landed beside it (Undead): it is not hurt, it has
+## had a fright. A pal that is along runs home and stays there until it is
+## asked along again; one called from home runs back to its cushion. True
+## if it ran.
+func flee_home() -> bool:
+	if _caring or mode == Mode.GOING_HOME or (mode == Mode.HOME and charging == Charge.NONE):
+		return false
+	frights += 1
+	_emote(Emote.Kind.UNSURE)
+	if mode != Mode.ALONG:
+		if charging != Charge.BACK:
+			_charge_back()
+		return true
+	if charging != Charge.NONE:
+		_end_charge()
+	GameState.set_pal_along(record.uid, false)
+	if _roam_tween:
+		_roam_tween.kill()
+	_stop()
+	_hanging = false
+	_head_home()
 	return true
 
 

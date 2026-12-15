@@ -87,6 +87,8 @@ signal training_finished
 signal dens_marked
 ## The Bear Cave (&"bear") or the Wolf Den (&"wolf") was found.
 signal den_found(which: StringName)
+## A den's undead are all defeated (GameState.clear_den).
+signal den_cleared(which: StringName)
 signal journey_requested
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)

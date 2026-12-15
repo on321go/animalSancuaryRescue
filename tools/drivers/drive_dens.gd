@@ -12,7 +12,9 @@ extends SceneTree
 ## ring gone and a head at the den's own cell; both found ticks the row. The
 ## settings' Dens button marks the map, then puts her near each. An older
 ## save with the dens marked gets one note that the wolves' mark has moved.
-## PHASE=2: the dens found are saved.
+## PHASE=2: the dens found are saved. Marking the map brings the undead
+## (drive_undead): this driver sets both dens cleared at once, so the
+## animals are at home for the rest of it.
 const CELL: float = 64.0
 const LABEL: String = "Find the Wolf Den and Bear Cave"
 var phase_run: String = OS.get_environment("PHASE")
@@ -235,6 +237,15 @@ func _run() -> void:
 	await click(center(button))
 	await wait(0.3)
 	check(state.get(&"dens_marked") == true and not settings.visible and notes.has(LABEL + " · Marked on your map") and island.call(&"world_to_cell", player.position) == Vector2i(186, 102), "the Dens button's first tap marks the map, with the elder's note, and moves nobody")
+	# Marking brings the undead (drive_undead's business), and with them the
+	# bear and the wolf stay inside: here both dens are set cleared today, so
+	# that what follows is the animals at home as before.
+	await wait(0.3)
+	check(main.get_tree().get_nodes_in_group(&"undead").size() == 6 and state.call(&"den_troubled", &"bear"), "marked, both dens are troubled: six undead")
+	for which: StringName in [&"bear", &"wolf"]:
+		(state.get(&"den_cleared_on") as Dictionary)[which] = int(state.get(&"day"))
+	await wait(0.3)
+	check(main.get_tree().get_nodes_in_group(&"undead").is_empty() and not state.call(&"den_troubled", &"wolf"), "set cleared, they are gone")
 	var wolf_ring: Vector3 = map.call(&"den_ring", &"wolf")
 	var wolf_at: Vector2 = map.call(&"marker_at", cell_world(Vector2i(34, 112)))
 	check(Vector2(wolf_ring.x, wolf_ring.y).distance_to(wolf_at) < 0.01 and absf(wolf_ring.z - 14.0 * 244.0 / 346.0) < 0.01 and (map.call(&"den_ring", &"bear") as Vector3) == Vector3.INF and island.call(&"section_at", Vector2i(34, 112)) == 2, "the wolf's ring is round 34, 112 in Duck Pond, 14 cells wide, and the found cave has no ring")

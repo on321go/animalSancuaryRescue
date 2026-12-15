@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 ## Everything it has now come level with, within its width, once each.
 func _take() -> void:
 	var half: float = PlayerAttack.WIND_HALF_CELLS * Biome.CELL
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+	for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 		var dummy: PracticeDummy = node as PracticeDummy
 		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and not _taken.has(dummy) and _over(dummy.position, half):
 			_taken.append(dummy)

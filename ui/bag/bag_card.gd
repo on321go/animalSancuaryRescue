@@ -263,8 +263,8 @@ func _draw_journey(font: Font) -> void:
 ## The page's rows, each [ticked, what it says, its count or ""]. In phase 1,
 ## its checklist. After it, phase 1 as one ticked row (with how many of its
 ## list were done, if not all: a save from before the list) and phase 2's
-## list: attacks defended, counted, the class learned, and the dens found,
-## counted.
+## list: attacks defended, counted, the class learned, the dens found,
+## counted, and the dens cleared of undead, counted.
 func journey_rows() -> Array[Array]:
 	var rows: Array[Array] = []
 	if GameState.phase > 1:
@@ -279,7 +279,10 @@ func journey_rows() -> Array[Array]:
 			# The dens: counted as they are found, ticked with both.
 			var found: int = GameState.dens_found.size()
 			var dens: int = GameState.DEN_NAMES.size()
-			rows.append([found >= dens, GameState.PHASE_2_LABELS[i], "" if found >= dens else "%d of %d" % [found, dens]] if i == 2 else [false, GameState.PHASE_2_LABELS[i], "Soon"])
+			# And cleared of undead: counted the same way.
+			if i == 3:
+				found = GameState.dens_cleared()
+			rows.append([found >= dens, GameState.PHASE_2_LABELS[i], "" if found >= dens else "%d of %d" % [found, dens]] if i <= 3 else [false, GameState.PHASE_2_LABELS[i], "Soon"])
 		return rows
 	for item: StringName in GameState.CHECKLIST:
 		rows.append([GameState.is_ticked(item), GameState.CHECKLIST_LABELS[item], GameState.list_count(item)])

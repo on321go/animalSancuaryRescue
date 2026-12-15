@@ -9,7 +9,7 @@ extends SceneTree
 ## part after eight quiet seconds. A carrot lands three cells off on the far
 ## side from the bed, costs one, and the bear goes and eats it. Six bangs and
 ## it runs to the woods from behind: one attack defended, a note, the Journey
-## page's four rows ('1 of 2'). Left alone it eats the bed's crop and leaves,
+## page's five rows ('1 of 2'). Left alone it eats the bed's crop and leaves,
 ## not counted; with no bed planted it sniffs and leaves. A second scared off
 ## ticks the row. The settings' test button. A morning ends a visit. PHASE=2:
 ## the shovel, the count and the warning given are saved.
@@ -339,7 +339,7 @@ func _run() -> void:
 	events.emit_signal(&"journey_requested")
 	await wait(0.4)
 	var rows: Array = bag.call(&"journey_rows")
-	check(rows.size() == 4 and rows[0][0] == true and rows[0][1] == "Phase 1 complete", "the Journey page lists phase 1 complete")
+	check(rows.size() == 5 and rows[0][0] == true and rows[0][1] == "Phase 1 complete" and rows[4] == [false, "Clear the dens", "0 of 2"], "the Journey page lists phase 1 complete, and phase 2's four rows after it")
 	check(rows[1] == [false, "Defend the sanctuary", "1 of 2 attacks"] and rows[2] == [false, "Learn a class", "At the elder's farm"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "0 of 2"], "then phase 2's three rows: attacks '1 of 2', a class to learn and the dens '0 of 2'")
 	var card: Control = bag.get(&"_panel")
 	check(Rect2(0, 0, 1280, 720).encloses(card.get_global_rect()), "its card is whole on the screen")

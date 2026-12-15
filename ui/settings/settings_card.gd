@@ -203,7 +203,44 @@ func _ready() -> void:
 			_den_next = &"wolf" if _den_next == &"bear" else &"bear"
 		)
 		_panel.add_child(dens)
+		# And the undead at the dens (Design Bible: 'Undead targets'): the
+		# first tap troubles both dens (marking the map if need be), the next
+		# clears them as defeating the last one does, the next brings the
+		# undead back as two mornings do.
+		var undead: BaseButton = BaseButton.new()
+		undead.name = "TestUndead"
+		undead.focus_mode = Control.FOCUS_NONE
+		undead.size = TEST_HALF_SIZE
+		undead.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 4.0 - 4.0, 22 + (TEST_HALF_SIZE.y + 4) * 2.0)
+		undead.draw.connect(func() -> void: _draw_test_half(undead, "Undead: " + String(UNDEAD_WORDS[undead_next()]), Color("e6dcf0")))
+		undead.pressed.connect(func() -> void:
+			close()
+			match undead_next():
+				"trouble":
+					GameState.mark_dens()
+				"clear":
+					for which: StringName in GameState.DEN_NAMES:
+						GameState.clear_den(which)
+				"back":
+					for which: StringName in GameState.DEN_NAMES:
+						GameState.den_cleared_on[which] = GameState.day - GameState.DEN_BACK_DAYS
+		)
+		_panel.add_child(undead)
 	visible = false
+
+
+## What the 'Undead' button reads for each thing it does next: short, to
+## fit it.
+const UNDEAD_WORDS: Dictionary[String, String] = {"trouble": "on", "clear": "off", "back": "back"}
+
+## What a debug build's 'Undead' button does next.
+static func undead_next() -> String:
+	if not GameState.dens_marked:
+		return "trouble"
+	for which: StringName in GameState.DEN_NAMES:
+		if GameState.den_troubled(which):
+			return "clear"
+	return "back"
 
 
 func open() -> void:

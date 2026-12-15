@@ -27,6 +27,13 @@ const POINTS_VISIT: int = 2
 ## Points for finding the Bear Cave or the Wolf Den, and what a note calls each.
 const POINTS_DEN: int = 2
 const DEN_NAMES: Dictionary[StringName, String] = {&"wolf": "Wolf Den", &"bear": "Bear Cave"}
+## The undead at the dens (Design Bible: 'Undead targets'): what clearing a
+## den gives the first time, what it gives again, and how many mornings
+## later the den is troubled again.
+const POINTS_CLEAR: int = 3
+const POINTS_CLEAR_AGAIN: int = 1
+const CLEAR_REWARD: int = 5
+const DEN_BACK_DAYS: int = 2
 ## The levels a class's second and third powers come at.
 const POWER_LEVELS: Array[int] = [5, 7]
 ## Each class's powers, in the order they come (PlayerAttack's names). The
@@ -87,6 +94,7 @@ const PHASE_2_LABELS: Array[String] = [
 	"Defend the sanctuary",
 	"Learn a class",
 	"Find the Wolf Den and Bear Cave",
+	"Clear the dens",
 ]
 const BAG_STACK: int = 10
 
@@ -224,6 +232,12 @@ var dens_found: Array[StringName] = []
 ## was in Kind Woods then, and a note is owed that it has moved
 ## (tell_dens_moved). Not saved: dens_found in the save means it was said.
 var dens_moved_owed: bool = false
+## The day each den was last cleared of undead (clear_den): &"bear", &"wolf".
+## Saved. A den that is not in it has never been cleared.
+var den_cleared_on: Dictionary[StringName, int] = {}
+## A save from before the undead, with the dens marked, is owed one note
+## (tell_dens_troubled). Not saved: den_cleared_on in the save means it was said.
+var dens_trouble_owed: bool = false
 ## The powers that came with a level and that the elder has shown, or was
 ## told 'Not now' for (PlayerAttack's names). Saved. Her mark is back while
 ## one the player has is not among them.
@@ -921,6 +935,7 @@ func to_save() -> Dictionary:
 		"trained": trained,
 		"dens_marked": dens_marked,
 		"dens_found": dens_found.map(func(den: StringName) -> String: return String(den)),
+		"den_cleared_on": _den_days(),
 		"powers_shown": powers_shown.map(func(power: StringName) -> String: return String(power)),
 		"bear_warned": bear_warned,
 		"bear_visits": bear_visits,
@@ -1070,6 +1085,11 @@ func load_save(data: Dictionary) -> void:
 	for den: String in data.get("dens_found", []):
 		dens_found.append(StringName(den))
 	dens_moved_owed = dens_marked and not data.has("dens_found")
+	den_cleared_on.clear()
+	var cleared_on: Dictionary = data.get("den_cleared_on", {})
+	for den: String in cleared_on:
+		den_cleared_on[StringName(den)] = int(cleared_on[den])
+	dens_trouble_owed = dens_marked and not data.has("den_cleared_on")
 	powers_shown.clear()
 	for power: String in data.get("powers_shown", []):
 		powers_shown.append(StringName(power))
@@ -1139,6 +1159,8 @@ func reset() -> void:
 	dens_marked = false
 	dens_found.clear()
 	dens_moved_owed = false
+	den_cleared_on.clear()
+	dens_trouble_owed = false
 	bear_warned = false
 	bear_about = false
 	bear_out = false
@@ -1529,6 +1551,58 @@ func tell_dens_moved() -> void:
 	if not dens_found.has(&"wolf"):
 		Events.journey_noted.emit("The wolves' mark has moved · Duck Pond, by the lagoon")
 	# Saved with dens_found in it, so it is not said again.
+	Events.dens_marked.emit()
+
+
+## den_cleared_on as the save keeps it.
+func _den_days() -> Dictionary:
+	var days: Dictionary = {}
+	for den: StringName in den_cleared_on:
+		days[String(den)] = den_cleared_on[den]
+	return days
+
+
+## Whether undead are at a den (Design Bible: 'Undead targets'): from the
+## elder's marking of the map until it is cleared, and again DEN_BACK_DAYS
+## mornings after that.
+func den_troubled(which: StringName) -> bool:
+	if phase < 2 or not dens_marked or not DEN_NAMES.has(which):
+		return false
+	return not den_cleared_on.has(which) or day >= den_cleared_on[which] + DEN_BACK_DAYS
+
+
+## How many of the dens have been cleared at least once.
+func dens_cleared() -> int:
+	return den_cleared_on.size()
+
+
+## A den's undead are all defeated (DenAnimal). The first time: points,
+## Heart Tokens and a note, and the second den ticks the Journey page's row.
+## A den cleared again gives a point.
+func clear_den(which: StringName) -> void:
+	if not den_troubled(which):
+		return
+	var first: bool = not den_cleared_on.has(which)
+	den_cleared_on[which] = day
+	if first:
+		tokens += CLEAR_REWARD
+		add_points(POINTS_CLEAR)
+		if den_cleared_on.size() >= DEN_NAMES.size():
+			Events.journey_noted.emit(PHASE_2_LABELS[3])
+		Events.journey_noted.emit("The %s is clear · %d of %d · +%d Heart Tokens · +%d points" % [DEN_NAMES[which], den_cleared_on.size(), DEN_NAMES.size(), CLEAR_REWARD, POINTS_CLEAR])
+	else:
+		add_points(POINTS_CLEAR_AGAIN)
+		Events.journey_noted.emit("The %s is clear again · +%d point" % [DEN_NAMES[which], POINTS_CLEAR_AGAIN])
+	Events.den_cleared.emit(which)
+
+
+## A save from before the undead, with the dens marked: one note, once.
+func tell_dens_troubled() -> void:
+	if not dens_trouble_owed:
+		return
+	dens_trouble_owed = false
+	Events.journey_noted.emit("!Something is at the dens")
+	# Saved with den_cleared_on in it, so it is not said again.
 	Events.dens_marked.emit()
 
 

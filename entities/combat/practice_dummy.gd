@@ -3,8 +3,9 @@ extends Node2D
 ## A straw training dummy for the attack test (Design Bible: 'The attack test
 ## on the girl'). It takes hits, shows what is left of it as dots, falls when
 ## nothing is left and stands up again a little later. One of the three walks
-## slowly back and forth. It is the only thing an attack can find: the
-## attacks look in the group "practice_dummy" and nowhere else.
+## slowly back and forth. An attack can find it and the undead (Undead, which
+## is one of these with a mind of its own) and nothing else: the attacks look
+## in the group "attack_target" and nowhere else.
 ## The picture is the Village pack's dummy, drawn at twice its size.
 
 const SHEET: Texture2D = preload("res://art/combat/pixel/dummy.png")
@@ -51,6 +52,8 @@ var _time: float = 0.0
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_to_group(&"practice_dummy")
+	# What an attack may find: straw, and the undead (Undead).
+	add_to_group(&"attack_target")
 
 
 func setup(biome: Biome, at: Vector2, walk: float = 0.0) -> void:

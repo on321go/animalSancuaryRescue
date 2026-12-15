@@ -9,7 +9,7 @@ extends SceneTree
 ## the last, a moment after the pick when a mushroom is. An older save counts
 ## the mushrooms it holds and has the ticks for what it has done, with no
 ## notes; one that has had the celebration stays complete (after it the page
-## lists phase 1 as one ticked row and phase 2's three rows); one marked past
+## lists phase 1 as one ticked row and phase 2's four rows); one marked past
 ## phase 1 but never celebrated follows the list. PHASE=2: the ticks and the
 ## count of mushrooms picked are saved.
 var out: String = OS.get_environment("SHOTS")
@@ -290,8 +290,8 @@ func _run() -> void:
 	events.emit_signal(&"journey_requested")
 	await wait(0.4)
 	var rows: Array = bag.call(&"journey_rows")
-	check(rows.size() == 4 and rows[0] == [true, "Phase 1 complete", ""] and rows[1] == [false, "Defend the sanctuary", "0 of 2 attacks"] and rows[2] == [false, "Learn a class", "At the elder's farm"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "0 of 2"], "the Journey page's list is now four rows: phase 1 complete, then phase 2's three")
-	check(await ticks_on_screen(bag, 4) == [true, false, false, false] and panel.size.y == 636.0, "on the screen: the first ticked, the others not, on a shorter card")
+	check(rows.size() == 5 and rows[4] == [false, "Clear the dens", "0 of 2"] and rows[0] == [true, "Phase 1 complete", ""] and rows[1] == [false, "Defend the sanctuary", "0 of 2 attacks"] and rows[2] == [false, "Learn a class", "At the elder's farm"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "0 of 2"], "the Journey page's list is now five rows: phase 1 complete, then phase 2's four")
+	check(await ticks_on_screen(bag, 5) == [true, false, false, false, false] and panel.size.y == 674.0 and Rect2(0, 0, 1280, 720).encloses(panel.get_global_rect()), "on the screen: the first ticked, the others not, on a card as tall as phase 1's and whole on the screen")
 	await shot("k7_journey_done")
 	bag.call(&"close")
 	var done: Dictionary = (state.call(&"to_save") as Dictionary).duplicate(true)

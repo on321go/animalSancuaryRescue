@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 			return
 		position += heading * step
 		reach -= step
-		for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+		for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 			var dummy: PracticeDummy = node as PracticeDummy
 			if dummy == null or not dummy.is_up() or _struck.has(dummy):
 				continue

@@ -9,7 +9,7 @@ extends Node
 ## its line. The shock trap (ShockTrap): tapped, it is thrown at the nearest
 ## dummy or animal; aimed, it is thrown a set way off along the drag.
 ## Nothing here can find a real animal: what is hit comes from the group
-## "practice_dummy" only. The test's stand-in animal (AnimalDummy, the group
+## "attack_target" only, which is straw dummies and the undead (Undead). The test's stand-in animal (AnimalDummy, the group
 ## "animal_dummy") is never fired at by the bow; the power has its harmless
 ## form for it, which startles and takes nothing but nerve: half a part.
 ##
@@ -185,6 +185,10 @@ var _charge_at: Node2D
 ## Seconds until a Stomp's feet come down, or less than 0 with none raised.
 var _stomp_in: float = -1.0
 
+## Seconds she is still dazed for after an undead's swipe (Undead): nothing
+## of hers fires meanwhile.
+var dazed: float = 0.0
+
 var _auto_wait: float = 0.0
 var _cooldown: float = 0.0
 ## The wait the arrow's last shot set, for the pie on its button.
@@ -203,7 +207,16 @@ func player() -> Player:
 ## On foot, outdoors, with no card open.
 func active() -> bool:
 	var who: Player = player()
-	return who != null and who.input_enabled and not who.is_driving()
+	return who != null and who.input_enabled and not who.is_driving() and dazed <= 0.0
+
+
+## An undead's swipe has landed on her: nothing fires for `seconds`, and a
+## Charge or a Stomp under way is lost.
+func daze(seconds: float) -> void:
+	dazed = maxf(dazed, seconds)
+	_charging = false
+	_charge_at = null
+	_stomp_in = -1.0
 
 
 ## The nearest standing dummy within `cells` of the player, or null.
@@ -211,7 +224,7 @@ func nearest(cells: float) -> PracticeDummy:
 	var who: Player = player()
 	var best: PracticeDummy = null
 	var best_away: float = cells * Biome.CELL
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+	for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 		var dummy: PracticeDummy = node as PracticeDummy
 		if dummy == null or not dummy.is_up() or dummy.is_queued_for_deletion():
 			continue
@@ -604,6 +617,7 @@ func _loose(toward: Vector2) -> Arrow:
 
 
 func _process(delta: float) -> void:
+	dazed = maxf(0.0, dazed - delta)
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_trap_cooldown = maxf(0.0, _trap_cooldown - delta)
 	for power: StringName in _mage_waits:
@@ -878,7 +892,7 @@ func _animal_within(animal: Node2D, cells: float) -> bool:
 func _dummies_within(cells: float) -> Array[PracticeDummy]:
 	var who: Player = player()
 	var found: Array[PracticeDummy] = []
-	for node: Node in get_tree().get_nodes_in_group(&"practice_dummy"):
+	for node: Node in get_tree().get_nodes_in_group(&"attack_target"):
 		var dummy: PracticeDummy = node as PracticeDummy
 		if dummy != null and dummy.is_up() and not dummy.is_queued_for_deletion() and dummy.position.distance_to(who.position) <= cells * Biome.CELL:
 			found.append(dummy)

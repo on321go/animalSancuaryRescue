@@ -54,6 +54,8 @@ const CALL_SIDE: float = 108.0
 ## of the paw, and its size, the paw's.
 const TRAP_FROM: Vector2 = Vector2(-150.0, 14.0)
 const TRAP_SIDE: float = 108.0
+## Her buttons show while an undead is this near her, in cells: Call's reach.
+const FIGHT_CELLS: float = 12.0
 ## Blink's middle from Ice's: straight above, the paw's size.
 const BLINK_FROM: Vector2 = Vector2(0.0, -130.0)
 ## Each dummy from the training ground's base (Island.TRAINING_BASE): [cells,
@@ -172,7 +174,8 @@ func _process(_delta: float) -> void:
 	# the drag has the corner to itself.
 	# A class learned and the test off: her buttons show in a visit, and at
 	# the elder's training ground.
-	var training: bool = learned and not visit and at_ground(island, player.position)
+	# And wherever undead are near (Design Bible: 'Undead targets').
+	var training: bool = learned and not visit and (at_ground(island, player.position) or Undead.near(get_tree(), player.position, FIGHT_CELLS))
 	var shown: bool = player.input_enabled and not player.is_driving() and not island.indoors() and (on or visit or training)
 	button.visible = shown and not trap_button.aiming and not blink_button.aiming
 	# A power still locked has its button too, under a padlock.
