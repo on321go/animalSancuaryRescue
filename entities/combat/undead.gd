@@ -11,8 +11,9 @@ extends PracticeDummy
 ## within NOTICE_CELLS, walks at her slower than she walks, and gives up
 ## once she, or it, is LEASH_CELLS from the den. Within reach it winds up,
 ## showing its attacking picture, and swipes: she is knocked back
-## BUMP_CELLS and her powers wait DAZE seconds. She has no health and
-## nothing else happens to her. A pal beside a swipe that lands runs home
+## BUMP_CELLS, her powers wait DAZE seconds and the swipe takes its kind's
+## 'swipe' from her pool of health (PlayerHealth), which lets nothing else
+## land for a moment after. Emptied, she is knocked out and brought home. A pal beside a swipe that lands runs home
 ## (Pal.flee_home). The pals can be called at it (the group "call_target"):
 ## a pal's noise takes a little and staggers it.
 
@@ -22,12 +23,12 @@ const KINDS: Dictionary[StringName, Dictionary] = {
 	&"skeleton": {
 		"stand": preload("res://art/undead/pixel/skeleton.png"),
 		"attack": preload("res://art/undead/pixel/skeleton_attack.png"),
-		"life": 6, "walk": 80.0,
+		"life": 6, "walk": 80.0, "swipe": 2,
 	},
 	&"bandit": {
 		"stand": preload("res://art/undead/pixel/bandit.png"),
 		"attack": preload("res://art/undead/pixel/bandit_attack.png"),
-		"life": 4, "walk": 105.0,
+		"life": 4, "walk": 105.0, "swipe": 1,
 	},
 }
 const BONES: Texture2D = preload("res://art/undead/pixel/bones.png")
@@ -41,7 +42,7 @@ const WIND_UP: float = 0.5
 const REST: float = 0.9
 const BUMP_CELLS: float = 2.0
 const BUMP_SECONDS: float = 0.18
-const DAZE: float = 1.5
+const DAZE: float = 0.75
 ## A pal this near a swipe that lands runs home.
 const PAL_CELLS: float = 1.0
 ## What a pal's noise takes, and the seconds it staggers.
@@ -290,7 +291,8 @@ func _step(to: Vector2, far: float, sure: bool = false) -> void:
 
 
 ## The swipe. If she is still in reach she is knocked back, as far as there
-## is ground, and her powers wait; a pal beside it runs home.
+## is ground, her powers wait and it takes from her pool; a pal beside it
+## runs home.
 func _swipe(who: Player, on_foot: bool) -> void:
 	swipes += 1
 	var away: Vector2 = who.position - position
@@ -305,6 +307,10 @@ func _swipe(who: Player, on_foot: bool) -> void:
 		if pal != null and pal.position.distance_to(position) <= (PAL_CELLS + SWIPE_CELLS * 0.5) * Biome.CELL:
 			pal.flee_home()
 	if not on_foot or away.length() > SWIPE_CELLS * Biome.CELL:
+		return
+	# Not in the moment after another's swipe has landed, nor once she is out.
+	var pool: PlayerHealth = who.get_node_or_null(^"Health") as PlayerHealth
+	if pool != null and not pool.can_be_hit():
 		return
 	bumps += 1
 	var way: Vector2 = away.normalized() if away != Vector2.ZERO else Vector2(_facing, 0.0)
@@ -324,6 +330,8 @@ func _swipe(who: Player, on_foot: bool) -> void:
 	stars.kind = OnceFx.Kind.SHOCK
 	stars.position = Vector2(0, -70)
 	who.add_child(stars)
+	if pool != null:
+		pool.hurt(int(KINDS[kind]["swipe"]))
 
 
 func _draw() -> void:

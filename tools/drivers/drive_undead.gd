@@ -411,9 +411,9 @@ func _run() -> void:
 	check(swept, "Sweep: 3 to each of the three round her")
 	# A swipe on a Warrior: her powers wait, and a Charge is lost.
 	(cave[0] as Node2D).call(&"_swipe", player, true)
-	check(float(attack().get(&"dazed")) > 1.0 and not attack().call(&"ready_for", &"sweep") and not attack().call(&"active"), "a swipe that lands makes her powers wait")
+	check(float(attack().get(&"dazed")) > 0.5 and not attack().call(&"ready_for", &"sweep") and not attack().call(&"active"), "a swipe that lands makes her powers wait")
 	await wait(1.8)
-	check(float(attack().get(&"dazed")) == 0.0 and attack().call(&"active"), "for a second and a half")
+	check(float(attack().get(&"dazed")) == 0.0 and attack().call(&"active"), "for three quarters of a second")
 
 	# --- The cave cleared, and a level with it ----------------------------------------
 	await learn(&"hunter")

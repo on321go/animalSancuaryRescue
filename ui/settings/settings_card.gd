@@ -226,7 +226,39 @@ func _ready() -> void:
 						GameState.den_cleared_on[which] = GameState.day - GameState.DEN_BACK_DAYS
 		)
 		_panel.add_child(undead)
+		# And her pool of health (Design Bible: 'The health pool'): a swipe's
+		# worth taken, then knocked out, then full again. Beside 'Undead'.
+		var health: BaseButton = BaseButton.new()
+		health.name = "TestHealth"
+		health.focus_mode = Control.FOCUS_NONE
+		health.size = TEST_HALF_SIZE
+		health.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 5.0 - 4.0, 22 + (TEST_HALF_SIZE.y + 4) * 2.0)
+		health.draw.connect(func() -> void: _draw_test_half(health, "Health: " + HEALTH_WORDS[_health_next], Color("dff0df")))
+		health.pressed.connect(func() -> void:
+			close()
+			var who: Node = get_tree().get_first_node_in_group(&"player")
+			var pool: PlayerHealth = who.get_node_or_null(^"Health") as PlayerHealth if who != null else null
+			if pool == null:
+				return
+			pool._mercy = 0.0
+			match HEALTH_WORDS[_health_next]:
+				"hit":
+					pool.hurt(HEALTH_HIT)
+				"out":
+					pool.hurt(pool.top())
+				"full":
+					pool.fill()
+			_health_next = (_health_next + 1) % HEALTH_WORDS.size()
+		)
+		_panel.add_child(health)
 	visible = false
+
+
+## What a debug build's 'Health' button does next, in turn, and what its
+## 'hit' takes.
+const HEALTH_WORDS: Array[String] = ["hit", "out", "full"]
+const HEALTH_HIT: int = 5
+var _health_next: int = 0
 
 
 ## What the 'Undead' button reads for each thing it does next: short, to

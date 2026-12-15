@@ -36,6 +36,10 @@ const CLEAR_REWARD: int = 5
 const DEN_BACK_DAYS: int = 2
 ## The levels a class's second and third powers come at.
 const POWER_LEVELS: Array[int] = [5, 7]
+## The player's pool of health (Design Bible: 'The health pool'): this at
+## level 1, and this much more with each level.
+const HEALTH_BASE: int = 10
+const HEALTH_PER_LEVEL: int = 2
 ## Each class's powers, in the order they come (PlayerAttack's names). The
 ## Hunter's third is her dog (Design Bible: 'The Hunter's dog, as decided').
 const CLASS_POWERS: Dictionary[StringName, Array] = {
@@ -2001,6 +2005,16 @@ func sell_goods() -> int:
 
 static func level_for(count: int) -> int:
 	return 1 + count / POINTS_PER_LEVEL
+
+
+## Her pool of health at `at_level` (PlayerHealth): HEALTH_BASE at level 1
+## and HEALTH_PER_LEVEL more a level, whatever her class. Not saved.
+static func health_for(at_level: int) -> int:
+	return HEALTH_BASE + HEALTH_PER_LEVEL * (maxi(1, at_level) - 1)
+
+
+func max_health() -> int:
+	return health_for(level)
 
 
 ## Points from something other than an adoption: a visit turned away, or a

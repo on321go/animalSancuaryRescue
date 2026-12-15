@@ -347,7 +347,7 @@ func _run() -> void:
 	state.call(&"adopt", late, ids[3])
 	await wait(0.3)
 	lines = party.get(&"lines")
-	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 4!" and lines[0] == "30 points" and lines[1] == "", "the thirtieth home is 'Level 4!', '30 points', with no farm line")
+	check(party.get(&"last") == &"level" and party.get(&"title") == "Level 4!" and lines[0] == "30 points" and lines[1] == "Health 16", "the thirtieth home is 'Level 4!', '30 points', 'Health 16', with no farm line")
 	check(await banner_up(party, 3.0), "with its banner")
 	await wait(0.4)
 	await shot("r9_level_4")

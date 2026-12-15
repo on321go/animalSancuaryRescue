@@ -67,6 +67,10 @@ var _face_x: float = 1.0
 
 func _ready() -> void:
 	add_to_group(&"player")
+	# Her pool of health, and its bar over her head.
+	var pool: PlayerHealth = PlayerHealth.new()
+	pool.name = &"Health"
+	add_child(pool)
 	get_viewport().size_changed.connect(_fit_view)
 	_fit_view()
 

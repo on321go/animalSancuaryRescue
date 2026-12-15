@@ -113,7 +113,7 @@ func _on_reached(what: StringName, level: int) -> void:
 	title = "Level %d!" % level
 	# A power of her class that came with a level since the last celebration.
 	new_power = GameState.power_between(GameState.celebrated_from, level)
-	lines = ["%d points" % GameState.points, "The farm is open" if level == GameState.FARM_LEVEL else ""]
+	lines = ["%d points" % GameState.points, "The farm is open" if level == GameState.FARM_LEVEL else "Health %d" % GameState.health_for(level)]
 	if new_power != &"":
 		lines = ["New power: %s" % GameState.POWER_NAMES[new_power], "The elder will show you"]
 	_banner_in = LEVEL_BANNER_AFTER

@@ -228,6 +228,7 @@ func _draw_journey(font: Font) -> void:
 	var phase: String = "Phase %d" % GameState.phase
 	if GameState.farm_open():
 		phase += " · The farm is open"
+	phase += " · Health %d" % GameState.max_health()
 	_centred(font, phase, Vector2(mid, 356), 20, Color("8a7a6c"))
 	# A bar of the points towards the next level, and what the class has
 	# coming (Design Bible: 'Powers by level and the level points (step C)').
