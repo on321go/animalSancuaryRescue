@@ -48,6 +48,20 @@ var _knock_to: Vector2
 var _knock: float = 1.0
 var _time: float = 0.0
 
+## A debug build's 'Straw: fights' (SettingsCard): straw fights back, so
+## her health can be tried at the training ground. One of straw (not an
+## Undead) with her on foot within FIGHT_CELLS winds up for FIGHT_WIND_UP
+## seconds, turning red, and lands a blow as an undead's (Undead.strike)
+## that takes FIGHT_TAKES; then it rests. Not saved, and off at each start.
+static var fights: bool = false
+const FIGHT_CELLS: float = 1.5
+const FIGHT_WIND_UP: float = 0.6
+const FIGHT_REST: float = 0.9
+const FIGHT_TAKES: int = 2
+## Blows it has landed, for whoever is counting.
+var blows: int = 0
+var _wind: float = 0.0
+
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -171,7 +185,32 @@ func _process(delta: float) -> void:
 		if absf(position.x - _home.x) >= walk_cells * Biome.CELL:
 			position.x = _home.x + _heading * walk_cells * Biome.CELL
 			_heading = -_heading
+	_fight(delta)
 	queue_redraw()
+
+
+func _fight(delta: float) -> void:
+	var who: Player = _biome.player if is_instance_valid(_biome) else null
+	var may: bool = fights and is_in_group(&"practice_dummy") and is_up() and _knock >= 1.0 and stunned <= 0.0 and frozen <= 0.0
+	if not may or who == null or not who.input_enabled or who.is_driving():
+		_wind = minf(_wind, 0.0)
+		modulate = Color.WHITE
+		return
+	if _wind < 0.0:
+		_wind = minf(0.0, _wind + delta)
+	elif who.position.distance_to(position) <= FIGHT_CELLS * Biome.CELL or _wind > 0.0:
+		_wind += delta
+	modulate = Color.WHITE.lerp(Color(1.0, 0.6, 0.55), clampf(_wind / FIGHT_WIND_UP, 0.0, 1.0))
+	if _wind >= FIGHT_WIND_UP:
+		_wind = -FIGHT_REST
+		var side: float = signf(who.position.x - position.x) if who.position.x != position.x else 1.0
+		var slash: OnceFx = OnceFx.new()
+		slash.kind = OnceFx.Kind.SLASH
+		slash.position = position + Vector2(side * 40.0, -44.0)
+		slash.rotation = 0.0 if side > 0.0 else PI
+		get_parent().add_child(slash)
+		if who.position.distance_to(position) <= FIGHT_CELLS * Biome.CELL and Undead.strike(self, side, who, _biome, FIGHT_TAKES):
+			blows += 1
 
 
 func _draw() -> void:

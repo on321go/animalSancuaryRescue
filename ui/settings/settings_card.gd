@@ -251,6 +251,19 @@ func _ready() -> void:
 			_health_next = (_health_next + 1) % HEALTH_WORDS.size()
 		)
 		_panel.add_child(health)
+		# And the training ground's straw fighting back (PracticeDummy.fights),
+		# to try her health without a walk to the dens. Not saved.
+		var dummies: BaseButton = BaseButton.new()
+		dummies.name = "TestDummies"
+		dummies.focus_mode = Control.FOCUS_NONE
+		dummies.size = TEST_HALF_SIZE
+		dummies.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22 + (TEST_HALF_SIZE.y + 4) * 2.0)
+		dummies.draw.connect(func() -> void: _draw_test_half(dummies, "Straw: " + ("fights" if PracticeDummy.fights else "calm"), Color("f6dcd2") if PracticeDummy.fights else Color("f4e3c8")))
+		dummies.pressed.connect(func() -> void:
+			PracticeDummy.fights = not PracticeDummy.fights
+			dummies.queue_redraw()
+		)
+		_panel.add_child(dummies)
 	visible = false
 
 

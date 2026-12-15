@@ -308,16 +308,25 @@ func _swipe(who: Player, on_foot: bool) -> void:
 			pal.flee_home()
 	if not on_foot or away.length() > SWIPE_CELLS * Biome.CELL:
 		return
-	# Not in the moment after another's swipe has landed, nor once she is out.
+	if strike(self, _facing, who, _island, int(KINDS[kind]["swipe"])):
+		bumps += 1
+
+
+## A blow from `from` lands on her: she is knocked back BUMP_CELLS as far as
+## there is ground, her powers wait DAZE seconds and `amount` is taken from
+## her pool. False, and nothing done, in the moment after another blow has
+## landed or once she is out. A straw dummy that fights back uses it too
+## (PracticeDummy.fights).
+static func strike(from: Node2D, facing: float, who: Player, ground: Biome, amount: int) -> bool:
 	var pool: PlayerHealth = who.get_node_or_null(^"Health") as PlayerHealth
 	if pool != null and not pool.can_be_hit():
-		return
-	bumps += 1
-	var way: Vector2 = away.normalized() if away != Vector2.ZERO else Vector2(_facing, 0.0)
+		return false
+	var away: Vector2 = who.position - from.position
+	var way: Vector2 = away.normalized() if away != Vector2.ZERO else Vector2(facing, 0.0)
 	var to: Vector2 = who.position
 	for i: int in range(1, int(BUMP_CELLS * 4.0) + 1):
 		var at: Vector2 = who.position + way * Biome.CELL * i / 4.0
-		if not _island.is_walkable(_island.world_to_cell(at)):
+		if not ground.is_walkable(ground.world_to_cell(at)):
 			break
 		to = at
 	who.stop()
@@ -331,7 +340,8 @@ func _swipe(who: Player, on_foot: bool) -> void:
 	stars.position = Vector2(0, -70)
 	who.add_child(stars)
 	if pool != null:
-		pool.hurt(int(KINDS[kind]["swipe"]))
+		pool.hurt(amount)
+	return true
 
 
 func _draw() -> void:

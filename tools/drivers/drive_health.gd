@@ -453,6 +453,68 @@ func _run() -> void:
 	await wait(0.2)
 	check(float(pool().get(&"health")) == 16.0, "the next: 'full'")
 
+	# --- The hearts on the HUD, and the gear after the counts ---------------------------------------
+	var hearts: Control = hud_card("HealthHearts")
+	var gear: Control = null
+	for c: Node in main.get_node("HUD").get_children():
+		if c.get(&"icon") == &"gear":
+			gear = c as Control
+	await wait(0.3)
+	check(hearts != null and hearts.visible and int(hearts.get(&"shown")) == 16 and int(hearts.get(&"top")) == 16, "eight hearts on the HUD, all filled, for a pool of 16")
+	var reach: float = hearts.call(&"reach", 16)
+	check(gear != null and gear.position.x > reach and gear.position.x < 520.0 and gear.position.y == 6.0, "the gear is after the hearts and the counts (at %d; the hearts end at %d)" % [gear.position.x, reach])
+	await shot("h12_hearts_full")
+	pool().set(&"health", 9.0)
+	pool().set(&"_unhit", 0.0)
+	await wait(0.2)
+	check(int(hearts.get(&"shown")) == 9, "at 9 of 16: four hearts and a half")
+	await shot("h13_hearts_half")
+	await click(center(gear))
+	await wait(0.4)
+	check(settings.visible, "a tap on the gear where it is now opens the settings")
+	var fight: BaseButton = find_named(settings, "TestDummies") as BaseButton
+	var straw: Script = load("res://entities/combat/practice_dummy.gd") as Script
+	check(fight != null and fight.is_visible_in_tree() and straw.get(&"fights") == false, "a Dummies button, and the straw calm to begin with")
+	await shot("h14_settings")
+	settings.call(&"close")
+	await wait(0.3)
+
+	# --- Straw that fights back ------------------------------------------------------------------
+	(load("res://ui/hud/attack_test.gd") as Script).set(&"on", true)
+	await stand(walkable(Vector2i(214, 85)))
+	await wait(1.0)
+	var still: Node2D = null
+	for n: Node in main.get_tree().get_nodes_in_group(&"practice_dummy"):
+		if float(n.get(&"walk_cells")) == 0.0 and still == null:
+			still = n as Node2D
+	check(still != null, "straw dummies at the training ground")
+	attack().set(&"_auto_wait", 999.0)
+	pool().call(&"fill")
+	player.call(&"stop")
+	player.position = still.position + Vector2(-CELL, 0.0)
+	player.get("camera").call(&"reset_smoothing")
+	await wait(2.0)
+	check(int(still.get(&"blows")) == 0 and float(pool().get(&"health")) == 16.0, "calm straw leaves her alone")
+	settings.call(&"open")
+	await wait(0.3)
+	await click(center(fight))
+	check(straw.get(&"fights") == true, "a tap on the button: the straw fights")
+	settings.call(&"close")
+	attack().set(&"_auto_wait", 999.0)
+	await wait(0.35)
+	await shot("h15_straw_winds_up")
+	her = player.position
+	await until(func() -> bool: return int(still.get(&"blows")) >= 1, 2.0)
+	await wait(0.3)
+	thrown = player.position.distance_to(her) / CELL
+	check(int(still.get(&"blows")) == 1 and float(pool().get(&"health")) == 14.0 and int(hearts.get(&"shown")) == 14 and thrown > 1.0, "it winds up and lands a blow: a heart gone on the HUD, and she is knocked back %.1f cells" % thrown)
+	await shot("h16_straw_hit")
+	await wait(2.5)
+	check(int(still.get(&"blows")) == 1, "out of its reach it does nothing more")
+	straw.set(&"fights", false)
+	(load("res://ui/hud/attack_test.gd") as Script).set(&"on", false)
+	await wait(0.3)
+
 	# --- An older save -------------------------------------------------------------------------
 	var older: Dictionary = state.call(&"to_save")
 	older["points"] = 45

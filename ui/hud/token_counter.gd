@@ -1,12 +1,16 @@
 class_name TokenCounter
 extends Control
-## Heart Tokens, top left beside the settings button, and the purse of
-## mushrooms after them. Each is hidden until the first one is earned.
+## Heart Tokens, top left after the hearts of her health, and the purse of
+## mushrooms after them, then the settings' gear. Each is hidden until the first one is earned.
 
 var _shown: int = 0
 var _bump: float = 0.0
 var _mushrooms: int = 0
 var _purse_bump: float = 0.0
+## The settings' gear, kept after the counts (main.gd), and where the counts
+## start: after the hearts (HealthHearts).
+var gear: Control
+var _left: float = 100.0
 
 
 func _ready() -> void:
@@ -33,6 +37,10 @@ func _on_tokens_changed(tokens: int) -> void:
 
 
 func _process(delta: float) -> void:
+	var left: float = HealthHearts.reach(GameState.max_health()) + 14.0
+	if left != _left:
+		_left = left
+		queue_redraw()
 	if _bump > 0.0:
 		_bump = maxf(0.0, _bump - delta * 2.5)
 		queue_redraw()
@@ -42,11 +50,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var left: float = 100.0
+	var left: float = _left
 	if _shown > 0:
 		left = _draw_pill(left, str(_shown), false, _bump) + 10.0
 	if _mushrooms > 0:
-		_draw_pill(left, str(_mushrooms), true, _purse_bump)
+		left = _draw_pill(left, str(_mushrooms), true, _purse_bump) + 10.0
+	# The gear comes after whatever is shown.
+	if gear != null:
+		gear.position = Vector2(left - 6.0, 6.0)
 
 
 ## One count in a white pill starting at `left`; returns where it ends.

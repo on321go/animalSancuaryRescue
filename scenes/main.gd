@@ -31,7 +31,8 @@ func _ready() -> void:
 	hud.add_child(RequestCard.new())
 	hud.add_child(PostcardCard.new())
 	hud.add_child(AnimalCard.new())
-	# Settings: a gear at the top left opens the card.
+	# Settings: a gear at the top left, after the hearts and the counts,
+	# opens the card.
 	var settings: SettingsCard = SettingsCard.new()
 	hud.add_child(settings)
 	var gear: IconButton = IconButton.new()
@@ -42,6 +43,11 @@ func _ready() -> void:
 	gear.pressed.connect(settings.open)
 	hud.add_child(gear)
 	hud.move_child(gear, 2)
+	# Her health as hearts where the gear was; the gear follows the counts.
+	tokens.gear = gear
+	var hearts: HealthHearts = HealthHearts.new()
+	hud.add_child(hearts)
+	hud.move_child(hearts, 2)
 	Events.helpers_changed.connect(save_game)
 	var bag_card: BagCard = BagCard.new()
 	hud.add_child(bag_card)
