@@ -123,20 +123,36 @@ func _bear_head(head: Vector2, out: float, s: float = 1.0) -> void:
 
 ## Where a den's ring sits on the map and how wide it is there: its middle
 ## (x, y) and its radius (z), in screen pixels. Nothing (Vector3.INF) until
-## the elder has marked the dens.
+## the elder has marked the dens, or once that den is found.
 func den_ring(which: StringName) -> Vector3:
-	if not GameState.dens_marked or not is_instance_valid(_island) or not Island.DEN_RINGS.has(which):
+	if not GameState.dens_marked or GameState.dens_found.has(which) or not is_instance_valid(_island) or not Island.DEN_RINGS.has(which):
 		return Vector3.INF
 	var ring: Vector3 = Island.DEN_RINGS[which]
 	var middle: Vector2 = marker_at(_island.cell_to_world(Vector2i(int(ring.x), int(ring.y))))
 	return Vector3(middle.x, middle.y, ring.z * map_rect().size.x / _island.size_cells.x)
 
 
+## Where a den that has been found is on the map, in screen pixels: its own
+## cell. Vector2.INF until it is found.
+func den_mark(which: StringName) -> Vector2:
+	if not GameState.dens_found.has(which) or not is_instance_valid(_island) or not Island.DENS.has(which):
+		return Vector2.INF
+	return marker_at(_island.cell_to_world(Island.DENS[which]))
+
+
 ## The elder's mark for the dens (Design Bible: 'The training and her words
 ## (step B)'): a wide dashed ring for each, somewhere in which it is to be
-## found, with a wolf's or a bear's head and a question mark.
+## found, with a wolf's or a bear's head and a question mark. A den that has
+## been found has the head alone, where it stands.
 func _draw_den_rings() -> void:
 	for which: StringName in Island.DEN_RINGS:
+		var found: Vector2 = den_mark(which)
+		if found != Vector2.INF:
+			if which == &"wolf":
+				_wolf_head(found, 1.0, 0.62)
+			else:
+				_bear_head(found, 1.0, 0.62)
+			continue
 		var ring: Vector3 = den_ring(which)
 		if ring == Vector3.INF:
 			continue

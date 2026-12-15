@@ -236,7 +236,7 @@ static func session(practice: bool, call: bool, story: bool, opening: bool) -> A
 		made.append([Kind.SAY, "Your powers are never to hurt an animal. They only scare the big ones away.", true])
 		made.append([Kind.SAY, "But if you meet something evil, use them. Protect yourself, the animals and the town.", true])
 		made.append([Kind.MARK, "", true])
-		made.append([Kind.SAY, "Something is not right in Kind Woods. I have marked your map where the wolves and the bears live. Go and look when you are ready.", true])
+		made.append([Kind.SAY, "Something is not right out west. I have marked your map: bears in Kind Woods, wolves by the lagoon. Go and look when you are ready.", true])
 		if practice:
 			made.append([Kind.SAY, "More powers will come as you grow. Come back and practise any time.", true])
 	return made

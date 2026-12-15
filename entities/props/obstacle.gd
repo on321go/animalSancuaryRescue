@@ -8,11 +8,12 @@ extends Node2D
 ## bare twisted trees, giant marsh mushrooms and its landmark, the ruined arch.
 ## Sherman Mills has saplings and young trees, the windmill, a barn, a hay
 ## shed, the fence round its meadow and the elder's training ground, and
-## the elder's farmhouse.
+## the elder's farmhouse. And the two dens: the Bear Cave in Kind Woods and
+## the Wolf Den in Duck Pond.
 
-enum Kind { BUSH, ROCK, TREE, PINE, FLOWER_BUSH, LOG, STUMP, WILLOW, GLOW_TREE, TOADSTOOL, MOSS_ROCK, OLD_TREE, STONE_CIRCLE, BARE_TREE, MARSH_MUSHROOM, RUINED_ARCH, SAPLING, YOUNG_TREE, WINDMILL, BARN, HAY_SHED, FENCE_H, FENCE_V, FARMHOUSE }
+enum Kind { BUSH, ROCK, TREE, PINE, FLOWER_BUSH, LOG, STUMP, WILLOW, GLOW_TREE, TOADSTOOL, MOSS_ROCK, OLD_TREE, STONE_CIRCLE, BARE_TREE, MARSH_MUSHROOM, RUINED_ARCH, SAPLING, YOUNG_TREE, WINDMILL, BARN, HAY_SHED, FENCE_H, FENCE_V, FARMHOUSE, BEAR_CAVE, WOLF_DEN }
 ## How much of a kind's picture sits below its base, where that is not the usual 8.
-const SINK: Dictionary[int, float] = {Kind.OLD_TREE: 26.0, Kind.STONE_CIRCLE: 20.0, Kind.MOSS_ROCK: 14.0, Kind.BARE_TREE: 16.0, Kind.MARSH_MUSHROOM: 12.0, Kind.RUINED_ARCH: 18.0, Kind.WINDMILL: 14.0, Kind.BARN: 14.0, Kind.HAY_SHED: 14.0, Kind.FARMHOUSE: 14.0}
+const SINK: Dictionary[int, float] = {Kind.OLD_TREE: 26.0, Kind.STONE_CIRCLE: 20.0, Kind.MOSS_ROCK: 14.0, Kind.BARE_TREE: 16.0, Kind.MARSH_MUSHROOM: 12.0, Kind.RUINED_ARCH: 18.0, Kind.WINDMILL: 14.0, Kind.BARN: 14.0, Kind.HAY_SHED: 14.0, Kind.FARMHOUSE: 14.0, Kind.BEAR_CAVE: 14.0, Kind.WOLF_DEN: 12.0}
 
 var kind: Kind = Kind.BUSH
 var variation: float = 0.0
@@ -96,6 +97,10 @@ func _piece() -> StringName:
 			return &"fence_h"
 		Kind.FENCE_V:
 			return &"fence_v"
+		Kind.BEAR_CAVE:
+			return &"bear_cave"
+		Kind.WOLF_DEN:
+			return &"wolf_den"
 	return &"stump"
 
 

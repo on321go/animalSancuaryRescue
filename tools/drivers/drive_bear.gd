@@ -340,7 +340,7 @@ func _run() -> void:
 	await wait(0.4)
 	var rows: Array = bag.call(&"journey_rows")
 	check(rows.size() == 4 and rows[0][0] == true and rows[0][1] == "Phase 1 complete", "the Journey page lists phase 1 complete")
-	check(rows[1] == [false, "Defend the sanctuary", "1 of 2 attacks"] and rows[2] == [false, "Learn a class", "At the elder's farm"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "Soon"], "then phase 2's three rows: attacks '1 of 2', a class and the dens 'Soon'")
+	check(rows[1] == [false, "Defend the sanctuary", "1 of 2 attacks"] and rows[2] == [false, "Learn a class", "At the elder's farm"] and rows[3] == [false, "Find the Wolf Den and Bear Cave", "0 of 2"], "then phase 2's three rows: attacks '1 of 2', a class to learn and the dens '0 of 2'")
 	var card: Control = bag.get(&"_panel")
 	check(Rect2(0, 0, 1280, 720).encloses(card.get_global_rect()), "its card is whole on the screen")
 	await shot("b7_journey")

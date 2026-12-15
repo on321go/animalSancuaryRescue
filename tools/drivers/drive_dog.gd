@@ -645,6 +645,16 @@ func _run() -> void:
 	await until(func() -> bool: return int(d.get(&"sent")) == 0, 2.0)
 	await wait(0.9)
 	check(is_equal_approx(float(w.get(&"nerve")), 3.0) and absf((was.x - w.position.x) - 2.0 * CELL) < 8.0, "its bark takes one part and pushes the wolf two cells (%.2f, %d px)" % [float(w.get(&"nerve")), int(was.x - w.position.x)])
+	# Aimed at a wolf: along a line from her, as at a bear.
+	stand_animal(w, yard + Vector2(-4.0 * CELL, 0), 3.0)
+	await fresh()
+	was = w.position
+	await aim_and_fire(dmid, Vector2(-150, 30))
+	await until(func() -> bool: return int(d.get(&"sent")) == 2, 4.0)
+	check(int(d.get(&"sent")) == 2 and d.position.x > was.x + 1.0 * CELL, "aimed roughly at the wolf, the dog runs out from her and stops on her side of it (%d, %d px)" % [int(d.position.x - was.x), int(d.position.y - was.y)])
+	await until(func() -> bool: return int(d.get(&"sent")) == 0, 2.0)
+	await wait(1.1)
+	check(is_equal_approx(float(w.get(&"nerve")), 2.0) and was.x - w.position.x > 1.5 * CELL, "and the wolf is barked on along the line, away from her (%.2f, %d, %d px)" % [float(w.get(&"nerve")), int(w.position.x - was.x), int(w.position.y - was.y)])
 	# Barked towards the coop: never onto it.
 	var coop_at: Vector2 = island.call(&"cell_to_world", (sanc.get(&"origin") as Vector2i) + spot)
 	stand_animal(w, coop_at + Vector2(CELL, 0))
@@ -672,5 +682,20 @@ func _run() -> void:
 	# Nothing new is saved.
 	var saved: Dictionary = state.call(&"to_save")
 	check(saved.keys() == keys_before and (saved["powers_shown"] as Array).has("dog"), "the save has the same things in it as before, and 'dog' among the powers shown")
+	# An older save, from before the dog, loaded at level 7.
+	var older: Dictionary = saved.duplicate(true)
+	older["learned_class"] = "hunter"
+	older["points"] = 60
+	older["level"] = 7
+	older["celebrated_level"] = 7
+	older["powers_shown"] = (saved["powers_shown"] as Array).filter(func(power: String) -> bool: return power != "dog")
+	state.call(&"load_save", older)
+	await wait(1.0)
+	var back: Node2D = dog()
+	check(state.get(&"level") == 7 and state.call(&"has_power", &"dog") and not (state.get(&"powers_shown") as Array).has(&"dog"), "an older save loaded at level 7 has the dog as a power, not yet shown by the elder")
+	check(back != null and int(back.get(&"mode")) == 0, "and the dog is at her side")
+	state.call(&"load_save", saved)
+	await wait(0.5)
+	main.call(&"save_game")
 	print("FAILS %d" % fails)
 	quit(fails)

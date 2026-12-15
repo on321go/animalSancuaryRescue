@@ -23,6 +23,8 @@ const CONTROLS_GAP: float = 58.0
 
 var _panel: Control
 var _time: float = 0.0
+## The den a debug build's 'Dens' button goes to next.
+var _den_next: StringName = &"bear"
 
 
 func _ready() -> void:
@@ -182,6 +184,25 @@ func _ready() -> void:
 			GameState.add_points(TEST_POINTS)
 		)
 		_panel.add_child(more)
+		# And the dens: the first tap marks the map as the elder does, later
+		# taps put the player down near the Bear Cave, then near the Wolf Den.
+		var dens: BaseButton = BaseButton.new()
+		dens.name = "TestDens"
+		dens.focus_mode = Control.FOCUS_NONE
+		dens.size = TEST_HALF_SIZE
+		dens.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 4.0 - 4.0, 22 + TEST_HALF_SIZE.y + 4)
+		dens.draw.connect(func() -> void: _draw_test_half(dens, "Dens: " + ("mark" if not GameState.dens_marked else ("cave" if _den_next == &"bear" else "den")), Color("f4e3c8")))
+		dens.pressed.connect(func() -> void:
+			close()
+			if not GameState.dens_marked:
+				GameState.mark_dens()
+				return
+			var island: Island = get_tree().get_first_node_in_group(&"island") as Island
+			if island:
+				island.go_near_den(_den_next)
+			_den_next = &"wolf" if _den_next == &"bear" else &"bear"
+		)
+		_panel.add_child(dens)
 	visible = false
 
 

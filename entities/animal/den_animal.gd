@@ -1,0 +1,138 @@
+class_name DenAnimal
+extends Node2D
+## The bear at the Bear Cave and the wolf at the Wolf Den (Design Bible:
+## 'The Bear Cave and the Wolf Den as places'). From phase 2 one of each is
+## at home by day, outside its mouth. It is shy and nothing more: when the
+## player comes within SHY_CELLS of it, it backs into the mouth, and it comes
+## out again once she is BACK_CELLS from the den. It has no nerve ring and is
+## in no group, so no power, no Call and no dog finds it, and the mini-map's
+## bear is never this one. It is inside at night, and away while its kind is
+## visiting the sanctuary.
+##
+## It also keeps watch for its den being found: the player within
+## Island.DEN_FOUND_CELLS of the den, from phase 2 (GameState.find_den).
+
+enum State { OUT, GOING_IN, INSIDE, COMING_OUT }
+
+const PICTURES: Dictionary[StringName, Array] = {
+	&"bear": [preload("res://art/animals/pixel/bear_angry.png"), preload("res://art/animals/pixel/bear_back.png")],
+	&"wolf": [preload("res://art/animals/pixel/wolf_angry.png"), preload("res://art/animals/pixel/wolf_back.png")],
+}
+## Where the mouth is and where the animal rests, from the middle of the
+## den's cell, in cells.
+const MOUTHS: Dictionary[StringName, Vector2] = {&"bear": Vector2(0.0, 0.6), &"wolf": Vector2(0.0, 0.55)}
+const SPOTS: Dictionary[StringName, Vector2] = {&"bear": Vector2(1.1, 2.3), &"wolf": Vector2(1.4, 1.4)}
+const SHY_CELLS: float = 4.0
+const BACK_CELLS: float = 8.0
+const WALK: float = 120.0
+## It fades over this much of the way at the mouth, in cells.
+const FADE_CELLS: float = 0.9
+
+var which: StringName = &"bear"
+var state: State = State.INSIDE
+
+var _island: Island
+var _den: Vector2
+var _mouth: Vector2
+var _spot: Vector2
+var _facing: float = -1.0
+var _time: float = 0.0
+
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func setup(island: Island, kind: StringName, den_cell: Vector2i) -> void:
+	_island = island
+	which = kind
+	_den = island.cell_to_world(den_cell)
+	_mouth = _den + MOUTHS[which] * Biome.CELL
+	_spot = _den + SPOTS[which] * Biome.CELL
+	# Already outside when the day begins with the player far off.
+	if _may_be_out() and _player_cells(_den) > BACK_CELLS:
+		state = State.OUT
+		position = _spot
+	else:
+		position = _mouth
+	_show()
+
+
+## How tall it stands, as its kind does on a visit.
+func tall() -> float:
+	return Wolf.tall_now if which == &"wolf" else Bear.height
+
+
+## By day, from phase 2, and not while its kind is at the sanctuary.
+func _may_be_out() -> bool:
+	if GameState.phase < 2 or DayClock.is_night():
+		return false
+	return not (GameState.bear_about and GameState.wolf_about == (which == &"wolf"))
+
+
+## How far the player is from a place, in cells: far off with no player, or
+## with her indoors.
+func _player_cells(from: Vector2) -> float:
+	var player: Player = _island.player if is_instance_valid(_island) else null
+	if player == null or _island.indoors():
+		return 1000.0
+	return player.position.distance_to(from) / Biome.CELL
+
+
+func _show() -> void:
+	visible = state != State.INSIDE
+	modulate.a = clampf(position.distance_to(_mouth) / (FADE_CELLS * Biome.CELL), 0.0, 1.0) if state != State.OUT else 1.0
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(_island):
+		return
+	_time += delta
+	if GameState.phase >= 2:
+		if _player_cells(_den) <= Island.DEN_FOUND_CELLS:
+			GameState.find_den(which)
+		if which == &"wolf" and GameState.dens_moved_owed and _island.player.input_enabled:
+			GameState.tell_dens_moved()
+	var near: bool = _player_cells(position) < SHY_CELLS
+	match state:
+		State.OUT:
+			if near or not _may_be_out():
+				state = State.GOING_IN
+			else:
+				var player: Player = _island.player
+				if player and absf(player.position.x - position.x) > Biome.CELL:
+					_facing = signf(player.position.x - position.x)
+		State.GOING_IN:
+			position = position.move_toward(_mouth, WALK * delta)
+			if position.is_equal_approx(_mouth):
+				state = State.INSIDE
+		State.INSIDE:
+			if _may_be_out() and _player_cells(_den) > BACK_CELLS:
+				state = State.COMING_OUT
+				position = _mouth
+		State.COMING_OUT:
+			if near or not _may_be_out():
+				state = State.GOING_IN
+			else:
+				_facing = signf(_spot.x - _mouth.x)
+				position = position.move_toward(_spot, WALK * 0.6 * delta)
+				if position.is_equal_approx(_spot):
+					state = State.OUT
+	_show()
+
+
+func _draw() -> void:
+	if state == State.INSIDE:
+		return
+	var side: Texture2D = PICTURES[which][0]
+	var picture: Texture2D = PICTURES[which][1] if state == State.GOING_IN else side
+	var extent: Vector2 = picture.get_size()
+	# Both views are drawn to one scale, the side view's, as on a visit.
+	var scale_by: float = tall() / side.get_size().y
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, side.get_size().x * scale_by * 0.42, Color(0, 0, 0, 0.2))
+	var lift: float = absf(sin(_time * 8.0)) * 4.0 if state != State.OUT else 0.0
+	draw_set_transform(Vector2(0, -roundf(lift)), 0.0, Vector2((1.0 if state == State.GOING_IN else _facing) * scale_by, scale_by))
+	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), 2.0 - extent.y))
+	draw_set_transform(Vector2.ZERO)

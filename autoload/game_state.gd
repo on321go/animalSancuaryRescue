@@ -24,6 +24,9 @@ const BAG_SLOTS: int = 6
 const POINTS_PER_LEVEL: int = 10
 const POINTS_ADOPTION: int = 1
 const POINTS_VISIT: int = 2
+## Points for finding the Bear Cave or the Wolf Den, and what a note calls each.
+const POINTS_DEN: int = 2
+const DEN_NAMES: Dictionary[StringName, String] = {&"wolf": "Wolf Den", &"bear": "Bear Cave"}
 ## The levels a class's second and third powers come at.
 const POWER_LEVELS: Array[int] = [5, 7]
 ## Each class's powers, in the order they come (PlayerAttack's names). The
@@ -214,6 +217,13 @@ var learned_class: StringName = &""
 ## she has marked the dens on the map (mark_dens). Both are saved.
 var trained: bool = false
 var dens_marked: bool = false
+## The dens found (find_den): &"bear", &"wolf". Saved. Both found ticks the
+## Journey page's row.
+var dens_found: Array[StringName] = []
+## A save from before the dens were built had them marked: the wolf's ring
+## was in Kind Woods then, and a note is owed that it has moved
+## (tell_dens_moved). Not saved: dens_found in the save means it was said.
+var dens_moved_owed: bool = false
 ## The powers that came with a level and that the elder has shown, or was
 ## told 'Not now' for (PlayerAttack's names). Saved. Her mark is back while
 ## one the player has is not among them.
@@ -910,6 +920,7 @@ func to_save() -> Dictionary:
 		"learned_class": String(learned_class),
 		"trained": trained,
 		"dens_marked": dens_marked,
+		"dens_found": dens_found.map(func(den: StringName) -> String: return String(den)),
 		"powers_shown": powers_shown.map(func(power: StringName) -> String: return String(power)),
 		"bear_warned": bear_warned,
 		"bear_visits": bear_visits,
@@ -1055,6 +1066,10 @@ func load_save(data: Dictionary) -> void:
 	learned_class = StringName(String(data.get("learned_class", "")))
 	trained = bool(data.get("trained", false))
 	dens_marked = bool(data.get("dens_marked", false))
+	dens_found.clear()
+	for den: String in data.get("dens_found", []):
+		dens_found.append(StringName(den))
+	dens_moved_owed = dens_marked and not data.has("dens_found")
 	powers_shown.clear()
 	for power: String in data.get("powers_shown", []):
 		powers_shown.append(StringName(power))
@@ -1122,6 +1137,8 @@ func reset() -> void:
 	learned_class = &""
 	trained = false
 	dens_marked = false
+	dens_found.clear()
+	dens_moved_owed = false
 	bear_warned = false
 	bear_about = false
 	bear_out = false
@@ -1487,6 +1504,31 @@ func mark_dens() -> void:
 		return
 	dens_marked = true
 	Events.journey_noted.emit("%s · Marked on your map" % PHASE_2_LABELS[2])
+	Events.dens_marked.emit()
+
+
+## The Bear Cave (&"bear") or the Wolf Den (&"wolf") is found: the player
+## came near it (DenAnimal), marked or not. Points and a note; the second
+## ticks the Journey page's row.
+func find_den(which: StringName) -> void:
+	if dens_found.has(which) or not DEN_NAMES.has(which):
+		return
+	dens_found.append(which)
+	add_points(POINTS_DEN)
+	if dens_found.size() >= DEN_NAMES.size():
+		Events.journey_noted.emit(PHASE_2_LABELS[2])
+	Events.journey_noted.emit("Found the %s · %d of %d · +%d points" % [DEN_NAMES[which], dens_found.size(), DEN_NAMES.size(), POINTS_DEN])
+	Events.den_found.emit(which)
+
+
+## An older save's note that the wolf's ring is in Duck Pond now, once.
+func tell_dens_moved() -> void:
+	if not dens_moved_owed:
+		return
+	dens_moved_owed = false
+	if not dens_found.has(&"wolf"):
+		Events.journey_noted.emit("The wolves' mark has moved · Duck Pond, by the lagoon")
+	# Saved with dens_found in it, so it is not said again.
 	Events.dens_marked.emit()
 
 

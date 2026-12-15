@@ -63,6 +63,7 @@ func _ready() -> void:
 	hud.add_child(ElderTraining.new())
 	Events.training_finished.connect(save_game)
 	Events.dens_marked.connect(save_game)
+	Events.den_found.connect(func(_which: StringName) -> void: save_game())
 	hud.add_child(FoundPlanCard.new())
 	Events.plan_found.connect(func(_plan: StringName) -> void: save_game())
 	Events.land_bought.connect(save_game)

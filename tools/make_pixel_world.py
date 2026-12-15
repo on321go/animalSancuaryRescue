@@ -56,6 +56,8 @@ THINGS = {
     # cattails and reeds for the banks, and lily pads for the ponds. The lily pads are cut
     # from the first frame of a sheet: (file, box) in the sheet's own pixels.
     "arch": RUINS + "White_ruins2",
+    # The dens (15 Dec 2026): the Bear Cave's mouth and the Wolf Den's stones.
+    "bear_cave": ROCKY + "Cave_entrance3_grass_shadow", "wolf_den": RUINS + "Brown-gray_ruins3",
     "bare_tree_0": SWAMP + "Tree1_2", "bare_tree_1": SWAMP + "Tree1_4",
     "marsh_mushroom_0": SWAMP + "Musgroom1_1", "marsh_mushroom_1": SWAMP + "Musgroom1_2",
     "marsh_mushroom_2": SWAMP + "Mushroom2_2",
@@ -197,6 +199,29 @@ SCALES = {name: 3 for name in (
     "barn_floor", "barn_wall", "barn_door", "barn_shelf", "barn_bench", "barn_carrots", "barn_apples",
     "barn_pumpkin",
 )}
+# The Bear Cave's mouth is drawn at four times, to stand three cells wide beside a bear.
+SCALES["bear_cave"] = 4
+# The Wolf Den: the grass seen through its stones becomes the dark of a mouth, in the Bear
+# Cave's three browns. Where to start from, and the lowest row painted, in the piece's own pixels.
+MOUTHS = {"wolf_den": ((28, 24), 38)}
+MOUTH_BROWNS = ((43, 31, 29), (53, 38, 35), (66, 49, 44))
+
+
+def mouth(im, start, lowest):
+    """Paint the grass joined to `start`, down to row `lowest`, as a dark mouth."""
+    px = im.load()
+    green = lambda at: px[at][3] > 200 and px[at][1] > px[at][0] + 8 and px[at][1] > px[at][2] + 8
+    todo, inside = [start], set()
+    while todo:
+        x, y = todo.pop()
+        if (x, y) in inside or not (0 <= x < im.width and 0 <= y <= lowest) or not green((x, y)):
+            continue
+        inside.add((x, y))
+        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    top = min(y for _, y in inside)
+    for x, y in inside:
+        px[x, y] = MOUTH_BROWNS[min(2, (y - top) * 3 // (lowest - top + 1))] + (255,)
+    return im
 # Parts of a piece rubbed out, as boxes in the piece's own pixels: the hall's hanging tavern sign.
 ERASED = {
     "hall": [(153, 88, 170, 154), (162, 60, 170, 90)],
@@ -470,6 +495,8 @@ def things(root, out):
             im = im.crop(box if box else im.getbbox())
             for gone in ERASED.get(name, []):
                 im.paste((0, 0, 0, 0), gone)
+            if name in MOUTHS:
+                im = mouth(im, *MOUTHS[name])
             if name in STONES:
                 im = im.crop(im.getbbox())
         times = 1 if name in UNSCALED else SCALES.get(name, SCALE)

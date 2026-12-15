@@ -85,6 +85,8 @@ signal class_learned(which: StringName)
 signal training_asked
 signal training_finished
 signal dens_marked
+## The Bear Cave (&"bear") or the Wolf Den (&"wolf") was found.
+signal den_found(which: StringName)
 signal journey_requested
 ## A piece of furniture was put somewhere else in the home.
 signal furniture_moved(id: StringName)

@@ -199,6 +199,10 @@ const LANDMARKS: Array[Array] = [
 	[Obstacle.Kind.HAY_SHED, Vector2i(203, 82), Rect2i(-1, 0, 3, 1), 2.2],
 	# The elder's farmhouse, east of them, at the top of her training ground.
 	[Obstacle.Kind.FARMHOUSE, Vector2i(213, 76), Rect2i(-2, -1, 4, 2), 3.0],
+	# The Bear Cave, in the rocky patch east of the trail in the north-east of Kind Woods.
+	[Obstacle.Kind.BEAR_CAVE, Vector2i(114, 42), Rect2i(-1, -1, 3, 2), 3.2],
+	# The Wolf Den, three cells north of the ruined arch, by the lagoon.
+	[Obstacle.Kind.WOLF_DEN, Vector2i(28, 116), Rect2i(-1, 0, 3, 1), 2.6],
 ]
 ## The fenced meadow in Sherman Mills, south of the barn: the fence stands on
 ## the cells round its edge, with a gap for a gate. Nothing else grows in it.
@@ -214,10 +218,18 @@ const TRAINING_GATES: Array[Vector2i] = [Vector2i(210, 83), Vector2i(220, 87)]
 const TRAINING_BASE: Vector2i = Vector2i(212, 83)
 ## The elder's cell: outside the west gate, a little to one side of it.
 const ELDER_CELL: Vector2i = Vector2i(208, 82)
-## Where the elder says to look for the Wolf Den and the Bear Cave, both in
-## Kind Woods: the middle of each ring on the mini-map (x, y) and how wide
-## it is, in cells. The dens themselves are not built yet.
-const DEN_RINGS: Dictionary[StringName, Vector3] = {&"wolf": Vector3(44, 36, 14), &"bear": Vector3(106, 36, 14)}
+## Where the elder says to look for the Wolf Den, by the lagoon in Duck Pond,
+## and the Bear Cave, in Kind Woods: the middle of each ring on the mini-map
+## (x, y) and how wide it is, in cells. Each den is inside its ring and off
+## its middle.
+const DEN_RINGS: Dictionary[StringName, Vector3] = {&"wolf": Vector3(34, 112, 14), &"bear": Vector3(106, 36, 14)}
+## The dens themselves (Design Bible: 'The Bear Cave and the Wolf Den as
+## places'): the cell each stands on, as in LANDMARKS; how near the player
+## comes to find one, in cells; and where a debug build's 'Dens' button puts
+## her down, a little too far off to have found it.
+const DENS: Dictionary[StringName, Vector2i] = {&"wolf": Vector2i(28, 116), &"bear": Vector2i(114, 42)}
+const DEN_FOUND_CELLS: float = 5.0
+const DEN_NEAR: Dictionary[StringName, Vector2i] = {&"wolf": Vector2i(24, 112), &"bear": Vector2i(110, 48)}
 ## Where a fast-travel sign puts the player down.
 const ARRIVALS: Dictionary[StringName, Vector2i] = {
 	&"home": Vector2i(186, 102), &"town": Vector2i(255, 92), &"meadow": Vector2i(84, 81),
@@ -588,6 +600,12 @@ func _arrive_at(to: Vector2) -> void:
 		if pal:
 			pal.travel_with_player()
 	player.camera.reset_smoothing()
+
+
+## A debug build's 'Dens' button: the player is put down near a den, on foot.
+func go_near_den(which: StringName) -> void:
+	if DEN_NEAR.has(which) and not indoors():
+		_arrive_at(cell_to_world(nearest_walkable(DEN_NEAR[which])))
 
 
 ## A sign takes the player, the wagon, its riders and any followers together.
@@ -1049,6 +1067,11 @@ func _stand_landmarks() -> void:
 			# Its lanterns come on at night.
 			obstacle.add_child(Glow.make(Vector2(0, -170), 330.0, 0.9))
 			_tree_spots.append(obstacle.position)
+	# A bear and a wolf at home, outside their dens.
+	for which: StringName in DENS:
+		var at_home: DenAnimal = DenAnimal.new()
+		entities.add_child(at_home)
+		at_home.setup(self, which, DENS[which])
 	# The fence round the meadow: a rail along the top and bottom rows, and a
 	# rail down each side that reaches up to the row above.
 	_fence_round(PADDOCK, [PADDOCK_GATE])
