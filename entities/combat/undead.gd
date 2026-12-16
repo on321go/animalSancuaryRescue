@@ -9,8 +9,13 @@ extends PracticeDummy
 ##
 ## It shuffles about its post in front of the den. It notices her on foot
 ## within NOTICE_CELLS, walks at her slower than she walks, and gives up
-## once she, or it, is LEASH_CELLS from the den. Within reach it winds up,
-## showing its attacking picture, and swipes: she is knocked back
+## once she, or it, is LEASH_CELLS from the den. One that notices her, or is
+## hit, warns the others standing within CHAIN_CELLS of it in the same room
+## ('zone'), which come a moment later with a '!' over them and warn on in
+## the same way: a chain takes the ones near each other (Design Bible: 'The
+## dens as dungeons'). The two bosses neither warn nor are warned. Within
+## reach it winds up, showing its attacking picture, and swipes with a
+## short step at her: she is knocked back
 ## BUMP_CELLS, her powers wait DAZE seconds and the swipe takes its kind's
 ## 'swipe' from her pool of health (PlayerHealth), which lets nothing else
 ## land for a moment after. Emptied, she is knocked out and brought home. A pal beside a swipe that lands runs home
@@ -38,7 +43,7 @@ const KINDS: Dictionary[StringName, Dictionary] = {
 		"stand": preload("res://art/undead/pixel/bone_bear.png"),
 		"attack": preload("res://art/undead/pixel/bone_bear_attack.png"),
 		"life": 14, "walk": 70.0, "swipe": 3,
-		"wind_up": 0.8, "reach": 1.5, "swipe_cells": 2.1, "shadow": 58.0, "pile": 1.7,
+		"wind_up": 0.8, "reach": 1.5, "swipe_cells": 2.6, "shadow": 58.0, "pile": 1.7,
 	},
 	&"bone_wolf": {
 		"stand": preload("res://art/undead/pixel/bone_wolf.png"),
@@ -55,15 +60,20 @@ const NOTICE_CELLS: float = 6.0
 const LEASH_CELLS: float = 9.0
 ## How near her it stops to wind up, and how near she must still be for the
 ## swipe to land.
-const REACH_CELLS: float = 1.1
-const SWIPE_CELLS: float = 1.5
+## It stops inside the reach of a sword's slash (a cell and a half), so a
+## Warrior standing her ground can still hit it.
+const REACH_CELLS: float = 1.35
+const SWIPE_CELLS: float = 2.0
+## How far it steps at her as it swipes, and how long the step takes.
+const JAB_CELLS: float = 0.5
+const JAB_SECONDS: float = 0.1
 const WIND_UP: float = 0.5
 const REST: float = 0.9
 const BUMP_CELLS: float = 2.0
 const BUMP_SECONDS: float = 0.18
 const DAZE: float = 0.75
 ## A pal this near a swipe that lands runs home.
-const PAL_CELLS: float = 1.0
+const PAL_CELLS: float = 1.75
 ## What a pal's noise takes, and the seconds it staggers.
 const NOISE_DAMAGE: int = 1
 const NOISE_STAGGER: float = 1.0
@@ -77,6 +87,14 @@ const SHUFFLE_SPEED: float = 30.0
 const APART: float = 44.0
 const BONES_SECONDS: float = 5.0
 const THINK: float = 0.4
+## A chain: how near another must stand to be warned, how long after the
+## warning it comes, and how long the '!' shows over one that has noticed.
+const CHAIN_CELLS: float = 3.0
+const CHAIN_WAIT: float = 0.25
+const ALERT_SECONDS: float = 0.8
+
+## Whether they warn each other at all: a debug build's 'Chain' button.
+static var chain: bool = true
 
 ## Sent as it crumbles.
 signal crumbled(who: Undead)
@@ -93,6 +111,13 @@ var bumps: int = 0
 ## a boss room's undead are kept in by the room (DenRoom).
 var notice_cells: float = NOTICE_CELLS
 var leash_cells: float = LEASH_CELLS
+## The room of a den it stands in (DenRoom), or -1 outside: a warning is
+## heard only by those of the same room.
+var zone: int = -1
+## Warned by another: the seconds left before it comes, or 0. And how long
+## its '!' still shows.
+var warned: float = 0.0
+var alert: float = 0.0
 
 var _island: Island
 var _post: Vector2
@@ -111,6 +136,9 @@ var _think: float = 0.0
 var _lunge_way: Vector2 = Vector2.RIGHT
 var _lunge_from: Vector2
 var _lunge_to: Vector2
+## The short step at her as it swipes: its speed and the seconds left of it.
+var _jab: Vector2 = Vector2.ZERO
+var _jab_left: float = 0.0
 
 
 func _init() -> void:
@@ -205,19 +233,33 @@ func _crumble() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_walking = false
+	alert = maxf(0.0, alert - delta)
 	if not is_up() or _knock < 1.0 or not is_instance_valid(_island):
 		return
 	if stunned > 0.0:
-		# Held, frozen or staggered: a wind-up is lost.
+		# Held, frozen or staggered: a wind-up is lost, and a warning.
+		_jab_left = 0.0
 		if mind == Mind.WIND_UP or mind == Mind.LUNGE:
 			mind = Mind.CHASE
+		warned = 0.0
 		return
+	if _jab_left > 0.0:
+		position += _jab * minf(delta, _jab_left)
+		_jab_left -= delta
 	var who: Player = _island.player
 	if who == null or not who.input_enabled:
 		return
 	var on_foot: bool = not who.is_driving() and not _island.indoors()
 	var away: float = position.distance_to(who.position) / Biome.CELL
 	var in_bounds: bool = on_foot and who.position.distance_to(_den_at) <= leash_cells * Biome.CELL
+	if warned > 0.0 and (mind == Mind.POST or mind == Mind.BACK):
+		warned -= delta
+		if warned <= 0.0:
+			warned = 0.0
+			# With her gone meanwhile there is nothing to come at.
+			if in_bounds:
+				_notice()
+				return
 	match mind:
 		Mind.POST:
 			_alone += delta
@@ -281,7 +323,26 @@ func _process(delta: float) -> void:
 func _notice() -> void:
 	mind = Mind.CHASE
 	_think = 0.0
+	warned = 0.0
+	alert = ALERT_SECONDS
 	GameState.find_den(den)
+	_warn()
+
+
+## The chain: every other of its den standing at its post, or on its way
+## back there, within CHAIN_CELLS and in the same room, comes a moment
+## later, and warns on from where it stands. A boss neither warns nor is
+## warned.
+func _warn() -> void:
+	if not chain or is_boss() or not is_inside_tree():
+		return
+	for node: Node in get_tree().get_nodes_in_group(&"undead"):
+		var other: Undead = node as Undead
+		if other == null or other == self or not other.is_about() or other.is_boss() or other.den != den or other.zone != zone:
+			continue
+		if (other.mind == Mind.POST or other.mind == Mind.BACK) and other.warned <= 0.0 and other.position.distance_to(position) <= CHAIN_CELLS * Biome.CELL:
+			other.warned = CHAIN_WAIT
+			other.alert = CHAIN_WAIT + ALERT_SECONDS
 
 
 ## Towards `to` by the way that can be walked (found again every THINK
@@ -352,15 +413,22 @@ func _step(to: Vector2, far: float, sure: bool = false) -> void:
 func _swipe(who: Player, on_foot: bool) -> void:
 	swipes += 1
 	var away: Vector2 = who.position - position
+	# The blow goes the way she is, from a short step at her.
+	var way: Vector2 = away.normalized() if away.length() > 1.0 else Vector2(_facing, 0.0)
 	var slash: OnceFx = OnceFx.new()
 	slash.kind = OnceFx.Kind.SLASH
-	slash.position = position + Vector2(0, -44) + Vector2(_facing, 0.0) * 40.0
-	slash.rotation = 0.0 if _facing > 0.0 else PI
+	slash.position = position + Vector2(0, -44) + way * 72.0
+	slash.rotation = way.angle()
 	get_parent().add_child(slash)
+	if _of_kind("lunge", 0.0) <= 0.0:
+		var to: Vector2 = position + way * minf(JAB_CELLS * Biome.CELL, maxf(0.0, away.length() - 0.8 * Biome.CELL))
+		if _island.is_walkable(_island.world_to_cell(to)):
+			_jab = (to - position) / JAB_SECONDS
+			_jab_left = JAB_SECONDS
 	# A pal beside it has a fright, whether or not the swipe finds her.
 	for node: Node in get_tree().get_nodes_in_group(&"pal"):
 		var pal: Pal = node as Pal
-		if pal != null and pal.position.distance_to(position) <= (PAL_CELLS + SWIPE_CELLS * 0.5) * Biome.CELL:
+		if pal != null and pal.position.distance_to(position) <= PAL_CELLS * Biome.CELL:
 			pal.flee_home()
 	if not on_foot or away.length() > _of_kind("swipe_cells", SWIPE_CELLS) * Biome.CELL:
 		return
@@ -421,6 +489,12 @@ func _draw() -> void:
 	draw_set_transform(Vector2(roundf(lean * _facing), -lift), 0.0, Vector2(_facing, 1.0))
 	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), 2.0 - extent.y), tint)
 	draw_set_transform(Vector2.ZERO)
+	# It has noticed her, or been warned: a '!' over its head for a moment.
+	if alert > 0.0 and is_up():
+		var top: Vector2 = Vector2(0.0, -maxf(132.0, (KINDS[kind]["stand"] as Texture2D).get_height() + 40.0) - roundf(minf(alert, 0.2) * 30.0))
+		draw_rect(Rect2(top + Vector2(-7, -22), Vector2(14, 34)), Color("3a2a22"))
+		draw_rect(Rect2(top + Vector2(-4, -19), Vector2(8, 18)), Color("ffd24a"))
+		draw_rect(Rect2(top + Vector2(-4, 3), Vector2(8, 6)), Color("ffd24a"))
 	# What is left of it, as dots over its head, once it has been hit.
 	if life < max_life:
 		var over: float = maxf(112.0, (KINDS[kind]["stand"] as Texture2D).get_height() + 20.0)

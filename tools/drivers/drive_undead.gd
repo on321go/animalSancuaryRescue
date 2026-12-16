@@ -124,12 +124,16 @@ func attack() -> Node:
 func walkable(cell: Vector2i) -> Vector2i:
 	return island.call(&"nearest_walkable", cell)
 
-## The three outside are down: into the den's boss room, and its seven down
-## too, which is what clears a den now (drive_dungeon checks the room itself).
+## The three outside are down: into the den, on to its boss room, and its
+## seven down too, which is what clears a den now (drive_dungeon checks the
+## den itself).
 func room_clear(which: StringName) -> void:
 	await wait(0.5)
 	island.call(&"enter_den", which)
 	await until(func() -> bool: return island.call(&"in_den", which) and player.get(&"input_enabled"), 5.0)
+	await wait(0.3)
+	player.call(&"stop")
+	player.position = (island.get(&"den_room") as Node).call(&"boss_entry", which)
 	await wait(0.3)
 	for one: Node2D in (island.get(&"den_room") as Node).call(&"undead"):
 		one.set(&"stunned", 999.0)

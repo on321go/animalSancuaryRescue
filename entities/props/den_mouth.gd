@@ -5,6 +5,8 @@ extends Interactable
 ## up when she is near and on foot once the three undead outside are down
 ## (DenAnimal.opened), and a tap takes her in. Before that a tap says what
 ## bars the way; a den that is not troubled is quiet and is not gone into.
+## The boss room has a way out of its own ('far'), which is there only once
+## the den is no longer troubled and leads straight outside.
 
 enum Kind { IN, OUT }
 
@@ -19,6 +21,8 @@ var which: StringName = &"bear"
 var island: Island
 ## Its den's animal, which knows whether the way is open.
 var keeper: DenAnimal
+## The way out of the boss room: only once the den is clear.
+var far: bool = false
 
 var _time: float = 0.0
 var _near: float = 0.0
@@ -54,14 +58,22 @@ func _process(delta: float) -> void:
 	var player: Player = island.player if is_instance_valid(island) else null
 	if player != null and not player.is_driving() and player.position.distance_to(position) <= NEAR:
 		if kind == Kind.OUT:
-			wanted = 1.0 if island.in_den(which) else 0.0
+			wanted = 1.0 if island.in_den(which) and usable() else 0.0
 		elif not island.under_roof() and open():
 			wanted = 1.0
 	_near = move_toward(_near, wanted, delta * 5.0)
 	queue_redraw()
 
 
+## Whether a way out can be gone through: the boss room's only once the den
+## is no longer troubled.
+func usable() -> bool:
+	return kind == Kind.IN or not far or not GameState.den_troubled(which)
+
+
 func _on_interact(by: Player) -> void:
+	if not usable():
+		return
 	by.reach(position, 0.4)
 	if kind == Kind.OUT:
 		island.leave_den()

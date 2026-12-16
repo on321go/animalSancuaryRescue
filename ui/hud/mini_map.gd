@@ -157,6 +157,24 @@ func den_mark(which: StringName) -> Vector2:
 	return marker_at(_island.cell_to_world(Island.DENS[which]))
 
 
+## The part of the map a den's floor is drawn in: as big as fits, in its
+## own shape.
+func den_area() -> Rect2:
+	var area: Rect2 = map_rect()
+	var whole: Vector2 = Vector2(DenRoom.FLOORS[_island.den_room.here].size)
+	var by: float = minf(area.size.x / whole.x, area.size.y / whole.y)
+	return Rect2(area.get_center() - whole * by / 2.0, whole * by)
+
+
+## Where her dot is on the map while she is in a den, in screen pixels: her
+## place on the den's own floor.
+func den_dot() -> Vector2:
+	var area: Rect2 = den_area()
+	var floor_cells: Rect2i = DenRoom.FLOORS[_island.den_room.here]
+	var share: Vector2 = (_island.player.position / Biome.CELL - Vector2(floor_cells.position)) / Vector2(floor_cells.size)
+	return area.position + share.clamp(Vector2.ZERO, Vector2.ONE) * area.size
+
+
 ## The elder's mark for the dens (Design Bible: 'The training and her words
 ## (step B)'): a wide dashed ring for each, somewhere in which it is to be
 ## found, with a wolf's or a bear's head and a question mark. A den that has
@@ -236,6 +254,23 @@ func _draw() -> void:
 	frame.border_color = Color(1, 1, 1, 0.9)
 	frame.set_border_width_all(3)
 	frame.set_corner_radius_all(10)
+	if _island.in_den():
+		# In a den the map is the den's: the rooms she has stepped into and
+		# the hallways off them, and her dot.
+		frame.bg_color = Color("14100e", 0.94)
+		draw_style_box(frame, area.grow(6.0))
+		var plan: Rect2 = den_area()
+		var whole: Vector2 = Vector2(DenRoom.FLOORS[_island.den_room.here].size)
+		for strip: Array in _island.den_room.map_strips():
+			if strip[1]:
+				var cells: Rect2 = Rect2(strip[0] as Rect2i)
+				draw_rect(Rect2(plan.position + cells.position / whole * plan.size, cells.size / whole * plan.size).grow(0.5), Color("b9a58c"))
+		var dot: Vector2 = den_dot()
+		var pulse: float = fmod(_time, 1.6) / 1.6
+		draw_arc(dot, 5.0 + pulse * 7.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8 * (1.0 - pulse)), 2.0, true)
+		draw_circle(dot, 5.5, Color.WHITE)
+		draw_circle(dot, 3.8, Color("e8523f"))
+		return
 	draw_style_box(frame, area.grow(6.0))
 	draw_texture_rect(_picture, area, false)
 	# The wagon: a little blue buggy with a dark edge.
@@ -248,9 +283,6 @@ func _draw() -> void:
 	# The player: a red dot with a white edge and a slow ring, on top.
 	# Indoors, the dot stays at the home's front door.
 	var indoors_at: Vector2i = _island.town.shop_cell if _island.in_shop() else (_island.sanctuary.door_cell if _island.home_room.current_room() == HomeRoom.SANCTUARY else (_island.sanctuary.barn_cell if _island.in_barn() else _island.town.home_door_cell))
-	# In a den's boss room, at the den.
-	if _island.in_den():
-		indoors_at = Island.DENS[_island.den_room.room_at(_island.player.position)]
 	var here: Vector2 = marker_at(_island.cell_to_world(indoors_at) if _island.under_roof() else _island.player.position)
 	var beat: float = fmod(_time, 1.6) / 1.6
 	draw_arc(here, 6.0 + beat * 9.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8 * (1.0 - beat)), 2.0, true)

@@ -496,8 +496,8 @@ func indoors() -> bool:
 	return home_room != null and home_room.contains(player.position)
 
 
-## Is the player in a den's boss room: any, or the one named? A boss room
-## is not indoors: she fights there as she does outside.
+## Is the player in a den, in any of its rooms and hallways: any den, or
+## the one named? A den is not indoors: she fights there as she does outside.
 func in_den(which: StringName = &"") -> bool:
 	if den_room == null or player == null:
 		return false
@@ -529,10 +529,12 @@ func leave_den() -> void:
 	_through_door(_den_came_from if _den_came_from != Vector2.ZERO and _den_came_from.distance_to(mouth) < 6.0 * CELL else mouth, false)
 
 
-## A debug build's 'Inside' button: into the nearer den's boss room, or out
-## of the one she is in.
+## A debug build's 'Inside' button: into the nearer den's entry room, on to
+## its boss room, and out.
 func go_in_den() -> void:
-	if in_den():
+	if in_den() and den_room.spot_at(den_room.room_at(player.position), player.position) != DenRoom.BOSS:
+		_through_door(den_room.boss_entry(den_room.room_at(player.position)), false)
+	elif in_den():
 		leave_den()
 	elif not indoors():
 		var nearer: StringName = &"bear"
