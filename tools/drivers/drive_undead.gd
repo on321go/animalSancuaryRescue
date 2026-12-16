@@ -124,6 +124,18 @@ func attack() -> Node:
 func walkable(cell: Vector2i) -> Vector2i:
 	return island.call(&"nearest_walkable", cell)
 
+## The three outside are down: into the den's boss room, and its seven down
+## too, which is what clears a den now (drive_dungeon checks the room itself).
+func room_clear(which: StringName) -> void:
+	await wait(0.5)
+	island.call(&"enter_den", which)
+	await until(func() -> bool: return island.call(&"in_den", which) and player.get(&"input_enabled"), 5.0)
+	await wait(0.3)
+	for one: Node2D in (island.get(&"den_room") as Node).call(&"undead"):
+		one.set(&"stunned", 999.0)
+		one.call(&"hit", 99, Vector2.ZERO)
+	await wait(0.4)
+
 ## Every undead at a den held where it is, whole, and the bow kept quiet.
 func hold_all(which: StringName) -> void:
 	for one: Node2D in undead(which):
@@ -438,6 +450,9 @@ func _run() -> void:
 			piles += 1
 	check(undead(&"bear").is_empty() and piles == 3, "the last falls to her bow: three piles of bones (%d)" % piles)
 	await shot("u6_bones")
+	check(state.call(&"den_troubled", &"bear") and state.get(&"points") == 9 and bear.get(&"opened") and notes.has("The way into the Bear Cave is open"), "the three outside down: the way in is open and the den is not yet clear")
+	attack().set(&"_auto_wait", 999.0)
+	await room_clear(&"bear")
 	check(notes.has("The Bear Cave is clear · 1 of 2 · +5 Heart Tokens · +3 points") and state.get(&"points") == 12 and state.get(&"tokens") == tokens + 5, "the cave is clear: its note, 3 points and 5 Heart Tokens")
 	check(not state.call(&"den_troubled", &"bear") and state.call(&"dens_cleared") == 1 and (rows()[4] as Array) == [false, LABEL, "1 of 2"] and not map.call(&"den_skull", &"bear"), "the row reads '1 of 2' and the cave's skull is gone from the map")
 	check(state.get(&"level") == 2, "the 3 points brought Level 2")
@@ -475,6 +490,8 @@ func _run() -> void:
 	for each: Node2D in den:
 		each.call(&"hit", 4, Vector2.ZERO)
 	await wait(0.4)
+	attack().set(&"_auto_wait", 999.0)
+	await room_clear(&"wolf")
 	check(notes.has("The Wolf Den is clear · 2 of 2 · +5 Heart Tokens · +3 points") and notes.has(LABEL) and (rows()[4] as Array) == [true, LABEL, ""], "the den cleared: its note, the row's own note, and the row ticked")
 	hud_card("BagCard").call(&"open")
 	hud_card("BagCard").call(&"show_page", &"journey")
@@ -496,7 +513,8 @@ func _run() -> void:
 	for each: Node2D in undead(&"bear"):
 		each.call(&"hit", 6, Vector2.ZERO)
 	await wait(0.4)
-	check(notes == ["The Bear Cave is clear again · +1 point"] and state.get(&"points") == points + 1 and state.get(&"tokens") == tokens, "cleared again: one point, no tokens")
+	await room_clear(&"bear")
+	check(notes == ["The way into the Bear Cave is open", "The Bear Cave is clear again · +1 point"] and state.get(&"points") == points + 1 and state.get(&"tokens") == tokens, "cleared again: one point, no tokens")
 
 	# --- The settings' button ---------------------------------------------------------------
 	var settings: Control = hud_card("SettingsCard")

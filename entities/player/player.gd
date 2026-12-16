@@ -269,7 +269,7 @@ func bear() -> Bear:
 	if _vehicle != null or _biome == null:
 		return null
 	var island: Island = _biome as Island
-	if island and island.indoors():
+	if island and island.under_roof():
 		return null
 	for node: Node in get_tree().get_nodes_in_group(&"bear"):
 		var found: Bear = node as Bear
@@ -408,7 +408,7 @@ func wolf_time() -> bool:
 	if not GameState.wolf_about or _vehicle != null or _biome == null:
 		return false
 	var island: Island = _biome as Island
-	return not (island and island.indoors())
+	return not (island and island.under_roof())
 
 
 func can_lay() -> bool:

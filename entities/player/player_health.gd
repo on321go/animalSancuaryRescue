@@ -150,6 +150,10 @@ func _fall() -> void:
 		return
 	var spot: Vector2 = wake_spot(island)
 	var home_way: Vector2 = (spot - who.position).normalized() if spot != who.position else Vector2.RIGHT
+	if island.in_den():
+		# In a den's boss room home is by the way out.
+		var out_at: Vector2 = island.den_room.entry(island.den_room.room_at(who.position))
+		home_way = (out_at - who.position).normalized() if out_at.distance_to(who.position) > 8.0 else Vector2.LEFT
 	# Who helps: the pals along and the dog at her side; with none, the pals
 	# from home.
 	var along: Array[Node2D] = []

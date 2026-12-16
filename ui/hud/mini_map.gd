@@ -248,7 +248,10 @@ func _draw() -> void:
 	# The player: a red dot with a white edge and a slow ring, on top.
 	# Indoors, the dot stays at the home's front door.
 	var indoors_at: Vector2i = _island.town.shop_cell if _island.in_shop() else (_island.sanctuary.door_cell if _island.home_room.current_room() == HomeRoom.SANCTUARY else (_island.sanctuary.barn_cell if _island.in_barn() else _island.town.home_door_cell))
-	var here: Vector2 = marker_at(_island.cell_to_world(indoors_at) if _island.indoors() else _island.player.position)
+	# In a den's boss room, at the den.
+	if _island.in_den():
+		indoors_at = Island.DENS[_island.den_room.room_at(_island.player.position)]
+	var here: Vector2 = marker_at(_island.cell_to_world(indoors_at) if _island.under_roof() else _island.player.position)
 	var beat: float = fmod(_time, 1.6) / 1.6
 	draw_arc(here, 6.0 + beat * 9.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8 * (1.0 - beat)), 2.0, true)
 	draw_circle(here, 6.5, Color.WHITE)

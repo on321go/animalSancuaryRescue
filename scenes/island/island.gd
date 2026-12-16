@@ -286,6 +286,9 @@ var sanctuary: Sanctuary
 var town: Town
 var home_room: HomeRoom
 var shop_room: ShopRoom
+## The dens' boss rooms, and where she stood when she went into one.
+var den_room: DenRoom
+var _den_came_from: Vector2 = Vector2.ZERO
 var _shop_came_from: Vector2 = Vector2.ZERO
 ## Where the player stood before going into their home, to come back out to.
 var _home_came_from: Vector2 = Vector2.ZERO
@@ -366,6 +369,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 	add_child(shop_room)
 	move_child(shop_room, home_room.get_index() + 1)
 	shop_room.setup(self)
+	den_room = DenRoom.new()
+	add_child(den_room)
+	move_child(den_room, shop_room.get_index() + 1)
+	den_room.setup(self)
 	var home_sign: Signpost = Signpost.new()
 	home_sign.destination = &"home"
 	grid.set_point_solid(meadow_sign_cell, true)
@@ -489,6 +496,53 @@ func indoors() -> bool:
 	return home_room != null and home_room.contains(player.position)
 
 
+## Is the player in a den's boss room: any, or the one named? A boss room
+## is not indoors: she fights there as she does outside.
+func in_den(which: StringName = &"") -> bool:
+	if den_room == null or player == null:
+		return false
+	var room: StringName = den_room.room_at(player.position)
+	return room != &"" and (which == &"" or room == which)
+
+
+## Indoors or in a den's boss room: no sky, no weather, no visit's buttons.
+func under_roof() -> bool:
+	return indoors() or in_den()
+
+
+## Through a den's mouth into its boss room, with pals that are along. The
+## wagon and whoever follows her wait outside.
+func enter_den(which: StringName) -> void:
+	if not DenRoom.FLOORS.has(which) or _door_busy:
+		return
+	if not under_roof():
+		_den_came_from = player.position
+	_through_door(den_room.entry(which), false)
+
+
+## Back out to the den's mouth, where she stood.
+func leave_den() -> void:
+	var which: StringName = den_room.room_at(player.position)
+	if which == &"" or _door_busy:
+		return
+	var mouth: Vector2 = cell_to_world(nearest_walkable(DENS[which] + Vector2i(0, 2)))
+	_through_door(_den_came_from if _den_came_from != Vector2.ZERO and _den_came_from.distance_to(mouth) < 6.0 * CELL else mouth, false)
+
+
+## A debug build's 'Inside' button: into the nearer den's boss room, or out
+## of the one she is in.
+func go_in_den() -> void:
+	if in_den():
+		leave_den()
+	elif not indoors():
+		var nearer: StringName = &"bear"
+		for which: StringName in DENS:
+			if player.position.distance_to(cell_to_world(DENS[which])) < player.position.distance_to(cell_to_world(DENS[nearer])):
+				nearer = which
+		_den_came_from = cell_to_world(nearest_walkable(DENS[nearer] + Vector2i(0, 2)))
+		_through_door(den_room.entry(nearer), false)
+
+
 ## Is the player inside their home?
 func in_home() -> bool:
 	return indoors() and not in_shop()
@@ -604,7 +658,7 @@ func _arrive_at(to: Vector2) -> void:
 
 ## A debug build's 'Dens' button: the player is put down near a den, on foot.
 func go_near_den(which: StringName) -> void:
-	if DEN_NEAR.has(which) and not indoors():
+	if DEN_NEAR.has(which) and not under_roof():
 		_arrive_at(cell_to_world(nearest_walkable(DEN_NEAR[which])))
 
 
@@ -1072,6 +1126,11 @@ func _stand_landmarks() -> void:
 		var at_home: DenAnimal = DenAnimal.new()
 		entities.add_child(at_home)
 		at_home.setup(self, which, DENS[which])
+		# The way into its boss room, at the mouth.
+		var mouth: DenMouth = DenMouth.make(DenMouth.Kind.IN, self, which)
+		mouth.keeper = at_home
+		mouth.position = cell_to_world(DENS[which]) + DenAnimal.MOUTHS[which] * CELL
+		entities.add_child(mouth)
 	# The fence round the meadow: a rail along the top and bottom rows, and a
 	# rail down each side that reaches up to the row above.
 	_fence_round(PADDOCK, [PADDOCK_GATE])

@@ -193,6 +193,10 @@ func _run() -> void:
 			var cell: Vector2i = Vector2i(x, y)
 			# The room of the player's home stands apart from the land on purpose,
 			# and so do their room at the sanctuary and the barn.
+			# And the dens' boss rooms.
+			var den_floors: Dictionary = (island.get(&"den_room") as Node).get_script().get_script_constant_map().FLOORS
+			if (den_floors[&"bear"] as Rect2i).has_point(cell) or (den_floors[&"wolf"] as Rect2i).has_point(cell):
+				continue
 			if room_floor.has_point(cell) or sanctuary_floor.has_point(cell) or barn_floor.has_point(cell):
 				continue
 			if not grid.is_point_solid(cell) and grid.get_id_path(HOME_CELL, cell).is_empty():

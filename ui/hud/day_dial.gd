@@ -74,7 +74,7 @@ func _draw() -> void:
 		draw_cloud(self, at + Vector2(-16, -4), 5.0, seen, dark, Weather.amount)
 	# No fireflies across the screen while the player is indoors.
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
-	if DayClock.is_dusk() and not (island and island.indoors()):
+	if DayClock.is_dusk() and not (island and island.under_roof()):
 		# They keep out of the rain.
 		var fade: float = clampf((DayClock.day_seconds - DayClock.DUSK_AT) / 10.0, 0.0, 1.0) * (1.0 - Weather.amount)
 		for i: int in FIREFLY_COUNT:

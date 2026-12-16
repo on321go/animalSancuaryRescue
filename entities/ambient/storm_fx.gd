@@ -55,7 +55,7 @@ func _init() -> void:
 ## Whether the storm shows where the player is: not indoors.
 func showing() -> bool:
 	var island: Island = get_tree().get_first_node_in_group(&"island") as Island
-	return Weather.storm_amount > 0.5 and island != null and not island.indoors()
+	return Weather.storm_amount > 0.5 and island != null and not island.under_roof()
 
 
 func _process(delta: float) -> void:

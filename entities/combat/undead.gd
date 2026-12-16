@@ -17,7 +17,7 @@ extends PracticeDummy
 ## (Pal.flee_home). The pals can be called at it (the group "call_target"):
 ## a pal's noise takes a little and staggers it.
 
-enum Mind { POST, CHASE, WIND_UP, REST, BACK }
+enum Mind { POST, CHASE, WIND_UP, REST, BACK, LUNGE }
 
 const KINDS: Dictionary[StringName, Dictionary] = {
 	&"skeleton": {
@@ -30,7 +30,26 @@ const KINDS: Dictionary[StringName, Dictionary] = {
 		"attack": preload("res://art/undead/pixel/bandit_attack.png"),
 		"life": 4, "walk": 105.0, "swipe": 1,
 	},
+	# The two of the dens' boss rooms (Design Bible: 'The dens' boss rooms'):
+	# bones in a bear's and a wolf's shape, and no animal. The Bone Bear is
+	# slow, long in winding up and heavy; the Bone Wolf is quick and springs
+	# 'lunge' cells in a straight line, the way it was facing as it wound up.
+	&"bone_bear": {
+		"stand": preload("res://art/undead/pixel/bone_bear.png"),
+		"attack": preload("res://art/undead/pixel/bone_bear_attack.png"),
+		"life": 14, "walk": 70.0, "swipe": 3,
+		"wind_up": 0.8, "reach": 1.5, "swipe_cells": 2.1, "shadow": 58.0, "pile": 1.7,
+	},
+	&"bone_wolf": {
+		"stand": preload("res://art/undead/pixel/bone_wolf.png"),
+		"attack": preload("res://art/undead/pixel/bone_wolf_attack.png"),
+		"life": 8, "walk": 150.0, "swipe": 2,
+		"wind_up": 0.6, "reach": 3.0, "swipe_cells": 1.6, "lunge": 3.0, "shadow": 48.0, "pile": 1.4,
+	},
 }
+## What a note calls each of the two.
+const BOSS_NAMES: Dictionary[StringName, String] = {&"bone_bear": "Bone Bear", &"bone_wolf": "Bone Wolf"}
+const LUNGE_SECONDS: float = 0.22
 const BONES: Texture2D = preload("res://art/undead/pixel/bones.png")
 const NOTICE_CELLS: float = 6.0
 const LEASH_CELLS: float = 9.0
@@ -70,6 +89,10 @@ var mind: Mind = Mind.POST
 ## Swipes made, and those that landed on her, for whoever is counting.
 var swipes: int = 0
 var bumps: int = 0
+## How near her it notices, and how far from its den it gives up, in cells:
+## a boss room's undead are kept in by the room (DenRoom).
+var notice_cells: float = NOTICE_CELLS
+var leash_cells: float = LEASH_CELLS
 
 var _island: Island
 var _post: Vector2
@@ -84,6 +107,10 @@ var _walking: bool = false
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_index: int = 0
 var _think: float = 0.0
+## A spring: the way it goes, set as it winds up, and its two ends.
+var _lunge_way: Vector2 = Vector2.RIGHT
+var _lunge_from: Vector2
+var _lunge_to: Vector2
 
 
 func _init() -> void:
@@ -116,6 +143,15 @@ static func near(tree: SceneTree, at: Vector2, cells: float) -> bool:
 		if one != null and one.is_about() and one.position.distance_to(at) <= cells * Biome.CELL:
 			return true
 	return false
+
+
+## A number of its kind's, or `otherwise` where its kind has none.
+func _of_kind(what: String, otherwise: float) -> float:
+	return float(KINDS[kind].get(what, otherwise))
+
+
+func is_boss() -> bool:
+	return BOSS_NAMES.has(kind)
 
 
 func is_about() -> bool:
@@ -151,6 +187,7 @@ func _crumble() -> void:
 	pile.centered = false
 	pile.offset = Vector2(-roundf(BONES.get_width() / 2.0), 2.0 - BONES.get_height())
 	pile.position = position
+	pile.scale = Vector2.ONE * _of_kind("pile", 1.0)
 	pile.add_to_group(&"bones")
 	get_parent().add_child(pile)
 	var fade: Tween = pile.create_tween()
@@ -172,7 +209,7 @@ func _process(delta: float) -> void:
 		return
 	if stunned > 0.0:
 		# Held, frozen or staggered: a wind-up is lost.
-		if mind == Mind.WIND_UP:
+		if mind == Mind.WIND_UP or mind == Mind.LUNGE:
 			mind = Mind.CHASE
 		return
 	var who: Player = _island.player
@@ -180,27 +217,46 @@ func _process(delta: float) -> void:
 		return
 	var on_foot: bool = not who.is_driving() and not _island.indoors()
 	var away: float = position.distance_to(who.position) / Biome.CELL
-	var in_bounds: bool = on_foot and who.position.distance_to(_den_at) <= LEASH_CELLS * Biome.CELL
+	var in_bounds: bool = on_foot and who.position.distance_to(_den_at) <= leash_cells * Biome.CELL
 	match mind:
 		Mind.POST:
 			_alone += delta
 			if _alone >= MEND_SECONDS and life < max_life:
 				life = max_life
-			if in_bounds and away <= NOTICE_CELLS:
+			if in_bounds and away <= notice_cells:
 				_notice()
 			else:
 				_shuffle(delta)
 		Mind.CHASE:
-			if not in_bounds or position.distance_to(_den_at) > LEASH_CELLS * Biome.CELL:
+			if not in_bounds or position.distance_to(_den_at) > leash_cells * Biome.CELL:
 				mind = Mind.BACK
-			elif away <= REACH_CELLS:
+			elif away <= _of_kind("reach", REACH_CELLS):
 				mind = Mind.WIND_UP
-				_clock = WIND_UP
+				_clock = _of_kind("wind_up", WIND_UP)
 				_facing = signf(who.position.x - position.x) if who.position.x != position.x else _facing
+				_lunge_way = (who.position - position).normalized() if who.position != position else Vector2(_facing, 0.0)
 			else:
 				_go(who.position, float(KINDS[kind]["walk"]) * delta, delta)
 		Mind.WIND_UP:
 			_clock -= delta
+			if _clock <= 0.0 and _of_kind("lunge", 0.0) > 0.0:
+				# It springs the way it was facing, as far as there is ground.
+				_lunge_from = position
+				_lunge_to = position
+				for i: int in range(1, int(_of_kind("lunge", 0.0) * 4.0) + 1):
+					var at: Vector2 = position + _lunge_way * Biome.CELL * i / 4.0
+					if not _island.is_walkable(_island.world_to_cell(at)):
+						break
+					_lunge_to = at
+				mind = Mind.LUNGE
+				_clock = LUNGE_SECONDS
+			elif _clock <= 0.0:
+				_swipe(who, on_foot)
+				mind = Mind.REST
+				_clock = REST
+		Mind.LUNGE:
+			_clock -= delta
+			position = _lunge_from.lerp(_lunge_to, clampf(1.0 - _clock / LUNGE_SECONDS, 0.0, 1.0))
 			if _clock <= 0.0:
 				_swipe(who, on_foot)
 				mind = Mind.REST
@@ -210,7 +266,7 @@ func _process(delta: float) -> void:
 			if _clock <= 0.0:
 				mind = Mind.CHASE
 		Mind.BACK:
-			if in_bounds and away <= NOTICE_CELLS * 0.66:
+			if in_bounds and away <= notice_cells * 0.66:
 				_notice()
 			elif position.distance_to(_post) <= 4.0:
 				mind = Mind.POST
@@ -306,7 +362,7 @@ func _swipe(who: Player, on_foot: bool) -> void:
 		var pal: Pal = node as Pal
 		if pal != null and pal.position.distance_to(position) <= (PAL_CELLS + SWIPE_CELLS * 0.5) * Biome.CELL:
 			pal.flee_home()
-	if not on_foot or away.length() > SWIPE_CELLS * Biome.CELL:
+	if not on_foot or away.length() > _of_kind("swipe_cells", SWIPE_CELLS) * Biome.CELL:
 		return
 	if strike(self, _facing, who, _island, int(KINDS[kind]["swipe"])):
 		bumps += 1
@@ -345,16 +401,16 @@ static func strike(from: Node2D, facing: float, who: Player, ground: Biome, amou
 
 
 func _draw() -> void:
-	var winding: bool = mind == Mind.WIND_UP or (mind == Mind.REST and _clock > REST - 0.3)
+	var winding: bool = mind == Mind.WIND_UP or mind == Mind.LUNGE or (mind == Mind.REST and _clock > REST - 0.3)
 	var picture: Texture2D = KINDS[kind]["attack" if winding else "stand"]
 	var extent: Vector2 = picture.get_size()
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, 26.0, Color(0, 0, 0, 0.2))
+	draw_circle(Vector2.ZERO, _of_kind("shadow", 26.0), Color(0, 0, 0, 0.2))
 	var lift: float = roundf(absf(sin(_time * 7.0)) * 3.0) if _walking else 0.0
 	# It leans back as it winds up and forward as it swipes.
 	var lean: float = 0.0
 	if mind == Mind.WIND_UP:
-		lean = -6.0 * (1.0 - _clock / WIND_UP)
+		lean = -6.0 * (1.0 - _clock / _of_kind("wind_up", WIND_UP))
 	elif winding:
 		lean = 8.0
 	var tint: Color = Color.WHITE
@@ -367,7 +423,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# What is left of it, as dots over its head, once it has been hit.
 	if life < max_life:
+		var over: float = maxf(112.0, (KINDS[kind]["stand"] as Texture2D).get_height() + 20.0)
 		for i: int in max_life:
-			var dot: Vector2 = Vector2((i - (max_life - 1) / 2.0) * 14.0, -112.0).round()
+			var dot: Vector2 = Vector2((i - (max_life - 1) / 2.0) * 14.0, -over).round()
 			draw_rect(Rect2(dot - Vector2(6, 6), Vector2(12, 12)), Color("5a4a42"))
 			draw_rect(Rect2(dot - Vector2(4, 4), Vector2(8, 8)), Color("b565d8") if i < life else Color("fff7e8"))

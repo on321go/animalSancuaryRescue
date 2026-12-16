@@ -8,7 +8,11 @@ cleaner cannot read them: each is cut from its paper, its mauve ground shadow
 and the paper shut in between its bones rubbed out, then shrunk by one
 number for all four (SHRINK, which stands the scarfed skeleton 92 tall, a
 little over the girl's 90), brought down to a few colours and given a dark
-outline one pixel thick. `bones.png` is a stand-in until Joey makes one: the
+outline one pixel thick. The undead bear and wolf (the Bone Bear and the
+Bone Wolf of the dens' boss rooms, 15 Dec, evening) are cut the same way and
+shrunk by their own numbers (BEASTS), less than the skeletons, to stand as
+big beside her as a bear and a wolf should; their ground shadow is looked
+for only in the lowest fifth, as the wolf's coat is mauve too. `bones.png` is a stand-in until Joey makes one: the
 scarfed skeleton's skull, cut from its picture, on a few bones drawn here in
 its colours.
 
@@ -28,13 +32,20 @@ PICTURES = {
     "bandit": "ChatGPT Image Dec 13, 2026 at 10_59_38 AM-6.png",
     "bandit_attack": "ChatGPT Image Dec 14, 2026 at 10_12_19 AM-6.png",
 }
+## The beasts: the file and how much each is shrunk by.
+BEASTS = {
+    "bone_bear": ("ChatGPT Image Dec 13, 2026 at 10_59_39 AM-8.png", 5.6),
+    "bone_bear_attack": ("ChatGPT Image Dec 14, 2026 at 10_12_20 AM-8.png", 5.6),
+    "bone_wolf": ("ChatGPT Image Dec 13, 2026 at 10_59_39 AM-7.png", 6.6),
+    "bone_wolf_attack": ("ChatGPT Image Dec 14, 2026 at 10_12_20 AM-7.png", 6.6),
+}
 SHRINK = 9.0
 COLOURS = 40
 OUTLINE = (52, 36, 40)
 HOLE = 150   # paper shut inside the drawing, of at least this many source pixels
 
 
-def cut(path):
+def cut(path, shadow_from=0.66, dark=False):
     """The figure alone: (rgb, on) at the picture's own size, cropped."""
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     paper = np.median(a[:40, :40].reshape(-1, 3), axis=0)
@@ -51,8 +62,11 @@ def cut(path):
     # front of the bandit is kept: it is redder than it is blue.
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     mauve = (b > g + 12) & (r > g + 4) & (b >= r - 28) & (r + g + b > 420) & (np.abs(r - b) < 45)
+    if dark:
+        # The attacking bear's shadow is darker than the rest; nothing of a bear is mauve.
+        mauve |= (b > g + 6) & (np.abs(r - b) < 40) & (r + g + b > 240)
     ys = np.where(on.any(1))[0]
-    mauve[: int(ys.min() + (ys.max() - ys.min()) * 0.66)] = False
+    mauve[: int(ys.min() + (ys.max() - ys.min()) * shadow_from)] = False
     on &= ~mauve
     on = ndimage.binary_opening(on, iterations=2)
     lab, count = ndimage.label(on)
@@ -63,10 +77,11 @@ def cut(path):
     return a[box].astype(np.uint8), on[box]
 
 
-def shrink(rgb, on):
+def shrink(rgb, on, by=None):
     """One pixel for every SHRINK by SHRINK, a few colours, a dark outline."""
+    by = by or SHRINK
     h, w = on.shape
-    size = (max(1, round(w / SHRINK)), max(1, round(h / SHRINK)))
+    size = (max(1, round(w / by)), max(1, round(h / by)))
     alpha = Image.fromarray((on * 255).astype(np.uint8)).resize(size, Image.BOX)
     pre = Image.fromarray((rgb * on[..., None]).astype(np.uint8)).resize(size, Image.BOX)
     al = np.asarray(alpha).astype(float) / 255.0
@@ -117,6 +132,10 @@ def main() -> None:
     for name, file in PICTURES.items():
         rgb, alpha = shrink(*cut(source / file))
         made[name] = (rgb, alpha)
+        Image.fromarray(np.dstack([rgb, alpha]), "RGBA").save(out / (name + ".png"))
+        print(name, (rgb.shape[1], rgb.shape[0]))
+    for name, (file, by) in BEASTS.items():
+        rgb, alpha = shrink(*cut(source / file, 0.8, name.startswith("bone_bear")), by=by)
         Image.fromarray(np.dstack([rgb, alpha]), "RGBA").save(out / (name + ".png"))
         print(name, (rgb.shape[1], rgb.shape[0]))
     pile = bones(*made["skeleton"])

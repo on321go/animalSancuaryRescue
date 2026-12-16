@@ -44,7 +44,7 @@ static func showing(tree: SceneTree) -> float:
 	if Weather.amount <= 0.0:
 		return 0.0
 	var island: Island = tree.get_first_node_in_group(&"island") as Island
-	return 0.0 if island and island.indoors() else Weather.amount
+	return 0.0 if island and island.under_roof() else Weather.amount
 
 
 ## A steady number from 0 to 1 for a streak or a splash.

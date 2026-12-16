@@ -15,8 +15,11 @@ extends Node2D
 ## And it keeps its den's undead (Design Bible: 'Undead targets'): while the
 ## den is troubled (GameState.den_troubled) three of them (Undead) stand on
 ## the clear ground before the mouth and the animal stays inside, unseen.
-## When the last has crumbled the den is cleared (GameState.clear_den) and
-## the animal comes out again.
+## When the last has crumbled the way in is open ('opened', for the day: it
+## is not saved, and the three are back each morning and after a load): the
+## animal comes out, looks at her and goes in to lead her (Design Bible:
+## 'The dens' boss rooms'), and the mouth can be tapped (DenMouth). The den
+## is cleared inside, in its boss room (DenRoom).
 
 enum State { OUT, GOING_IN, INSIDE, COMING_OUT }
 
@@ -33,6 +36,8 @@ const BACK_CELLS: float = 8.0
 const WALK: float = 120.0
 ## It fades over this much of the way at the mouth, in cells.
 const FADE_CELLS: float = 0.9
+## Leading her in: how long it stands and looks at her before it goes in.
+const LEAD_WAIT: float = 1.4
 ## The undead at each den: which kind, and each one's post from the middle
 ## of the den's cell, in cells.
 const UNDEAD_KINDS: Dictionary[StringName, StringName] = {&"bear": &"skeleton", &"wolf": &"bandit"}
@@ -53,6 +58,12 @@ var _time: float = 0.0
 ## The undead it has put out for this trouble, and whether it has.
 var _undead: Array[Undead] = []
 var _kept: bool = false
+## The three outside are down and the way in is open, until the den is
+## cleared or the day ends. Not saved.
+var opened: bool = false
+## It has still to come out and show her the way, and how long it has stood.
+var _beckon: bool = false
+var _stood: float = 0.0
 
 
 func _init() -> void:
@@ -81,7 +92,10 @@ func tall() -> float:
 
 ## By day, from phase 2, and not while its kind is at the sanctuary.
 func _may_be_out() -> bool:
-	if GameState.phase < 2 or DayClock.is_night() or GameState.den_troubled(which):
+	if GameState.phase < 2 or DayClock.is_night() or (GameState.den_troubled(which) and not opened):
+		return false
+	# It is in its room with her while she is there.
+	if _island.in_den(which):
 		return false
 	return not (GameState.bear_about and GameState.wolf_about == (which == &"wolf"))
 
@@ -90,7 +104,7 @@ func _may_be_out() -> bool:
 ## with her indoors.
 func _player_cells(from: Vector2) -> float:
 	var player: Player = _island.player if is_instance_valid(_island) else null
-	if player == null or _island.indoors():
+	if player == null or _island.under_roof():
 		return 1000.0
 	return player.position.distance_to(from) / Biome.CELL
 
@@ -114,9 +128,20 @@ func _process(delta: float) -> void:
 			GameState.tell_dens_troubled()
 		_keep_undead()
 	var near: bool = _player_cells(position) < SHY_CELLS
+	if not opened:
+		_beckon = false
 	match state:
 		State.OUT:
-			if near or not _may_be_out():
+			if _beckon and _may_be_out():
+				# It looks at her a moment, then shows her the way in.
+				var who: Player = _island.player
+				if who and absf(who.position.x - position.x) > Biome.CELL * 0.5:
+					_facing = signf(who.position.x - position.x)
+				_stood += delta
+				if _stood >= LEAD_WAIT:
+					_beckon = false
+					state = State.GOING_IN
+			elif near or not _may_be_out():
 				state = State.GOING_IN
 			else:
 				var player: Player = _island.player
@@ -127,17 +152,18 @@ func _process(delta: float) -> void:
 			if position.is_equal_approx(_mouth):
 				state = State.INSIDE
 		State.INSIDE:
-			if _may_be_out() and _player_cells(_den) > BACK_CELLS:
+			if _may_be_out() and (_beckon or _player_cells(_den) > BACK_CELLS):
 				state = State.COMING_OUT
 				position = _mouth
 		State.COMING_OUT:
-			if near or not _may_be_out():
+			if (near and not _beckon) or not _may_be_out():
 				state = State.GOING_IN
 			else:
 				_facing = signf(_spot.x - _mouth.x)
 				position = position.move_toward(_spot, WALK * 0.6 * delta)
 				if position.is_equal_approx(_spot):
 					state = State.OUT
+					_stood = 0.0
 	_show()
 
 
@@ -155,7 +181,9 @@ func undead() -> Array[Undead]:
 ## has crumbled; none once it is no longer troubled.
 func _keep_undead() -> void:
 	var troubled: bool = GameState.den_troubled(which)
-	if troubled and not _kept:
+	if not troubled:
+		opened = false
+	if troubled and not _kept and not opened:
 		_kept = true
 		for post: Vector2 in UNDEAD_POSTS[which]:
 			var one: Undead = Undead.new()
@@ -170,8 +198,11 @@ func _keep_undead() -> void:
 			one.queue_free()
 		_undead.clear()
 	elif _kept and undead().is_empty():
+		# The way in is open: the den is cleared inside (DenRoom).
 		_kept = false
-		GameState.clear_den(which)
+		opened = true
+		_beckon = true
+		Events.journey_noted.emit("The way into the %s is open" % GameState.DEN_NAMES[which])
 
 
 func _exit_tree() -> void:
@@ -193,3 +224,9 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, -roundf(lift)), 0.0, Vector2((1.0 if state == State.GOING_IN else _facing) * scale_by, scale_by))
 	draw_texture(picture, Vector2(-roundf(extent.x / 2.0), 2.0 - extent.y))
 	draw_set_transform(Vector2.ZERO)
+	if _beckon and state == State.OUT:
+		# It wants her to follow: a mark over its head.
+		var mark: Vector2 = Vector2(0, -tall() - 34.0 + roundf(sin(_time * 5.0) * 3.0))
+		draw_rect(Rect2(mark + Vector2(-7, -3), Vector2(14, 28)), Color("5a4a42"))
+		draw_rect(Rect2(mark + Vector2(-4, 0), Vector2(8, 13)), Color("ffc93f"))
+		draw_rect(Rect2(mark + Vector2(-4, 16), Vector2(8, 6)), Color("ffc93f"))

@@ -136,7 +136,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Rain dims the light outdoors; a room is as light as it ever is.
 	var island: Island = _island()
-	_light.color = DayClock.light() if island and island.indoors() else DayClock.light() * Weather.light()
+	# A den's boss room has its own light, by day and by night alike.
+	if island and island.in_den():
+		_light.color = DenRoom.LIGHT
+	else:
+		_light.color = DayClock.light() if island and island.indoors() else DayClock.light() * Weather.light()
 	_autosave -= delta
 	if _autosave <= 0.0:
 		save_game()

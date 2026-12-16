@@ -226,6 +226,23 @@ func _ready() -> void:
 						GameState.den_cleared_on[which] = GameState.day - GameState.DEN_BACK_DAYS
 		)
 		_panel.add_child(undead)
+		# And the dens' boss rooms (Design Bible: 'The dens' boss rooms'):
+		# into the nearer den's room, or out of the one she is in. Under 'Straw'.
+		var inside: BaseButton = BaseButton.new()
+		inside.name = "TestInside"
+		inside.focus_mode = Control.FOCUS_NONE
+		inside.size = TEST_HALF_SIZE
+		inside.position = Vector2(108 + (TEST_RAIN_SIZE.x + 10) * 3.0, 22 + (TEST_HALF_SIZE.y + 4) * 3.0)
+		inside.draw.connect(func() -> void:
+			var where: Island = get_tree().get_first_node_in_group(&"island") as Island
+			_draw_test_half(inside, "Inside: " + ("out" if where != null and where.in_den() else "in"), Color("e6dcf0")))
+		inside.pressed.connect(func() -> void:
+			close()
+			var where: Island = get_tree().get_first_node_in_group(&"island") as Island
+			if where != null:
+				where.go_in_den()
+		)
+		_panel.add_child(inside)
 		# And her pool of health (Design Bible: 'The health pool'): a swipe's
 		# worth taken, then knocked out, then full again. Beside 'Undead'.
 		var health: BaseButton = BaseButton.new()
